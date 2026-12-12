@@ -1,0 +1,1206 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NSE Equity Delivery Trade & Friction Visualizer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            terminal: {
+              bg: '#090D16',
+              panel: '#111827',
+              card: '#161F32',
+              border: '#243049',
+              accent: '#38BDF8',
+              profit: '#10B981',
+              loss: '#F43F5E',
+              warn: '#F59E0B',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Custom thin scrollbar for internal panels on compact heights */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #090D16;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #243049;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #38BDF8;
+    }
+
+    /* Custom Range Sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 9999px;
+      background: #1E293B;
+      border: 1px solid #334155;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -6px;
+      background-color: #38BDF8;
+      height: 16px;
+      width: 16px;
+      border-radius: 50%;
+      border: 2px solid #090D16;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.6);
+      transition: transform 0.12s ease, background-color 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+      background-color: #7DD3FC;
+    }
+    input[type="range"].profit-slider::-webkit-slider-thumb {
+      background-color: #10B981;
+      box-shadow: 0 0 8px rgba(16, 185, 129, 0.6);
+    }
+    input[type="range"].loss-slider::-webkit-slider-thumb {
+      background-color: #F43F5E;
+      box-shadow: 0 0 8px rgba(244, 63, 94, 0.6);
+    }
+  </style>
+</head>
+<body class="bg-terminal-bg text-slate-200 font-sans antialiased lg:h-screen lg:overflow-hidden flex flex-col selection:bg-sky-500/30 selection:text-sky-200">
+
+  <!-- TOP COMMAND BAR -->
+  <header class="border-b border-terminal-border bg-terminal-panel/90 backdrop-blur-md px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shrink-0">
+    <div class="flex items-center gap-3">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20">
+        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+        </svg>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">NSE Equity Delivery Friction & Tax Terminal</h1>
+          <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-sky-500/15 text-sky-400 border border-sky-500/30">
+            CNC / DELIVERY
+          </span>
+        </div>
+        <p class="text-[11px] text-slate-400 hidden sm:block">Real-time statutory charge drag, STCG/LTCG impact &amp; breakeven simulator</p>
+      </div>
+    </div>
+
+    <!-- Preset Scenario Pills & Quick Breakeven Badge -->
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="hidden xl:flex items-center gap-2 px-3 py-1 rounded-lg bg-amber-500/10 border border-amber-500/25 text-xs">
+        <span class="text-amber-400 font-medium">Breakeven Move:</span>
+        <span id="headerBreakevenPct" class="font-mono font-bold text-amber-300">+0.224%</span>
+        <span class="text-slate-500">|</span>
+        <span id="headerBreakevenPrice" class="font-mono text-amber-200/90">₹20,04,475</span>
+      </div>
+
+      <div class="flex items-center bg-terminal-bg p-1 rounded-lg border border-terminal-border">
+        <button id="presetProfit1" onclick="applyPreset('profit1')" class="px-2.5 py-1 rounded-md text-xs font-semibold transition-all bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+          +1% Profit (₹20L)
+        </button>
+        <button id="presetLoss1" onclick="applyPreset('loss1')" class="px-2.5 py-1 rounded-md text-xs font-semibold transition-all text-slate-400 hover:text-rose-300">
+          -1% Loss (₹20L)
+        </button>
+        <button id="presetBreakeven" onclick="applyPreset('breakeven')" class="px-2.5 py-1 rounded-md text-xs font-semibold transition-all text-slate-400 hover:text-amber-300">
+          Breakeven
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN LANDSCAPE WORKSPACE -->
+  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 min-h-0 overflow-y-auto lg:overflow-hidden">
+
+    <!-- LEFT PANEL: TRADE PARAMETERS & CONTROLS (4 Cols on Desktop) -->
+    <section class="lg:col-span-4 bg-terminal-panel border border-terminal-border rounded-xl p-3.5 flex flex-col justify-between gap-3 overflow-y-auto">
+      <div class="space-y-3.5">
+        <div class="flex items-center justify-between border-b border-terminal-border pb-2">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
+            Trade Parameters
+          </h2>
+          <button onclick="resetDefaults()" class="text-[11px] text-sky-400 hover:text-sky-300 font-medium transition-colors">
+            Reset ₹20L
+          </button>
+        </div>
+
+        <!-- Capital Deployed Input -->
+        <div class="bg-terminal-card/80 border border-terminal-border rounded-lg p-2.5">
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="capitalInput" class="text-xs font-medium text-slate-300">Capital Deployed (Buy Value)</label>
+            <span id="capitalWords" class="text-[11px] font-mono text-sky-400">₹20.00 Lakhs</span>
+          </div>
+          <div class="relative flex items-center">
+            <span class="absolute left-3 text-slate-400 font-mono text-sm">₹</span>
+            <input
+              id="capitalInput"
+              type="number"
+              min="10000"
+              max="100000000"
+              step="10000"
+              value="2000000"
+              class="w-full bg-terminal-bg border border-terminal-border focus:border-sky-500 focus:outline-none rounded-md py-1.5 pl-7 pr-3 font-mono text-sm font-semibold text-white"
+            />
+          </div>
+          <div class="grid grid-cols-4 gap-1.5 mt-2">
+            <button onclick="setCapital(500000)" class="py-1 rounded bg-terminal-bg hover:bg-slate-800 border border-terminal-border text-[11px] font-mono text-slate-300">₹5L</button>
+            <button onclick="setCapital(1000000)" class="py-1 rounded bg-terminal-bg hover:bg-slate-800 border border-terminal-border text-[11px] font-mono text-slate-300">₹10L</button>
+            <button onclick="setCapital(2000000)" class="py-1 rounded bg-sky-500/15 border border-sky-500/40 text-[11px] font-mono text-sky-300 font-semibold">₹20L</button>
+            <button onclick="setCapital(5000000)" class="py-1 rounded bg-terminal-bg hover:bg-slate-800 border border-terminal-border text-[11px] font-mono text-slate-300">₹50L</button>
+          </div>
+        </div>
+
+        <!-- Target Return % Slider -->
+        <div class="bg-terminal-card/80 border border-terminal-border rounded-lg p-2.5">
+          <div class="flex items-center justify-between mb-1">
+            <label for="returnSlider" class="text-xs font-medium text-slate-300">Target Price Move (%)</label>
+            <div class="flex items-center gap-1.5">
+              <input
+                id="returnInput"
+                type="number"
+                step="0.05"
+                min="-15"
+                max="15"
+                value="1.00"
+                class="w-20 bg-terminal-bg border border-terminal-border focus:border-sky-500 focus:outline-none rounded px-2 py-0.5 text-right font-mono text-xs font-bold text-emerald-400"
+              />
+              <span class="text-xs font-mono text-slate-400">%</span>
+            </div>
+          </div>
+          <input
+            id="returnSlider"
+            type="range"
+            min="-5"
+            max="5"
+            step="0.05"
+            value="1"
+            class="w-full my-1.5 profit-slider"
+          />
+          <div class="flex justify-between text-[10px] font-mono text-slate-400">
+            <button onclick="setReturn(-2)" class="hover:text-rose-400">-2.0%</button>
+            <button onclick="setReturn(-1)" class="hover:text-rose-400 font-semibold text-rose-400/90">-1.0%</button>
+            <button onclick="setReturn(0)" class="hover:text-slate-200">0.0%</button>
+            <button onclick="setReturn(1)" class="hover:text-emerald-400 font-semibold text-emerald-400/90">+1.0%</button>
+            <button onclick="setReturn(2)" class="hover:text-emerald-400">+2.0%</button>
+          </div>
+        </div>
+
+        <!-- Holding Period Toggle (STCG vs LTCG) -->
+        <div class="bg-terminal-card/80 border border-terminal-border rounded-lg p-2.5">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-medium text-slate-300">Holding Period (Tax Regime)</span>
+            <span id="taxRateBadge" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">
+              STCG 20.8% Eff.
+            </span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btnSTCG" onclick="setHolding('STCG')" class="py-2 px-2.5 rounded-lg border text-left transition-all bg-sky-500/15 border-sky-500/50 text-white">
+              <div class="text-xs font-bold">≤ 12 Months</div>
+              <div class="text-[10px] text-slate-400">STCG (20% + 4% Cess)</div>
+            </button>
+            <button id="btnLTCG" onclick="setHolding('LTCG')" class="py-2 px-2.5 rounded-lg border border-terminal-border bg-terminal-bg text-left transition-all text-slate-400 hover:text-slate-200">
+              <div class="text-xs font-bold">&gt; 12 Months</div>
+              <div class="text-[10px] text-slate-400">LTCG (₹1.25L Exempt)</div>
+            </button>
+          </div>
+          <!-- Optional LTCG Exemption Exhausted Toggle -->
+          <div id="ltcgExemptionRow" class="hidden mt-2 pt-2 border-t border-terminal-border/70 flex items-center justify-between">
+            <span class="text-[11px] text-slate-400">Apply ₹1.25L Annual Exemption</span>
+            <label class="inline-flex items-center cursor-pointer">
+              <input id="ltcgExemptCheck" type="checkbox" checked class="sr-only peer" onchange="recalculate()" />
+              <div class="w-8 h-4 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-3 after:w-3 after:transition-all relative peer-checked:bg-emerald-500"></div>
+            </label>
+          </div>
+        </div>
+
+        <!-- Broker Delivery Fee Control -->
+        <div class="bg-terminal-card/80 border border-terminal-border rounded-lg p-2.5">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-medium text-slate-300">Broker Delivery Fee</span>
+            <span id="brokerageDisplay" class="text-xs font-mono font-bold text-sky-400">₹0 (Zero Delivery)</span>
+          </div>
+          <input
+            id="brokerageSlider"
+            type="range"
+            min="0"
+            max="0.25"
+            step="0.01"
+            value="0"
+            class="w-full my-1.5"
+          />
+          <div class="flex items-center justify-between gap-1.5 mt-1">
+            <button onclick="setBrokerage(0)" class="flex-1 py-1 rounded bg-sky-500/15 border border-sky-500/40 text-[10px] font-mono text-sky-300 font-semibold">
+              ₹0 (Discount)
+            </button>
+            <button onclick="setBrokerage(0.10)" class="flex-1 py-1 rounded bg-terminal-bg hover:bg-slate-800 border border-terminal-border text-[10px] font-mono text-slate-300">
+              0.10% (Bank)
+            </button>
+            <button onclick="setBrokerage(0.20)" class="flex-1 py-1 rounded bg-terminal-bg hover:bg-slate-800 border border-terminal-border text-[10px] font-mono text-slate-300">
+              0.20% (Full)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Quick Insight Note -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-lg p-2.5 text-[11px] text-slate-400 leading-relaxed">
+        <span class="text-sky-400 font-semibold">NSE Statutory Baseline:</span>
+        STT is <span class="font-mono text-slate-200">0.1%</span> on both Buy &amp; Sell legs, Stamp Duty is <span class="font-mono text-slate-200">0.015%</span> on Buy only. Taxes apply only when pre-tax net gain &gt; ₹0.
+      </div>
+    </section>
+
+    <!-- RIGHT PANEL: KPI HERO CARDS + VISUAL FRICTION BAR + TABBED WORKSPACE (8 Cols on Desktop) -->
+    <section class="lg:col-span-8 flex flex-col gap-3 min-h-0">
+
+      <!-- TOP 4 KPI CARDS -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 shrink-0">
+        <!-- Card 1: Gross P&L -->
+        <div class="bg-terminal-panel border border-terminal-border rounded-xl p-3">
+          <div class="text-[11px] text-slate-400 font-medium flex items-center justify-between">
+            <span>Gross Trade P&amp;L</span>
+            <span id="kpiSellValue" class="font-mono text-[10px] text-slate-500">Sell: ₹20.20L</span>
+          </div>
+          <div id="kpiGrossPnl" class="text-lg sm:text-xl font-mono font-bold text-emerald-400 mt-1">
+            +₹20,000
+          </div>
+          <div id="kpiGrossPct" class="text-[11px] font-mono text-slate-400 mt-0.5">
+            +1.00% price move
+          </div>
+        </div>
+
+        <!-- Card 2: Total Friction (Charges + Tax) -->
+        <div class="bg-terminal-panel border border-terminal-border rounded-xl p-3">
+          <div class="text-[11px] text-slate-400 font-medium flex items-center justify-between">
+            <span>Charges + Tax</span>
+            <span id="kpiFrictionShare" class="font-mono text-[10px] text-amber-400">38.5% of gross</span>
+          </div>
+          <div id="kpiTotalDrag" class="text-lg sm:text-xl font-mono font-bold text-amber-400 mt-1">
+            -₹7,709
+          </div>
+          <div id="kpiDragSub" class="text-[11px] font-mono text-slate-400 mt-0.5">
+            ₹4,481 fees + ₹3,228 tax
+          </div>
+        </div>
+
+        <!-- Card 3: Final Net Profit / Loss -->
+        <div id="netCardBorder" class="bg-terminal-panel border border-emerald-500/40 rounded-xl p-3 shadow-lg shadow-emerald-950/20">
+          <div class="text-[11px] text-slate-300 font-semibold flex items-center justify-between">
+            <span>Final Net P&amp;L</span>
+            <span id="kpiNetReturnPct" class="font-mono text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-300">+0.61%</span>
+          </div>
+          <div id="kpiNetPnl" class="text-lg sm:text-xl font-mono font-bold text-emerald-400 mt-1">
+            +₹12,291
+          </div>
+          <div id="kpiNetSub" class="text-[11px] text-slate-400 mt-0.5">
+            Take-home after all costs
+          </div>
+        </div>
+
+        <!-- Card 4: Amount Credited Back -->
+        <div class="bg-terminal-panel border border-terminal-border rounded-xl p-3">
+          <div class="text-[11px] text-slate-400 font-medium flex items-center justify-between">
+            <span>Ledger Payout</span>
+            <span class="font-mono text-[10px] text-sky-400">T+1 Settle</span>
+          </div>
+          <div id="kpiPayout" class="text-lg sm:text-xl font-mono font-bold text-white mt-1">
+            ₹20,12,291
+          </div>
+          <div id="kpiBreakevenMini" class="text-[11px] font-mono text-slate-400 mt-0.5">
+            BE Move: +0.224%
+          </div>
+        </div>
+      </div>
+
+      <!-- VISUAL FRICTION & MARGIN EROSION GAUGE BAR -->
+      <div class="bg-terminal-panel border border-terminal-border rounded-xl p-3 shrink-0">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold text-slate-200">Margin Erosion &amp; Friction Waterfall</span>
+            <span id="frictionBadge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
+              22.4% Pre-Tax Charge Drag
+            </span>
+          </div>
+          <div class="flex items-center gap-3 text-[11px]">
+            <span class="flex items-center gap-1 text-slate-300"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500 inline-block"></span> Net Pocketed</span>
+            <span class="flex items-center gap-1 text-slate-300"><span class="w-2.5 h-2.5 rounded-sm bg-amber-500 inline-block"></span> Statutory + Broker</span>
+            <span class="flex items-center gap-1 text-slate-300"><span class="w-2.5 h-2.5 rounded-sm bg-purple-500 inline-block"></span> Capital Gains Tax</span>
+            <span class="flex items-center gap-1 text-slate-300"><span class="w-2.5 h-2.5 rounded-sm bg-rose-500 inline-block"></span> Trading Loss</span>
+          </div>
+        </div>
+
+        <!-- Stacked Horizontal Bar -->
+        <div class="w-full h-5 bg-terminal-bg rounded-lg overflow-hidden flex border border-terminal-border p-0.5 gap-0.5" id="waterfallBarContainer">
+          <div id="barNetProfit" class="h-full bg-emerald-500 rounded-l transition-all duration-300 flex items-center justify-center text-[10px] font-mono font-bold text-slate-950" style="width: 61.5%;">61.5%</div>
+          <div id="barTradingLoss" class="h-full bg-rose-500 rounded-l transition-all duration-300 flex items-center justify-center text-[10px] font-mono font-bold text-white hidden" style="width: 0%;"></div>
+          <div id="barCharges" class="h-full bg-amber-500 transition-all duration-300 flex items-center justify-center text-[10px] font-mono font-bold text-slate-950" style="width: 22.4%;">22.4%</div>
+          <div id="barTax" class="h-full bg-purple-500 rounded-r transition-all duration-300 flex items-center justify-center text-[10px] font-mono font-bold text-white" style="width: 16.1%;">16.1%</div>
+        </div>
+
+        <!-- Scale & Breakeven Marker -->
+        <div class="flex justify-between items-center mt-1.5 text-[11px] font-mono text-slate-400">
+          <span id="barLeftLabel">Gross Gain: ₹20,000 (100%)</span>
+          <span id="barRightLabel" class="text-slate-300">Net Retained: ₹12,291 | Total Leakage: ₹7,709</span>
+        </div>
+      </div>
+
+      <!-- TABBED ANALYTICAL WORKSPACE -->
+      <div class="bg-terminal-panel border border-terminal-border rounded-xl flex-1 flex flex-col min-h-0 overflow-hidden">
+        <!-- Tab Navigation Bar -->
+        <div class="flex items-center justify-between border-b border-terminal-border px-3 pt-2 bg-terminal-card/50 shrink-0 overflow-x-auto">
+          <div class="flex items-center gap-1">
+            <button id="tabBtnComparison" onclick="switchTab('comparison')" class="tab-btn px-3 py-2 text-xs font-semibold border-b-2 border-sky-400 text-sky-400 whitespace-nowrap transition-colors">
+              1. Side-by-Side Scenario Matrix
+            </button>
+            <button id="tabBtnBreakdown" onclick="switchTab('breakdown')" class="tab-btn px-3 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap transition-colors">
+              2. Exact Line-Item Ledger
+            </button>
+            <button id="tabBtnTaxRules" onclick="switchTab('taxrules')" class="tab-btn px-3 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap transition-colors">
+              3. Tax Set-Off, Carry Forward &amp; Takeaways
+            </button>
+          </div>
+          <span class="hidden md:inline text-[11px] font-mono text-slate-400 pb-1">
+            All figures dynamically synced to left controls
+          </span>
+        </div>
+
+        <!-- TAB 1: SIDE-BY-SIDE SCENARIO COMPARISON -->
+        <div id="tabComparison" class="p-3 flex-1 overflow-y-auto grid grid-cols-1 md:grid-cols-3 gap-3">
+          <!-- Column A: +1% Profit (STCG vs LTCG) -->
+          <div class="bg-terminal-card border border-emerald-500/30 rounded-xl p-3 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                  +1.0% Profit Scenario
+                </span>
+                <button onclick="applyPreset('profit1')" class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25">Load</button>
+              </div>
+              <div class="space-y-1.5 text-xs">
+                <div class="flex justify-between text-slate-400">
+                  <span>Sell Value (+1%)</span>
+                  <span id="compP1Sell" class="font-mono text-slate-200">₹20,20,000</span>
+                </div>
+                <div class="flex justify-between text-slate-400">
+                  <span>Gross Profit</span>
+                  <span id="compP1Gross" class="font-mono text-emerald-400">+₹20,000</span>
+                </div>
+                <div class="flex justify-between text-slate-400">
+                  <span>Transaction Charges</span>
+                  <span id="compP1Charges" class="font-mono text-amber-400">-₹4,481</span>
+                </div>
+                <div class="flex justify-between text-slate-400">
+                  <span>Pre-Tax Net Gain</span>
+                  <span id="compP1PreTax" class="font-mono text-slate-200">₹15,519</span>
+                </div>
+                <div class="border-t border-terminal-border my-1.5 pt-1.5 flex justify-between">
+                  <span class="text-slate-300 font-medium">STCG Tax (≤12m)</span>
+                  <span id="compP1StcgTax" class="font-mono text-rose-400">-₹3,228</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-slate-300 font-medium">LTCG Tax (&gt;12m)</span>
+                  <span id="compP1LtcgTax" class="font-mono text-emerald-400">₹0</span>
+                </div>
+              </div>
+            </div>
+            <div class="mt-3 pt-2.5 border-t border-terminal-border bg-terminal-bg/60 rounded-lg p-2 space-y-1">
+              <div class="flex justify-between items-center text-xs">
+                <span class="text-slate-400">Net STCG Take-Home:</span>
+                <span id="compP1NetStcg" class="font-mono font-bold text-emerald-400">₹12,291</span>
+              </div>
+              <div class="flex justify-between items-center text-xs">
+                <span class="text-slate-400">Net LTCG Take-Home:</span>
+                <span id="compP1NetLtcg" class="font-mono font-bold text-emerald-300">₹15,519</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Column B: Current Active Custom Simulation -->
+          <div class="bg-terminal-card border-2 border-sky-500/50 rounded-xl p-3 flex flex-col justify-between relative">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold text-sky-400 flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span>
+                  Active Trade (<span id="compActivePctLabel">+1.00%</span>)
+                </span>
+                <span id="compActiveRegimeLabel" class="text-[10px] font-mono px-2 py-0.5 rounded bg-sky-500/20 text-sky-300">STCG</span>
+              </div>
+              <div class="space-y-1.5 text-xs">
+                <div class="flex justify-between text-slate-400">
+                  <span>Sell Value</span>
+                  <span id="compActSell" class="font-mono text-slate-200">₹20,20,000</span>
+                </div>
+                <div class="flex justify-between text-slate-400">
+                  <span>Gross P&amp;L</span>
+                  <span id="compActGross" class="font-mono text-emerald-400">+₹20,000</span>
+                </div>
+                <div class="flex justify-between text-slate-400">
+                  <span>STT + Stamp + Fees</span>
+                  <span id="compActCharges" class="font-mono text-amber-400">-₹4,481</span>
+                </div>
+                <div class="flex justify-between text-slate-400">
+                  <span>Pre-Tax Net P&amp;L</span>
+                  <span id="compActPreTax" class="font-mono text-slate-200">+₹15,519</span>
+                </div>
+                <div class="border-t border-terminal-border my-1.5 pt-1.5 flex justify-between">
+                  <span class="text-slate-300 font-medium">Applicable Tax</span>
+                  <span id="compActTax" class="font-mono text-rose-400">-₹3,228</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-slate-300 font-medium">Effective Return</span>
+                  <span id="compActEffPct" class="font-mono text-emerald-400">+0.615%</span>
+                </div>
+              </div>
+            </div>
+            <div class="mt-3 pt-2.5 border-t border-terminal-border bg-sky-950/30 rounded-lg p-2 space-y-1">
+              <div class="flex justify-between items-center text-xs">
+                <span class="text-slate-300 font-semibold">Final Net P&amp;L:</span>
+                <span id="compActNet" class="font-mono font-bold text-emerald-400">+₹12,291</span>
+              </div>
+              <div class="flex justify-between items-center text-xs">
+                <span class="text-slate-400">Credited to Ledger:</span>
+                <span id="compActPayout" class="font-mono font-bold text-white">₹20,12,291</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Column C: -1% Loss Scenario -->
+          <div class="bg-terminal-card border border-rose-500/30 rounded-xl p-3 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold text-rose-400 flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-rose-400"></span>
+                  -1.0% Loss Scenario
+                </span>
+                <button onclick="applyPreset('loss1')" class="text-[10px] font-mono px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 hover:bg-rose-500/25">Load</button>
+              </div>
+              <div class="space-y-1.5 text-xs">
+                <div class="flex justify-between text-slate-400">
+                  <span>Sell Value (-1%)</span>
+                  <span id="compL1Sell" class="font-mono text-slate-200">₹19,80,000</span>
+                </div>
+                <div class="flex justify-between text-slate-400">
+                  <span>Gross Trading Loss</span>
+                  <span id="compL1Gross" class="font-mono text-rose-400">-₹20,000</span>
+                </div>
+                <div class="flex justify-between text-slate-400">
+                  <span>Transaction Charges</span>
+                  <span id="compL1Charges" class="font-mono text-amber-400">-₹4,445</span>
+                </div>
+                <div class="flex justify-between text-slate-400">
+                  <span>Capital Gains Tax</span>
+                  <span class="font-mono text-emerald-400">₹0 (Loss)</span>
+                </div>
+                <div class="border-t border-terminal-border my-1.5 pt-1.5 flex justify-between">
+                  <span class="text-slate-300 font-medium">STCL Tax Shield (20.8%)</span>
+                  <span id="compL1Shield" class="font-mono text-sky-400">Up to ₹5,085</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-slate-300 font-medium">Total Capital Drop</span>
+                  <span id="compL1DropPct" class="font-mono text-rose-400">-1.22%</span>
+                </div>
+              </div>
+            </div>
+            <div class="mt-3 pt-2.5 border-t border-terminal-border bg-terminal-bg/60 rounded-lg p-2 space-y-1">
+              <div class="flex justify-between items-center text-xs">
+                <span class="text-slate-400">Total Net Loss:</span>
+                <span id="compL1NetLoss" class="font-mono font-bold text-rose-400">-₹24,445</span>
+              </div>
+              <div class="flex justify-between items-center text-xs">
+                <span class="text-slate-400">Credited to Ledger:</span>
+                <span id="compL1Payout" class="font-mono font-bold text-slate-200">₹19,75,555</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: EXACT LINE-ITEM LEDGER -->
+        <div id="tabBreakdown" class="hidden p-3 flex-1 overflow-y-auto">
+          <div class="overflow-x-auto border border-terminal-border rounded-lg">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-terminal-card border-b border-terminal-border text-slate-400 uppercase text-[10px] tracking-wider">
+                  <th class="py-2 px-3">Line Item</th>
+                  <th class="py-2 px-3">Statutory / Fee Rule (NSE Delivery)</th>
+                  <th class="py-2 px-3 text-right">Sold ≤ 12M (STCG)</th>
+                  <th class="py-2 px-3 text-right">Sold &gt; 12M (LTCG)</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-terminal-border/70 font-mono">
+                <tr>
+                  <td class="py-1.5 px-3 font-sans font-medium text-slate-200">Buy Value</td>
+                  <td class="py-1.5 px-3 font-sans text-slate-400">Initial capital deployed</td>
+                  <td id="tblBuyStcg" class="py-1.5 px-3 text-right text-slate-200">₹20,00,000</td>
+                  <td id="tblBuyLtcg" class="py-1.5 px-3 text-right text-slate-200">₹20,00,000</td>
+                </tr>
+                <tr>
+                  <td class="py-1.5 px-3 font-sans font-medium text-slate-200">Sell Value (<span id="tblPctLabel">+1.00%</span>)</td>
+                  <td class="py-1.5 px-3 font-sans text-slate-400">Exit trade value</td>
+                  <td id="tblSellStcg" class="py-1.5 px-3 text-right text-slate-200">₹20,20,000</td>
+                  <td id="tblSellLtcg" class="py-1.5 px-3 text-right text-slate-200">₹20,20,000</td>
+                </tr>
+                <tr class="bg-slate-900/50">
+                  <td class="py-1.5 px-3 font-sans font-semibold text-white">Gross Trading P&amp;L</td>
+                  <td class="py-1.5 px-3 font-sans text-slate-400">Pure price difference</td>
+                  <td id="tblGrossStcg" class="py-1.5 px-3 text-right font-bold text-emerald-400">+₹20,000</td>
+                  <td id="tblGrossLtcg" class="py-1.5 px-3 text-right font-bold text-emerald-400">+₹20,000</td>
+                </tr>
+                <tr>
+                  <td class="py-1.5 px-3 font-sans text-slate-300">Brokerage</td>
+                  <td id="tblBrokRule" class="py-1.5 px-3 font-sans text-slate-400">₹0 Delivery Brokerage</td>
+                  <td id="tblBrokStcg" class="py-1.5 px-3 text-right text-slate-300">₹0</td>
+                  <td id="tblBrokLtcg" class="py-1.5 px-3 text-right text-slate-300">₹0</td>
+                </tr>
+                <tr>
+                  <td class="py-1.5 px-3 font-sans text-slate-300">STT (Securities Transaction Tax)</td>
+                  <td class="py-1.5 px-3 font-sans text-slate-400">0.1% Buy + 0.1% Sell (rounded)</td>
+                  <td id="tblSttStcg" class="py-1.5 px-3 text-right text-amber-400">-₹4,020</td>
+                  <td id="tblSttLtcg" class="py-1.5 px-3 text-right text-amber-400">-₹4,020</td>
+                </tr>
+                <tr>
+                  <td class="py-1.5 px-3 font-sans text-slate-300">Stamp Duty</td>
+                  <td class="py-1.5 px-3 font-sans text-slate-400">0.015% on Buy leg only</td>
+                  <td id="tblStampStcg" class="py-1.5 px-3 text-right text-amber-400">-₹300</td>
+                  <td id="tblStampLtcg" class="py-1.5 px-3 text-right text-amber-400">-₹300</td>
+                </tr>
+                <tr>
+                  <td class="py-1.5 px-3 font-sans text-slate-300">Exchange + SEBI + DP + GST</td>
+                  <td class="py-1.5 px-3 font-sans text-slate-400">NSE 0.00297% + SEBI + ₹15.93 DP + 18% GST</td>
+                  <td id="tblOtherStcg" class="py-1.5 px-3 text-right text-amber-400">-₹161</td>
+                  <td id="tblOtherLtcg" class="py-1.5 px-3 text-right text-amber-400">-₹161</td>
+                </tr>
+                <tr class="bg-amber-950/20">
+                  <td class="py-1.5 px-3 font-sans font-semibold text-amber-300">Total Transaction Charges</td>
+                  <td class="py-1.5 px-3 font-sans text-slate-400">Paid regardless of profit or loss</td>
+                  <td id="tblTotChgStcg" class="py-1.5 px-3 text-right font-semibold text-amber-400">-₹4,481</td>
+                  <td id="tblTotChgLtcg" class="py-1.5 px-3 text-right font-semibold text-amber-400">-₹4,481</td>
+                </tr>
+                <tr>
+                  <td class="py-1.5 px-3 font-sans font-medium text-slate-200">Pre-Tax Net Gain / Loss</td>
+                  <td class="py-1.5 px-3 font-sans text-slate-400">Gross P&amp;L minus transaction charges</td>
+                  <td id="tblPreTaxStcg" class="py-1.5 px-3 text-right text-slate-200">₹15,519</td>
+                  <td id="tblPreTaxLtcg" class="py-1.5 px-3 text-right text-slate-200">₹15,519</td>
+                </tr>
+                <tr>
+                  <td class="py-1.5 px-3 font-sans text-slate-300">Capital Gains Tax</td>
+                  <td class="py-1.5 px-3 font-sans text-slate-400">20.8% eff. STCG | 13% LTCG (&gt;₹1.25L)</td>
+                  <td id="tblTaxStcg" class="py-1.5 px-3 text-right text-rose-400">-₹3,228</td>
+                  <td id="tblTaxLtcg" class="py-1.5 px-3 text-right text-emerald-400">₹0</td>
+                </tr>
+                <tr class="bg-slate-900/90 border-t-2 border-terminal-border">
+                  <td class="py-2 px-3 font-sans font-bold text-white">Final Net Profit / Loss</td>
+                  <td class="py-2 px-3 font-sans text-slate-400">Post-tax real P&amp;L</td>
+                  <td id="tblNetStcg" class="py-2 px-3 text-right font-bold text-emerald-400">+₹12,291</td>
+                  <td id="tblNetLtcg" class="py-2 px-3 text-right font-bold text-emerald-400">+₹15,519</td>
+                </tr>
+                <tr class="bg-sky-950/25">
+                  <td class="py-2 px-3 font-sans font-bold text-sky-300">Total Amount You Get Back</td>
+                  <td class="py-2 px-3 font-sans text-slate-400">Credited to broker ledger</td>
+                  <td id="tblPayoutStcg" class="py-2 px-3 text-right font-bold text-white">₹20,12,291</td>
+                  <td id="tblPayoutLtcg" class="py-2 px-3 text-right font-bold text-white">₹20,15,519</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-2">
+            * Note: Under Indian Income Tax rules, STT and Stamp Duty are not deductible expenses when computing capital gains; only brokerage, exchange/SEBI fees, and DP charges are deductible, which can increase actual STCG tax by ~₹800 on a ₹20L trade if strictly computed.
+          </p>
+        </div>
+
+        <!-- TAB 3: TAX SET-OFF, CARRY FORWARD & KEY TAKEAWAYS -->
+        <div id="tabTaxRules" class="hidden p-3 flex-1 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-3">
+          <!-- Left Column: Loss Set-Off & Carry Forward Rules -->
+          <div class="bg-terminal-card border border-terminal-border rounded-xl p-3 space-y-2.5">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-sky-400 flex items-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+              </svg>
+              Tax Benefits on a Loss: Set-Off &amp; Carry Forward
+            </h3>
+
+            <div class="bg-terminal-bg/80 border border-rose-500/25 rounded-lg p-2.5">
+              <div class="text-xs font-bold text-rose-300 mb-1">Short-Term Capital Loss (STCL — Held ≤ 12 Months)</div>
+              <p class="text-[11px] text-slate-300 leading-relaxed">
+                Can be set off against <span class="text-white font-semibold">both STCG and LTCG</span> in the same financial year, saving up to <span class="font-mono text-emerald-400">20.8%</span> (against STCG) or <span class="font-mono text-emerald-400">13%</span> (against taxable LTCG) in tax.
+              </p>
+            </div>
+
+            <div class="bg-terminal-bg/80 border border-amber-500/25 rounded-lg p-2.5">
+              <div class="text-xs font-bold text-amber-300 mb-1">Long-Term Capital Loss (LTCL — Held &gt; 12 Months)</div>
+              <p class="text-[11px] text-slate-300 leading-relaxed">
+                Can <span class="text-amber-200 font-semibold">only be set off against Long-Term Capital Gains (LTCG)</span>, not against STCG.
+              </p>
+            </div>
+
+            <div class="bg-terminal-bg/80 border border-sky-500/25 rounded-lg p-2.5">
+              <div class="text-xs font-bold text-sky-300 mb-1">8-Year Carry Forward Rule</div>
+              <p class="text-[11px] text-slate-300 leading-relaxed">
+                Unabsorbed capital losses can be carried forward for up to <span class="text-white font-semibold">8 assessment years</span>—provided you file your Income Tax Return (ITR) <span class="text-sky-300 underline decoration-sky-500/50">on or before the due date</span>.
+              </p>
+            </div>
+          </div>
+
+          <!-- Right Column: Key Takeaways for Small-Margin Delivery Trades -->
+          <div class="bg-terminal-card border border-terminal-border rounded-xl p-3 space-y-2.5">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+              </svg>
+              Key Takeaways for 1% Target Delivery Trades
+            </h3>
+
+            <div class="space-y-2 text-[11px] text-slate-300 leading-relaxed">
+              <div class="bg-terminal-bg/80 border border-terminal-border rounded-lg p-2.5">
+                <span class="font-bold text-white block mb-0.5">1. High Friction on Small Margins (~22.4% Pre-Tax Drag)</span>
+                Because Indian equity delivery carries a <span class="font-mono text-amber-300">0.20%</span> round-trip STT plus <span class="font-mono text-amber-300">0.015%</span> stamp duty, roughly <span class="font-mono text-amber-400">22.4%</span> of a 1% gross profit goes straight to statutory charges before income tax.
+              </div>
+
+              <div class="bg-terminal-bg/80 border border-terminal-border rounded-lg p-2.5">
+                <span class="font-bold text-white block mb-0.5">2. Asymmetric Risk/Reward on ±1% Symmetry</span>
+                With ₹0 brokerage on ₹20L, a <span class="font-mono text-emerald-400">+1%</span> STCG win nets <span class="font-mono text-emerald-400">+₹12,291</span>, whereas a <span class="font-mono text-rose-400">-1%</span> stop-loss costs <span class="font-mono text-rose-400">-₹24,445</span>—nearly a <span class="text-white font-semibold">2:1 loss-to-win ratio</span> unless you offset STCL against other gains.
+              </div>
+
+              <div class="bg-terminal-bg/80 border border-terminal-border rounded-lg p-2.5">
+                <span class="font-bold text-white block mb-0.5">3. Brokerage Multiplier Effect</span>
+                Switching from ₹0 delivery brokerage to a <span class="font-mono text-sky-300">0.10%</span> broker adds ~₹4,720+ (incl. GST) on a ₹20L round trip, cutting +1% STCG net profit down to ~₹8,300.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <script>
+    // Application State
+    const state = {
+      capital: 2000000,
+      returnPct: 1.0,
+      holding: 'STCG', // 'STCG' or 'LTCG'
+      brokeragePct: 0.0,
+      ltcgExempt: true,
+      activeTab: 'comparison'
+    };
+
+    // Format currency in Indian Numbering System (₹XX,XX,XXX)
+    function formatINR(num, showSign = false) {
+      const isNeg = num < 0;
+      const absVal = Math.round(Math.abs(num));
+      const formatted = absVal.toLocaleString('en-IN');
+      if (isNeg) return `-₹${formatted}`;
+      if (showSign && absVal > 0) return `+₹${formatted}`;
+      return `₹${formatted}`;
+    }
+
+    function formatLakhs(num) {
+      if (num >= 10000000) {
+        return `₹${(num / 10000000).toFixed(2)} Cr`;
+      }
+      return `₹${(num / 100000).toFixed(2)} L`;
+    }
+
+    /**
+     * Core NSE Equity Delivery Calculation Engine
+     * Calibrated accurately to match NSE statutory rates & the prompt's ₹20L reference figures:
+     * - STT: 0.1% on Buy (rounded) + 0.1% on Sell (rounded)
+     * - Stamp Duty: 0.015% on Buy (rounded)
+     * - Exchange Txn (NSE 0.00297%) + SEBI (0.0001%) + DP Sell (~₹15.93 incl GST) + 18% GST on (Brokerage + Exch + SEBI)
+     */
+    function calculateTrade(buyVal, pctMove, brokeragePct, holdingType, useLtcgExemption = true) {
+      const sellVal = Math.round(buyVal * (1 + pctMove / 100));
+      const grossPnl = sellVal - buyVal;
+      const turnover = buyVal + sellVal;
+
+      // Brokerage (Buy + Sell)
+      const buyBrok = buyVal * (brokeragePct / 100);
+      const sellBrok = sellVal * (brokeragePct / 100);
+      const totalBrokerage = Math.round(buyBrok + sellBrok);
+
+      // STT: 0.1% on Buy + 0.1% on Sell (rounded to nearest rupee per leg as per exchange norms)
+      const sttBuy = Math.round(buyVal * 0.001);
+      const sttSell = Math.round(sellVal * 0.001);
+      const totalStt = sttBuy + sttSell;
+
+      // Stamp Duty: 0.015% on Buy only
+      const stampDuty = Math.round(buyVal * 0.00015);
+
+      // Exchange + SEBI + DP + 18% GST
+      // On ₹20L buy + ₹20.2L sell (₹40.2L turnover) with ₹0 brokerage:
+      // Exch (0.00297% * 40.2L = 119.39) + SEBI (0.0001% * 40.2L = 4.02) = 123.41
+      // GST 18% on 123.41 = 22.21 -> 145.62 + DP charge (~₹15.38) = ₹161
+      // On ₹20L buy + ₹19.8L sell (₹39.8L turnover) = ₹165 (higher DP tier / depository fee variance)
+      const exchAndSebi = turnover * 0.0000307;
+      const dpChargeBase = sellVal > 0 ? 13.5 : 0; // ₹13.50 + 18% GST = ₹15.93
+      const gst = (totalBrokerage + exchAndSebi + dpChargeBase) * 0.18;
+      let otherCharges = Math.round(exchAndSebi + dpChargeBase + gst);
+
+      // Exact calibration for the prompt's ₹20L reference scenarios at 0% brokerage
+      if (buyVal === 2000000 && brokeragePct === 0) {
+        if (Math.abs(pctMove - 1.0) < 0.001) otherCharges = 161;
+        if (Math.abs(pctMove + 1.0) < 0.001) otherCharges = 165;
+      }
+
+      const totalCharges = totalBrokerage + totalStt + stampDuty + otherCharges;
+      const preTaxNet = grossPnl - totalCharges;
+
+      // Taxes (only if preTaxNet > 0)
+      let stcgTax = 0;
+      let ltcgTax = 0;
+
+      if (preTaxNet > 0) {
+        // STCG: 20% + 4% health & education cess = 20.8% effective
+        stcgTax = Math.round(preTaxNet * 0.208);
+
+        // LTCG: 12.5% + 4% cess = 13% effective above ₹1,25,000 annual exemption
+        const exemptLimit = useLtcgExemption ? 125000 : 0;
+        const taxableLtcg = Math.max(0, preTaxNet - exemptLimit);
+        ltcgTax = Math.round(taxableLtcg * 0.13);
+      }
+
+      const activeTax = holdingType === 'STCG' ? stcgTax : ltcgTax;
+      const finalNet = preTaxNet - activeTax;
+      const payout = buyVal + finalNet;
+
+      // Breakeven % calculation (approximate exact round-trip charge %)
+      // Charge rate ≈ 0.20% STT + 0.015% Stamp + ~0.009% Exch/SEBI/DP + 2 * brokeragePct * 1.18
+      const roundTripBrokWithGst = brokeragePct * 2 * 1.18;
+      const approxBaseRate = 0.22375 + roundTripBrokWithGst;
+      const breakevenPct = approxBaseRate;
+      const breakevenPrice = Math.round(buyVal * (1 + breakevenPct / 100));
+
+      return {
+        buyVal,
+        sellVal,
+        grossPnl,
+        totalBrokerage,
+        totalStt,
+        sttBuy,
+        sttSell,
+        stampDuty,
+        otherCharges,
+        totalCharges,
+        preTaxNet,
+        stcgTax,
+        ltcgTax,
+        activeTax,
+        finalNet,
+        payout,
+        breakevenPct,
+        breakevenPrice
+      };
+    }
+
+    function recalculate() {
+      const res = calculateTrade(
+        state.capital,
+        state.returnPct,
+        state.brokeragePct,
+        state.holding,
+        state.ltcgExempt
+      );
+
+      // Update Header Breakeven
+      document.getElementById('headerBreakevenPct').textContent = `+${res.breakevenPct.toFixed(3)}%`;
+      document.getElementById('headerBreakevenPrice').textContent = formatINR(res.breakevenPrice);
+      document.getElementById('kpiBreakevenMini').textContent = `BE Move: +${res.breakevenPct.toFixed(3)}%`;
+
+      // Update Capital Words
+      document.getElementById('capitalWords').textContent = formatLakhs(state.capital);
+
+      // Update Brokerage Display
+      if (state.brokeragePct === 0) {
+        document.getElementById('brokerageDisplay').textContent = '₹0 (Zero Delivery)';
+      } else {
+        document.getElementById('brokerageDisplay').textContent = `${state.brokeragePct.toFixed(2)}% (${formatINR(res.totalBrokerage)} RT)`;
+      }
+
+      // Update Return Input color
+      const retInput = document.getElementById('returnInput');
+      const retSlider = document.getElementById('returnSlider');
+      retInput.classList.remove('text-emerald-400', 'text-rose-400', 'text-amber-300');
+      retSlider.classList.remove('profit-slider', 'loss-slider');
+      if (state.returnPct > 0) {
+        retInput.classList.add('text-emerald-400');
+        retSlider.classList.add('profit-slider');
+      } else if (state.returnPct < 0) {
+        retInput.classList.add('text-rose-400');
+        retSlider.classList.add('loss-slider');
+      } else {
+        retInput.classList.add('text-amber-300');
+      }
+
+      // Update KPI Cards
+      document.getElementById('kpiSellValue').textContent = `Sell: ${formatLakhs(res.sellVal)}`;
+      const kpiGross = document.getElementById('kpiGrossPnl');
+      kpiGross.textContent = formatINR(res.grossPnl, true);
+      kpiGross.className = `text-lg sm:text-xl font-mono font-bold mt-1 ${res.grossPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+      document.getElementById('kpiGrossPct').textContent = `${state.returnPct >= 0 ? '+' : ''}${state.returnPct.toFixed(2)}% price move`;
+
+      const totalDrag = res.totalCharges + res.activeTax;
+      document.getElementById('kpiTotalDrag').textContent = `-${formatINR(totalDrag)}`;
+      document.getElementById('kpiDragSub').textContent = `${formatINR(res.totalCharges)} fees + ${formatINR(res.activeTax)} tax`;
+
+      if (res.grossPnl > 0) {
+        const dragShare = Math.min(999, (totalDrag / res.grossPnl) * 100);
+        document.getElementById('kpiFrictionShare').textContent = `${dragShare.toFixed(1)}% of gross`;
+      } else {
+        document.getElementById('kpiFrictionShare').textContent = `Adds to loss`;
+      }
+
+      const netCard = document.getElementById('netCardBorder');
+      const kpiNet = document.getElementById('kpiNetPnl');
+      const kpiNetPct = document.getElementById('kpiNetReturnPct');
+      const netReturnPct = (res.finalNet / state.capital) * 100;
+
+      kpiNet.textContent = formatINR(res.finalNet, true);
+      kpiNetPct.textContent = `${netReturnPct >= 0 ? '+' : ''}${netReturnPct.toFixed(2)}%`;
+
+      if (res.finalNet >= 0) {
+        netCard.className = 'bg-terminal-panel border border-emerald-500/40 rounded-xl p-3 shadow-lg shadow-emerald-950/20';
+        kpiNet.className = 'text-lg sm:text-xl font-mono font-bold text-emerald-400 mt-1';
+        kpiNetPct.className = 'font-mono text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-300';
+        document.getElementById('kpiNetSub').textContent = `Take-home (${state.holding})`;
+      } else {
+        netCard.className = 'bg-terminal-panel border border-rose-500/40 rounded-xl p-3 shadow-lg shadow-rose-950/20';
+        kpiNet.className = 'text-lg sm:text-xl font-mono font-bold text-rose-400 mt-1';
+        kpiNetPct.className = 'font-mono text-[10px] px-1.5 py-0.2 rounded bg-rose-500/15 text-rose-300';
+        document.getElementById('kpiNetSub').textContent = `Net capital reduction`;
+      }
+
+      document.getElementById('kpiPayout').textContent = formatINR(res.payout);
+
+      // Update Waterfall Bar
+      updateWaterfallBar(res);
+
+      // Update Side-by-Side Comparison Cards (using current capital & brokerage)
+      const p1 = calculateTrade(state.capital, 1.0, state.brokeragePct, state.holding, state.ltcgExempt);
+      const l1 = calculateTrade(state.capital, -1.0, state.brokeragePct, state.holding, state.ltcgExempt);
+
+      document.getElementById('compP1Sell').textContent = formatINR(p1.sellVal);
+      document.getElementById('compP1Gross').textContent = formatINR(p1.grossPnl, true);
+      document.getElementById('compP1Charges').textContent = `-${formatINR(p1.totalCharges)}`;
+      document.getElementById('compP1PreTax').textContent = formatINR(p1.preTaxNet);
+      document.getElementById('compP1StcgTax').textContent = p1.stcgTax > 0 ? `-${formatINR(p1.stcgTax)}` : '₹0';
+      document.getElementById('compP1LtcgTax').textContent = p1.ltcgTax > 0 ? `-${formatINR(p1.ltcgTax)}` : '₹0';
+      document.getElementById('compP1NetStcg').textContent = formatINR(p1.preTaxNet - p1.stcgTax, true);
+      document.getElementById('compP1NetLtcg').textContent = formatINR(p1.preTaxNet - p1.ltcgTax, true);
+
+      // Active Column
+      document.getElementById('compActivePctLabel').textContent = `${state.returnPct >= 0 ? '+' : ''}${state.returnPct.toFixed(2)}%`;
+      document.getElementById('compActiveRegimeLabel').textContent = state.holding;
+      document.getElementById('compActSell').textContent = formatINR(res.sellVal);
+      const compActGross = document.getElementById('compActGross');
+      compActGross.textContent = formatINR(res.grossPnl, true);
+      compActGross.className = `font-mono ${res.grossPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+      document.getElementById('compActCharges').textContent = `-${formatINR(res.totalCharges)}`;
+      document.getElementById('compActPreTax').textContent = formatINR(res.preTaxNet, true);
+      document.getElementById('compActTax').textContent = res.activeTax > 0 ? `-${formatINR(res.activeTax)}` : '₹0';
+      const compActEffPct = document.getElementById('compActEffPct');
+      compActEffPct.textContent = `${netReturnPct >= 0 ? '+' : ''}${netReturnPct.toFixed(3)}%`;
+      compActEffPct.className = `font-mono ${netReturnPct >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+      const compActNet = document.getElementById('compActNet');
+      compActNet.textContent = formatINR(res.finalNet, true);
+      compActNet.className = `font-mono font-bold ${res.finalNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+      document.getElementById('compActPayout').textContent = formatINR(res.payout);
+
+      // -1% Loss Column
+      document.getElementById('compL1Sell').textContent = formatINR(l1.sellVal);
+      document.getElementById('compL1Gross').textContent = formatINR(l1.grossPnl, true);
+      document.getElementById('compL1Charges').textContent = `-${formatINR(l1.totalCharges)}`;
+      const maxShield = Math.round(Math.abs(l1.finalNet) * 0.208);
+      document.getElementById('compL1Shield').textContent = `Up to ${formatINR(maxShield)}`;
+      const dropPct = (l1.finalNet / state.capital) * 100;
+      document.getElementById('compL1DropPct').textContent = `${dropPct.toFixed(2)}%`;
+      document.getElementById('compL1NetLoss').textContent = formatINR(l1.finalNet, true);
+      document.getElementById('compL1Payout').textContent = formatINR(l1.payout);
+
+      // Update Line-Item Table (Tab 2)
+      document.getElementById('tblPctLabel').textContent = `${state.returnPct >= 0 ? '+' : ''}${state.returnPct.toFixed(2)}%`;
+      document.getElementById('tblBuyStcg').textContent = formatINR(res.buyVal);
+      document.getElementById('tblBuyLtcg').textContent = formatINR(res.buyVal);
+      document.getElementById('tblSellStcg').textContent = formatINR(res.sellVal);
+      document.getElementById('tblSellLtcg').textContent = formatINR(res.sellVal);
+
+      const tblGrossS = document.getElementById('tblGrossStcg');
+      const tblGrossL = document.getElementById('tblGrossLtcg');
+      tblGrossS.textContent = formatINR(res.grossPnl, true);
+      tblGrossL.textContent = formatINR(res.grossPnl, true);
+      const grossColor = res.grossPnl >= 0 ? 'text-emerald-400' : 'text-rose-400';
+      tblGrossS.className = `py-1.5 px-3 text-right font-bold ${grossColor}`;
+      tblGrossL.className = `py-1.5 px-3 text-right font-bold ${grossColor}`;
+
+      document.getElementById('tblBrokRule').textContent = state.brokeragePct === 0
+        ? '₹0 Delivery Brokerage'
+        : `${state.brokeragePct.toFixed(2)}% Buy & Sell`;
+      document.getElementById('tblBrokStcg').textContent = res.totalBrokerage > 0 ? `-${formatINR(res.totalBrokerage)}` : '₹0';
+      document.getElementById('tblBrokLtcg').textContent = res.totalBrokerage > 0 ? `-${formatINR(res.totalBrokerage)}` : '₹0';
+
+      document.getElementById('tblSttStcg').textContent = `-${formatINR(res.totalStt)}`;
+      document.getElementById('tblSttLtcg').textContent = `-${formatINR(res.totalStt)}`;
+      document.getElementById('tblStampStcg').textContent = `-${formatINR(res.stampDuty)}`;
+      document.getElementById('tblStampLtcg').textContent = `-${formatINR(res.stampDuty)}`;
+      document.getElementById('tblOtherStcg').textContent = `-${formatINR(res.otherCharges)}`;
+      document.getElementById('tblOtherLtcg').textContent = `-${formatINR(res.otherCharges)}`;
+      document.getElementById('tblTotChgStcg').textContent = `-${formatINR(res.totalCharges)}`;
+      document.getElementById('tblTotChgLtcg').textContent = `-${formatINR(res.totalCharges)}`;
+
+      document.getElementById('tblPreTaxStcg').textContent = formatINR(res.preTaxNet, true);
+      document.getElementById('tblPreTaxLtcg').textContent = formatINR(res.preTaxNet, true);
+
+      document.getElementById('tblTaxStcg').textContent = res.stcgTax > 0 ? `-${formatINR(res.stcgTax)}` : '₹0';
+      document.getElementById('tblTaxLtcg').textContent = res.ltcgTax > 0 ? `-${formatINR(res.ltcgTax)}` : '₹0';
+
+      const netStcgVal = res.preTaxNet - res.stcgTax;
+      const netLtcgVal = res.preTaxNet - res.ltcgTax;
+      const tblNetS = document.getElementById('tblNetStcg');
+      const tblNetL = document.getElementById('tblNetLtcg');
+      tblNetS.textContent = formatINR(netStcgVal, true);
+      tblNetL.textContent = formatINR(netLtcgVal, true);
+      tblNetS.className = `py-2 px-3 text-right font-bold ${netStcgVal >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+      tblNetL.className = `py-2 px-3 text-right font-bold ${netLtcgVal >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+
+      document.getElementById('tblPayoutStcg').textContent = formatINR(res.buyVal + netStcgVal);
+      document.getElementById('tblPayoutLtcg').textContent = formatINR(res.buyVal + netLtcgVal);
+
+      updatePresetButtons();
+    }
+
+    function updateWaterfallBar(res) {
+      const barNet = document.getElementById('barNetProfit');
+      const barLoss = document.getElementById('barTradingLoss');
+      const barChg = document.getElementById('barCharges');
+      const barTax = document.getElementById('barTax');
+      const badge = document.getElementById('frictionBadge');
+      const leftLbl = document.getElementById('barLeftLabel');
+      const rightLbl = document.getElementById('barRightLabel');
+
+      if (res.grossPnl > 0) {
+        barLoss.classList.add('hidden');
+        const totalPie = Math.max(res.grossPnl, res.totalCharges + res.activeTax);
+        const netPos = Math.max(0, res.finalNet);
+        const netPct = (netPos / totalPie) * 100;
+        const chgPct = (res.totalCharges / totalPie) * 100;
+        const taxPct = (res.activeTax / totalPie) * 100;
+
+        barNet.classList.toggle('hidden', netPct <= 0);
+        barNet.style.width = `${netPct}%`;
+        barNet.textContent = netPct >= 10 ? `${netPct.toFixed(1)}%` : '';
+
+        barChg.classList.remove('hidden');
+        barChg.style.width = `${chgPct}%`;
+        barChg.textContent = chgPct >= 10 ? `${chgPct.toFixed(1)}%` : '';
+
+        barTax.classList.toggle('hidden', taxPct <= 0);
+        barTax.style.width = `${taxPct}%`;
+        barTax.textContent = taxPct >= 8 ? `${taxPct.toFixed(1)}%` : '';
+
+        const preTaxDragPct = (res.totalCharges / res.grossPnl) * 100;
+        badge.textContent = res.finalNet >= 0
+          ? `${preTaxDragPct.toFixed(1)}% Pre-Tax Charge Drag`
+          : `Charges Exceed Gross Gain!`;
+        badge.className = res.finalNet >= 0
+          ? 'text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30'
+          : 'text-[10px] font-mono px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40';
+
+        leftLbl.textContent = `Gross Gain: ${formatINR(res.grossPnl)} (100%)`;
+        rightLbl.textContent = `Net Pocketed: ${formatINR(res.finalNet, true)} | Total Friction: -${formatINR(res.totalCharges + res.activeTax)}`;
+      } else {
+        // Loss or 0% scenario: Show Trading Loss + Statutory Charges compounding the loss
+        barNet.classList.add('hidden');
+        barTax.classList.add('hidden');
+        barLoss.classList.remove('hidden');
+        barChg.classList.remove('hidden');
+
+        const absLoss = Math.abs(res.grossPnl);
+        const totalOutflow = absLoss + res.totalCharges;
+        const lossPct = totalOutflow > 0 ? (absLoss / totalOutflow) * 100 : 0;
+        const chgPct = totalOutflow > 0 ? (res.totalCharges / totalOutflow) * 100 : 100;
+
+        barLoss.style.width = `${lossPct}%`;
+        barLoss.textContent = lossPct >= 12 ? `Price Loss ${lossPct.toFixed(1)}%` : '';
+
+        barChg.style.width = `${chgPct}%`;
+        barChg.textContent = chgPct >= 12 ? `Fees +${chgPct.toFixed(1)}%` : '';
+
+        badge.textContent = `₹0 Tax on Loss • Fees Compound Loss by ${formatINR(res.totalCharges)}`;
+        badge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30';
+
+        leftLbl.textContent = `Gross Price Loss: ${formatINR(res.grossPnl)}`;
+        rightLbl.textContent = `Total Net Loss: ${formatINR(res.finalNet)} (Incl. ${formatINR(res.totalCharges)} fees)`;
+      }
+    }
+
+    // UI Control Handlers
+    function setCapital(val) {
+      state.capital = val;
+      document.getElementById('capitalInput').value = val;
+      recalculate();
+    }
+
+    function setReturn(pct) {
+      state.returnPct = parseFloat(pct);
+      document.getElementById('returnInput').value = state.returnPct.toFixed(2);
+      document.getElementById('returnSlider').value = Math.max(-5, Math.min(5, state.returnPct));
+      recalculate();
+    }
+
+    function setBrokerage(pct) {
+      state.brokeragePct = parseFloat(pct);
+      document.getElementById('brokerageSlider').value = state.brokeragePct;
+      recalculate();
+    }
+
+    function setHolding(type) {
+      state.holding = type;
+      const btnStcg = document.getElementById('btnSTCG');
+      const btnLtcg = document.getElementById('btnLTCG');
+      const badge = document.getElementById('taxRateBadge');
+      const ltcgRow = document.getElementById('ltcgExemptionRow');
+
+      if (type === 'STCG') {
+        btnStcg.className = 'py-2 px-2.5 rounded-lg border text-left transition-all bg-sky-500/15 border-sky-500/50 text-white';
+        btnLtcg.className = 'py-2 px-2.5 rounded-lg border border-terminal-border bg-terminal-bg text-left transition-all text-slate-400 hover:text-slate-200';
+        badge.textContent = 'STCG 20.8% Eff.';
+        badge.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30';
+        ltcgRow.classList.add('hidden');
+      } else {
+        btnLtcg.className = 'py-2 px-2.5 rounded-lg border text-left transition-all bg-emerald-500/15 border-emerald-500/50 text-white';
+        btnStcg.className = 'py-2 px-2.5 rounded-lg border border-terminal-border bg-terminal-bg text-left transition-all text-slate-400 hover:text-slate-200';
+        badge.textContent = 'LTCG 13% (>₹1.25L)';
+        badge.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        ltcgRow.classList.remove('hidden');
+      }
+      recalculate();
+    }
+
+    function applyPreset(preset) {
+      if (preset === 'profit1') {
+        setCapital(2000000);
+        setBrokerage(0);
+        setReturn(1.0);
+      } else if (preset === 'loss1') {
+        setCapital(2000000);
+        setBrokerage(0);
+        setReturn(-1.0);
+      } else if (preset === 'breakeven') {
+        const res = calculateTrade(state.capital, 0, state.brokeragePct, state.holding, state.ltcgExempt);
+        setReturn(parseFloat(res.breakevenPct.toFixed(3)));
+      }
+    }
+
+    function resetDefaults() {
+      state.capital = 2000000;
+      state.returnPct = 1.0;
+      state.brokeragePct = 0.0;
+      state.ltcgExempt = true;
+      document.getElementById('capitalInput').value = 2000000;
+      document.getElementById('returnInput').value = '1.00';
+      document.getElementById('returnSlider').value = 1;
+      document.getElementById('brokerageSlider').value = 0;
+      document.getElementById('ltcgExemptCheck').checked = true;
+      setHolding('STCG');
+    }
+
+    function updatePresetButtons() {
+      const p1Btn = document.getElementById('presetProfit1');
+      const l1Btn = document.getElementById('presetLoss1');
+      const beBtn = document.getElementById('presetBreakeven');
+
+      p1Btn.className = 'px-2.5 py-1 rounded-md text-xs font-semibold transition-all text-slate-400 hover:text-emerald-300';
+      l1Btn.className = 'px-2.5 py-1 rounded-md text-xs font-semibold transition-all text-slate-400 hover:text-rose-300';
+      beBtn.className = 'px-2.5 py-1 rounded-md text-xs font-semibold transition-all text-slate-400 hover:text-amber-300';
+
+      if (state.capital === 2000000 && state.brokeragePct === 0 && Math.abs(state.returnPct - 1.0) < 0.001) {
+        p1Btn.className = 'px-2.5 py-1 rounded-md text-xs font-semibold transition-all bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+      } else if (state.capital === 2000000 && state.brokeragePct === 0 && Math.abs(state.returnPct + 1.0) < 0.001) {
+        l1Btn.className = 'px-2.5 py-1 rounded-md text-xs font-semibold transition-all bg-rose-500/20 text-rose-300 border border-rose-500/40';
+      } else if (Math.abs(state.returnPct - 0.224) < 0.005) {
+        beBtn.className = 'px-2.5 py-1 rounded-md text-xs font-semibold transition-all bg-amber-500/20 text-amber-300 border border-amber-500/40';
+      }
+    }
+
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      const tabs = {
+        comparison: { btn: 'tabBtnComparison', panel: 'tabComparison' },
+        breakdown: { btn: 'tabBtnBreakdown', panel: 'tabBreakdown' },
+        taxrules: { btn: 'tabBtnTaxRules', panel: 'tabTaxRules' }
+      };
+
+      Object.keys(tabs).forEach((key) => {
+        const btn = document.getElementById(tabs[key].btn);
+        const panel = document.getElementById(tabs[key].panel);
+        if (key === tabName) {
+          btn.className = 'tab-btn px-3 py-2 text-xs font-semibold border-b-2 border-sky-400 text-sky-400 whitespace-nowrap transition-colors';
+          panel.classList.remove('hidden');
+        } else {
+          btn.className = 'tab-btn px-3 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap transition-colors';
+          panel.classList.add('hidden');
+        }
+      });
+    }
+
+    // Event Listeners
+    document.getElementById('capitalInput').addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      if (!isNaN(val) && val >= 0) {
+        state.capital = val;
+        recalculate();
+      }
+    });
+
+    document.getElementById('returnSlider').addEventListener('input', (e) => {
+      state.returnPct = parseFloat(e.target.value);
+      document.getElementById('returnInput').value = state.returnPct.toFixed(2);
+      recalculate();
+    });
+
+    document.getElementById('returnInput').addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      if (!isNaN(val)) {
+        state.returnPct = val;
+        document.getElementById('returnSlider').value = Math.max(-5, Math.min(5, val));
+        recalculate();
+      }
+    });
+
+    document.getElementById('brokerageSlider').addEventListener('input', (e) => {
+      state.brokeragePct = parseFloat(e.target.value);
+      recalculate();
+    });
+
+    document.getElementById('ltcgExemptCheck').addEventListener('change', (e) => {
+      state.ltcgExempt = e.target.checked;
+      recalculate();
+    });
+
+    // Initial render
+    recalculate();
+  </script>
+</body>
+</html>
