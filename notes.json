@@ -6,13 +6,5 @@
     "text": "std::randomize() is a built-in function in the std package.\n\nWhen you pass a plain variable as an argument to std::randomize(var), it temporarily treats that variable as a rand variable for that single solver call, applies any inline with { ... } constraints,",
     "image": "images/1797083591653.jpg",
     "link": ""
-  },
-  {
-    "title": "NVMe Submission & Completion Queues",
-    "category": "Protocols",
-    "date": "2026-12-10",
-    "text": "64-byte command fetch, tail doorbell ring, and PRP pointer parsing flow.",
-    "image": "",
-    "link": "nvme-queues.html"
   }
 ]
