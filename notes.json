@@ -1,0 +1,23 @@
+[
+  {
+    "title": "NVMe Submission & Completion Queues",
+    "category": "Protocols",
+    "date": "2026-12-12",
+    "summary": "64-byte command fetch, tail doorbell ring, and PRP pointer parsing flow.",
+    "link": "nvme-queues.html"
+  },
+  {
+    "title": "UVM Sequence-Driver Handshake",
+    "category": "UVM / SV",
+    "date": "2026-12-10",
+    "summary": "Step-by-step execution of start_item, finish_item, get_next_item, and item_done.",
+    "link": "uvm-handshake.html"
+  },
+  {
+    "title": "DDR4 Read/Write Timing Basics",
+    "category": "Protocols",
+    "date": "2026-12-08",
+    "summary": "ACT, tRCD, CAS latency, and bank group interleaving visualization.",
+    "link": "ddr4-timing.html"
+  }
+]
