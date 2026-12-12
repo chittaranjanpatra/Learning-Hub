@@ -8,9 +8,10 @@
     :root { --bg: #0f172a; --card: #1e293b; --text: #f1f5f9; --muted: #94a3b8; --accent: #38bdf8; }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
     body { background: var(--bg); color: var(--text); padding: 24px 16px; max-width: 960px; margin: auto; }
-    header { margin-bottom: 20px; }
-    h1 { font-size: 1.75rem; margin-bottom: 6px; }
-    p.sub { color: var(--muted); font-size: 0.95rem; }
+    header { margin-bottom: 20px; display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+    h1 { font-size: 1.75rem; }
+    p.sub { color: var(--muted); font-size: 0.95rem; width: 100%; }
+    .count { font-size: 0.85rem; color: var(--accent); font-weight: 600; }
     .controls { display: flex; flex-wrap: wrap; gap: 10px; margin: 20px 0; }
     input[type="search"] {
       flex: 1; min-width: 220px; padding: 10px 14px; border-radius: 8px;
@@ -22,64 +23,109 @@
       background: var(--card); color: var(--text); cursor: pointer; font-size: 0.85rem;
     }
     button.active { background: var(--accent); color: #0f172a; font-weight: 600; border-color: var(--accent); }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; }
     .card {
-      display: block; text-decoration: none; color: inherit; background: var(--card);
-      border: 1px solid #334155; border-radius: 10px; padding: 16px; transition: transform 0.15s;
+      display: flex; flex-direction: column; justify-content: space-between; text-decoration: none;
+      color: inherit; background: var(--card); border: 1px solid #334155; border-radius: 10px;
+      padding: 16px; transition: transform 0.15s, border-color 0.15s;
     }
     .card:hover { transform: translateY(-2px); border-color: var(--accent); }
-    .tag { font-size: 0.75rem; color: var(--accent); text-transform: uppercase; letter-spacing: 0.05em; }
-    .card h2 { font-size: 1.1rem; margin: 6px 0; }
-    .card p { font-size: 0.88rem; color: var(--muted); line-height: 1.4; }
+    .card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .tag { font-size: 0.75rem; color: var(--accent); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; }
+    .date { font-size: 0.75rem; color: var(--muted); }
+    .card h2 { font-size: 1.08rem; margin-bottom: 6px; line-height: 1.35; }
+    .card p { font-size: 0.88rem; color: var(--muted); line-height: 1.45; }
+    .status { color: var(--muted); padding: 20px 0; font-size: 0.95rem; }
   </style>
 </head>
 <body>
   <header>
     <h1>Learning Hub</h1>
-    <p class="sub">Interactive notes, protocol deep-dives, and experiments.</p>
+    <span class="count" id="count"></span>
+    <p class="sub">Interactive notes, protocol deep-dives, and verification experiments.</p>
   </header>
 
   <div class="controls">
-    <input type="search" id="search" placeholder="Search topics..." />
-    <div class="filters" id="filters">
-      <button class="active" data-cat="all">All</button>
-      <button data-cat="protocols">Protocols</button>
-      <button data-cat="uvm">UVM / SV</button>
-      <button data-cat="other">Other</button>
-    </div>
+    <input type="search" id="search" placeholder="Search title, summary, or category..." />
+    <div class="filters" id="filters"></div>
   </div>
 
   <div class="grid" id="grid">
-    <!-- COPY THIS CARD BLOCK WHENEVER YOU ADD A NEW FILE -->
-    <a class="card" href="sample-topic.html" data-cat="protocols">
-      <span class="tag">Protocols</span>
-      <h2>Sample Topic Title</h2>
-      <p>Short 1-line summary of what this page covers.</p>
-    </a>
+    <p class="status">Loading topics...</p>
   </div>
 
   <script>
-    const search = document.getElementById('search');
-    const buttons = document.querySelectorAll('#filters button');
-    const cards = document.querySelectorAll('.card');
-    let activeCat = 'all';
+    let allNotes = [];
+    let activeCat = 'All';
 
-    function filterCards() {
-      const q = search.value.toLowerCase();
-      cards.forEach(c => {
-        const matchCat = activeCat === 'all' || c.dataset.cat === activeCat;
-        const matchText = c.textContent.toLowerCase().includes(q);
-        c.style.display = (matchCat && matchText) ? 'block' : 'none';
+    const grid = document.getElementById('grid');
+    const filtersEl = document.getElementById('filters');
+    const searchEl = document.getElementById('search');
+    const countEl = document.getElementById('count');
+
+    async function loadNotes() {
+      try {
+        // Cache-busting query string ensures fresh updates show immediately after a GitHub commit
+        const res = await fetch(`notes.json?v=${Date.now()}`);
+        if (!res.ok) throw new Error('Could not load notes.json');
+        allNotes = await res.json();
+        buildCategoryButtons();
+        renderCards();
+      } catch (err) {
+        grid.innerHTML = `<p class="status">Error loading notes.json. Check that valid JSON exists in the repo root.</p>`;
+      }
+    }
+
+    function buildCategoryButtons() {
+      const categories = ['All', ...new Set(allNotes.map(n => n.category).filter(Boolean))];
+      filtersEl.innerHTML = categories.map(cat =>
+        `<button class="${cat === activeCat ? 'active' : ''}" data-cat="${cat}">${cat}</button>`
+      ).join('');
+
+      filtersEl.querySelectorAll('button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeCat = btn.dataset.cat;
+          filtersEl.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          renderCards();
+        });
       });
     }
 
-    buttons.forEach(btn => btn.addEventListener('click', () => {
-      buttons.forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      activeCat = btn.dataset.cat;
-      filterCards();
-    }));
-    search.addEventListener('input', filterCards);
+    function renderCards() {
+      const q = searchEl.value.trim().toLowerCase();
+      const filtered = allNotes.filter(n => {
+        const matchCat = activeCat === 'All' || n.category === activeCat;
+        const matchText = !q ||
+          (n.title && n.title.toLowerCase().includes(q)) ||
+          (n.summary && n.summary.toLowerCase().includes(q)) ||
+          (n.category && n.category.toLowerCase().includes(q));
+        return matchCat && matchText;
+      });
+
+      countEl.textContent = `${filtered.length} ${filtered.length === 1 ? 'topic' : 'topics'}`;
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<p class="status">No matching topics found.</p>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(n => `
+        <a class="card" href="${n.link}">
+          <div>
+            <div class="card-top">
+              <span class="tag">${n.category || 'General'}</span>
+              <span class="date">${n.date || ''}</span>
+            </div>
+            <h2>${n.title}</h2>
+            <p>${n.summary || ''}</p>
+          </div>
+        </a>
+      `).join('');
+    }
+
+    searchEl.addEventListener('input', renderCards);
+    loadNotes();
   </script>
 </body>
 </html>
