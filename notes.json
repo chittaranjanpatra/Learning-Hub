@@ -1,5 +1,13 @@
 [
   {
+    "title": "std: randomize",
+    "category": "SV",
+    "date": "2026-12-12",
+    "text": "std::randomize() is a built-in function in the std package.\n\nWhen you pass a plain variable as an argument to std::randomize(var), it temporarily treats that variable as a rand variable for that single solver call, applies any inline with { ... } constraints,",
+    "image": "images/1797083591653.jpg",
+    "link": ""
+  },
+  {
     "title": "AXI4 Outstanding Transaction Rule",
     "category": "Protocols",
     "date": "2026-12-12",
