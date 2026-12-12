@@ -5,56 +5,159 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Learning Hub | Chittaranjan</title>
   <style>
-    :root { --bg: #0f172a; --card: #1e293b; --text: #f1f5f9; --muted: #94a3b8; --accent: #38bdf8; }
+    :root { --bg: #0f172a; --card: #1e293b; --text: #f1f5f9; --muted: #94a3b8; --accent: #38bdf8; --danger: #f87171; }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
     body { background: var(--bg); color: var(--text); padding: 24px 16px; max-width: 960px; margin: auto; }
-    header { margin-bottom: 20px; display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+    header { margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
     h1 { font-size: 1.75rem; }
-    p.sub { color: var(--muted); font-size: 0.95rem; width: 100%; }
+    .header-actions { display: flex; gap: 10px; align-items: center; }
     .count { font-size: 0.85rem; color: var(--accent); font-weight: 600; }
+    .btn-primary {
+      background: var(--accent); color: #0f172a; border: none; padding: 9px 16px;
+      border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 0.9rem;
+    }
+    .btn-secondary {
+      background: var(--card); color: var(--text); border: 1px solid #334155;
+      padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 0.85rem;
+    }
     .controls { display: flex; flex-wrap: wrap; gap: 10px; margin: 20px 0; }
     input[type="search"] {
       flex: 1; min-width: 220px; padding: 10px 14px; border-radius: 8px;
       border: 1px solid #334155; background: var(--card); color: var(--text); font-size: 0.95rem;
     }
     .filters { display: flex; flex-wrap: wrap; gap: 8px; }
-    button {
-      padding: 8px 14px; border-radius: 8px; border: 1px solid #334155;
-      background: var(--card); color: var(--text); cursor: pointer; font-size: 0.85rem;
-    }
-    button.active { background: var(--accent); color: #0f172a; font-weight: 600; border-color: var(--accent); }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; }
+    .filters button.active { background: var(--accent); color: #0f172a; font-weight: 600; border-color: var(--accent); }
+
+    /* Masonry-style responsive grid */
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; align-items: start; }
     .card {
-      display: flex; flex-direction: column; justify-content: space-between; text-decoration: none;
-      color: inherit; background: var(--card); border: 1px solid #334155; border-radius: 10px;
-      padding: 16px; transition: transform 0.15s, border-color 0.15s;
+      display: flex; flex-direction: column; background: var(--card);
+      border: 1px solid #334155; border-radius: 12px; padding: 16px; transition: border-color 0.15s;
     }
-    .card:hover { transform: translateY(-2px); border-color: var(--accent); }
+    .card:hover { border-color: #475569; }
     .card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-    .tag { font-size: 0.75rem; color: var(--accent); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; }
+    .tag { font-size: 0.74rem; color: var(--accent); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; }
     .date { font-size: 0.75rem; color: var(--muted); }
-    .card h2 { font-size: 1.08rem; margin-bottom: 6px; line-height: 1.35; }
-    .card p { font-size: 0.88rem; color: var(--muted); line-height: 1.45; }
-    .status { color: var(--muted); padding: 20px 0; font-size: 0.95rem; }
+    .card h2 { font-size: 1.06rem; margin-bottom: 8px; line-height: 1.35; }
+    .card-text { font-size: 0.92rem; color: #cbd5e1; line-height: 1.55; white-space: pre-wrap; margin-bottom: 10px; }
+    .card-img {
+      width: 100%; max-height: 260px; object-fit: cover; border-radius: 8px;
+      border: 1px solid #334155; margin-bottom: 10px; cursor: zoom-in;
+    }
+    .card-link-btn {
+      display: inline-block; align-self: flex-start; font-size: 0.83rem; font-weight: 600;
+      color: var(--accent); text-decoration: none; margin-top: 2px;
+    }
+    .card-link-btn:hover { text-decoration: underline; }
+
+    /* Admin Card Controls */
+    .card-actions {
+      display: flex; justify-content: flex-end; gap: 8px;
+      margin-top: 12px; padding-top: 10px; border-top: 1px solid #334155;
+    }
+    .btn-xs {
+      padding: 4px 10px; border-radius: 6px; font-size: 0.78rem; cursor: pointer;
+      border: 1px solid #475569; background: transparent; color: var(--muted);
+    }
+    .btn-xs:hover { color: var(--text); border-color: var(--accent); }
+    .btn-xs.del:hover { color: var(--danger); border-color: var(--danger); }
+
+    /* Modal & Lightbox */
+    dialog {
+      margin: auto; background: var(--card); color: var(--text); border: 1px solid #475569;
+      border-radius: 12px; padding: 22px; width: 92%; max-width: 500px;
+    }
+    dialog::backdrop { background: rgba(0, 0, 0, 0.75); }
+    .form-group { margin-bottom: 13px; }
+    label { display: block; font-size: 0.84rem; color: var(--muted); margin-bottom: 5px; }
+    input[type="text"], input[type="password"], input[type="file"], textarea {
+      width: 100%; padding: 9px 12px; border-radius: 8px; border: 1px solid #334155;
+      background: var(--bg); color: var(--text); font-size: 0.92rem;
+    }
+    textarea { resize: vertical; min-height: 90px; }
+    .preview-img { max-height: 140px; border-radius: 8px; margin-top: 8px; display: none; border: 1px solid #334155; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+    .msg { font-size: 0.85rem; margin-top: 10px; color: var(--accent); }
+    .err { color: var(--danger); }
+
+    #lightbox img { width: 100%; border-radius: 8px; display: block; }
   </style>
 </head>
 <body>
   <header>
-    <h1>Learning Hub</h1>
-    <span class="count" id="count"></span>
-    <p class="sub">Interactive notes, protocol deep-dives, and verification experiments.</p>
+    <div>
+      <h1>Learning Hub</h1>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="header-actions">
+      <button class="btn-secondary" id="tokenBtn" title="Configure GitHub Token">Key</button>
+      <button class="btn-primary" id="openModalBtn">+ Add Note</button>
+    </div>
   </header>
 
   <div class="controls">
-    <input type="search" id="search" placeholder="Search title, summary, or category..." />
+    <input type="search" id="search" placeholder="Search notes, statements, or categories..." />
     <div class="filters" id="filters"></div>
   </div>
 
-  <div class="grid" id="grid">
-    <p class="status">Loading topics...</p>
-  </div>
+  <div class="grid" id="grid"><p>Loading notes...</p></div>
+
+  <!-- Add / Edit Note Modal -->
+  <dialog id="addModal">
+    <h2 id="modalTitle" style="margin-bottom: 14px;">Save to Learning Hub</h2>
+    <form id="topicForm">
+      <input type="hidden" id="editIndex" value="-1" />
+      <input type="hidden" id="existingImage" value="" />
+
+      <div class="form-group">
+        <label>Title / Heading (optional for quick thoughts)</label>
+        <input type="text" id="fTitle" placeholder="e.g., SVA $past gating tip" />
+      </div>
+
+      <div class="form-group">
+        <label>Category *</label>
+        <input type="text" id="fCat" placeholder="e.g., UVM / SV, Protocols, Stocks, Android, Idea" required />
+      </div>
+
+      <div class="form-group">
+        <label>Statement / Note</label>
+        <textarea id="fText" placeholder="Write what you learned, a quick insight, or a reminder..."></textarea>
+      </div>
+
+      <div class="form-group">
+        <label>Attach Photo / Screenshot (optional)</label>
+        <input type="file" id="fImage" accept="image/*" />
+        <img id="imgPreview" class="preview-img" alt="Preview" />
+      </div>
+
+      <div class="form-group">
+        <label>Link / HTML Page (optional)</label>
+        <input type="text" id="fLink" placeholder="e.g., waveform-notes.html or https://..." />
+      </div>
+
+      <div class="form-group" id="tokenRow">
+        <label>GitHub Fine-Grained Token (saved locally in this browser)</label>
+        <input type="password" id="fToken" placeholder="github_pat_..." />
+      </div>
+
+      <div id="formStatus" class="msg"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" id="cancelBtn">Cancel</button>
+        <button type="submit" class="btn-primary" id="saveBtn">Save to GitHub</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Image Zoom Lightbox -->
+  <dialog id="lightbox" onclick="this.close()">
+    <img id="lightboxImg" src="" alt="Full view" />
+  </dialog>
 
   <script>
+    const OWNER = 'chittaranjanpatra';
+    const REPO = 'Learning-Hub';
+    const FILE_PATH = 'notes.json';
+
     let allNotes = [];
     let activeCat = 'All';
 
@@ -62,24 +165,41 @@
     const filtersEl = document.getElementById('filters');
     const searchEl = document.getElementById('search');
     const countEl = document.getElementById('count');
+    const modal = document.getElementById('addModal');
+    const statusEl = document.getElementById('formStatus');
+    const fileInput = document.getElementById('fImage');
+    const imgPreview = document.getElementById('imgPreview');
+
+    const getToken = () => (localStorage.getItem('gh_learning_token') || '').trim();
+
+    // Show live image preview when selecting a photo
+    fileInput.addEventListener('change', () => {
+      const file = fileInput.files[0];
+      if (file) {
+        imgPreview.src = URL.createObjectURL(file);
+        imgPreview.style.display = 'block';
+      } else {
+        imgPreview.style.display = 'none';
+      }
+    });
 
     async function loadNotes() {
       try {
-        // Cache-busting query string ensures fresh updates show immediately after a GitHub commit
-        const res = await fetch(`notes.json?v=${Date.now()}`);
+        const res = await fetch(`${FILE_PATH}?v=${Date.now()}`);
         if (!res.ok) throw new Error('Could not load notes.json');
         allNotes = await res.json();
         buildCategoryButtons();
         renderCards();
       } catch (err) {
-        grid.innerHTML = `<p class="status">Error loading notes.json. Check that valid JSON exists in the repo root.</p>`;
+        grid.innerHTML = `<p>Error loading notes.json. Ensure valid JSON exists in the repo.</p>`;
       }
     }
 
     function buildCategoryButtons() {
       const categories = ['All', ...new Set(allNotes.map(n => n.category).filter(Boolean))];
+      if (!categories.includes(activeCat)) activeCat = 'All';
       filtersEl.innerHTML = categories.map(cat =>
-        `<button class="${cat === activeCat ? 'active' : ''}" data-cat="${cat}">${cat}</button>`
+        `<button class="btn-secondary ${cat === activeCat ? 'active' : ''}" data-cat="${cat}">${cat}</button>`
       ).join('');
 
       filtersEl.querySelectorAll('button').forEach(btn => {
@@ -92,37 +212,257 @@
       });
     }
 
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m =>
+        ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])
+      );
+    }
+
     function renderCards() {
       const q = searchEl.value.trim().toLowerCase();
-      const filtered = allNotes.filter(n => {
+      const hasToken = Boolean(getToken());
+
+      const indexedNotes = allNotes.map((note, idx) => ({ note, idx }));
+      const filtered = indexedNotes.filter(({ note: n }) => {
         const matchCat = activeCat === 'All' || n.category === activeCat;
+        const bodyText = n.text || n.summary || '';
         const matchText = !q ||
           (n.title && n.title.toLowerCase().includes(q)) ||
-          (n.summary && n.summary.toLowerCase().includes(q)) ||
+          bodyText.toLowerCase().includes(q) ||
           (n.category && n.category.toLowerCase().includes(q));
         return matchCat && matchText;
       });
 
-      countEl.textContent = `${filtered.length} ${filtered.length === 1 ? 'topic' : 'topics'}`;
+      countEl.textContent = `${filtered.length} ${filtered.length === 1 ? 'item' : 'items'}`;
+      grid.innerHTML = filtered.length ? filtered.map(({ note: n, idx }) => {
+        const bodyText = n.text || n.summary || '';
+        return `
+          <div class="card">
+            <div class="card-top">
+              <span class="tag">${escapeHtml(n.category || 'Note')}</span>
+              <span class="date">${escapeHtml(n.date || '')}</span>
+            </div>
+            ${n.title ? `<h2>${escapeHtml(n.title)}</h2>` : ''}
+            ${bodyText ? `<div class="card-text">${escapeHtml(bodyText)}</div>` : ''}
+            ${n.image ? `<img class="card-img" src="${escapeHtml(n.image)}" alt="Attachment" onclick="zoomImage('${escapeHtml(n.image)}')" />` : ''}
+            ${n.link ? `<a class="card-link-btn" href="${escapeHtml(n.link)}" target="_blank">Open Page / Link &rarr;</a>` : ''}
+            ${hasToken ? `
+              <div class="card-actions">
+                <button type="button" class="btn-xs" onclick="openEditModal(${idx})">Edit</button>
+                <button type="button" class="btn-xs del" onclick="deleteNote(${idx})">Delete</button>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('') : `<p>No matching items found.</p>`;
+    }
 
-      if (filtered.length === 0) {
-        grid.innerHTML = `<p class="status">No matching topics found.</p>`;
+    window.zoomImage = (src) => {
+      document.getElementById('lightboxImg').src = src;
+      document.getElementById('lightbox').showModal();
+    };
+
+    // Upload image file to images/ folder in GitHub repo
+    async function uploadImageToGitHub(file, token) {
+      const ext = (file.name.split('.').pop() || 'png').toLowerCase();
+      const safeName = `images/${Date.now()}.${ext}`;
+      const base64Data = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(',')[1]);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+
+      const res = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/contents/${safeName}`, {
+        method: 'PUT',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Accept': 'application/vnd.github+json',
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          message: `Upload image ${safeName}`,
+          content: base64Data
+        })
+      });
+
+      if (!res.ok) throw new Error(`Image upload failed (${res.status}).`);
+      return safeName;
+    }
+
+    // Commit updated notes.json
+    async function commitNotesUpdate(transformFn, commitMessage, tokenOverride) {
+      const token = tokenOverride || getToken();
+      if (!token) throw new Error('GitHub token is required.');
+
+      const apiUrl = `https://api.github.com/repos/${OWNER}/${REPO}/contents/${FILE_PATH}`;
+      const headers = {
+        'Authorization': `Bearer ${token}`,
+        'Accept': 'application/vnd.github+json',
+        'Content-Type': 'application/json'
+      };
+
+      const getRes = await fetch(apiUrl, { headers });
+      if (!getRes.ok) throw new Error(`GitHub API error (${getRes.status}). Check token permissions.`);
+      const fileData = await getRes.json();
+
+      const currentJson = JSON.parse(decodeURIComponent(escape(atob(fileData.content.replace(/\n/g, '')))));
+      const updatedList = transformFn(currentJson);
+
+      const updatedBase64 = btoa(unescape(encodeURIComponent(JSON.stringify(updatedList, null, 2))));
+      const putRes = await fetch(apiUrl, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify({
+          message: commitMessage,
+          content: updatedBase64,
+          sha: fileData.sha
+        })
+      });
+
+      if (!putRes.ok) throw new Error(`Commit failed (${putRes.status}).`);
+      allNotes = updatedList;
+      buildCategoryButtons();
+      renderCards();
+    }
+
+    // Open Add Modal
+    document.getElementById('openModalBtn').addEventListener('click', () => {
+      document.getElementById('topicForm').reset();
+      document.getElementById('editIndex').value = '-1';
+      document.getElementById('existingImage').value = '';
+      imgPreview.style.display = 'none';
+      document.getElementById('modalTitle').textContent = 'Save to Learning Hub';
+      const savedToken = getToken();
+      document.getElementById('fToken').value = savedToken;
+      document.getElementById('tokenRow').style.display = savedToken ? 'none' : 'block';
+      statusEl.textContent = '';
+      modal.showModal();
+    });
+
+    // Open Edit Modal
+    window.openEditModal = (idx) => {
+      const item = allNotes[idx];
+      if (!item) return;
+      document.getElementById('topicForm').reset();
+      document.getElementById('editIndex').value = String(idx);
+      document.getElementById('existingImage').value = item.image || '';
+      document.getElementById('modalTitle').textContent = 'Edit Item';
+      document.getElementById('fTitle').value = item.title || '';
+      document.getElementById('fCat').value = item.category || '';
+      document.getElementById('fText').value = item.text || item.summary || '';
+      document.getElementById('fLink').value = item.link || '';
+
+      if (item.image) {
+        imgPreview.src = item.image;
+        imgPreview.style.display = 'block';
+      } else {
+        imgPreview.style.display = 'none';
+      }
+
+      const savedToken = getToken();
+      document.getElementById('fToken').value = savedToken;
+      document.getElementById('tokenRow').style.display = savedToken ? 'none' : 'block';
+      statusEl.textContent = '';
+      modal.showModal();
+    };
+
+    // Delete Item
+    window.deleteNote = async (idx) => {
+      const item = allNotes[idx];
+      if (!item || !confirm(`Delete "${item.title || 'this note'}" from Learning Hub?`)) return;
+
+      try {
+        await commitNotesUpdate(
+          (list) => list.filter((_, i) => i !== idx),
+          `Delete note: ${item.title || 'item'}`
+        );
+      } catch (err) {
+        alert(err.message);
+      }
+    };
+
+    // Key Button
+    document.getElementById('tokenBtn').addEventListener('click', () => {
+      document.getElementById('topicForm').reset();
+      document.getElementById('editIndex').value = '-1';
+      imgPreview.style.display = 'none';
+      document.getElementById('modalTitle').textContent = 'GitHub Token Settings';
+      document.getElementById('fToken').value = getToken();
+      document.getElementById('tokenRow').style.display = 'block';
+      statusEl.textContent = 'Paste your token and save any note, or clear the field and save to log out.';
+      modal.showModal();
+    });
+
+    document.getElementById('cancelBtn').addEventListener('click', () => modal.close());
+
+    // Submit Form
+    document.getElementById('topicForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const token = document.getElementById('fToken').value.trim();
+      if (!token) {
+        localStorage.removeItem('gh_learning_token');
+        renderCards();
+        modal.close();
+        return;
+      }
+      localStorage.setItem('gh_learning_token', token);
+
+      const title = document.getElementById('fTitle').value.trim();
+      const text = document.getElementById('fText').value.trim();
+      const link = document.getElementById('fLink').value.trim();
+      const file = fileInput.files[0];
+      let imagePath = document.getElementById('existingImage').value;
+
+      if (!title && !text && !file && !imagePath && !link) {
+        statusEl.innerHTML = '<span class="err">Add at least a title, statement, photo, or link.</span>';
         return;
       }
 
-      grid.innerHTML = filtered.map(n => `
-        <a class="card" href="${n.link}">
-          <div>
-            <div class="card-top">
-              <span class="tag">${n.category || 'General'}</span>
-              <span class="date">${n.date || ''}</span>
-            </div>
-            <h2>${n.title}</h2>
-            <p>${n.summary || ''}</p>
-          </div>
-        </a>
-      `).join('');
-    }
+      const editIdx = parseInt(document.getElementById('editIndex').value, 10);
+      const isEdit = editIdx >= 0;
+
+      const saveBtn = document.getElementById('saveBtn');
+      saveBtn.disabled = true;
+
+      try {
+        if (file) {
+          statusEl.textContent = 'Uploading photo to GitHub...';
+          imagePath = await uploadImageToGitHub(file, token);
+        }
+
+        statusEl.textContent = 'Saving note to GitHub...';
+        const entry = {
+          title,
+          category: document.getElementById('fCat').value.trim(),
+          date: isEdit && allNotes[editIdx]?.date ? allNotes[editIdx].date : new Date().toISOString().slice(0, 10),
+          text,
+          image: imagePath,
+          link
+        };
+
+        await commitNotesUpdate(
+          (list) => {
+            if (isEdit && list[editIdx]) {
+              const copy = [...list];
+              copy[editIdx] = entry;
+              return copy;
+            }
+            return [entry, ...list];
+          },
+          `${isEdit ? 'Update' : 'Add'} note: ${title || entry.category}`,
+          token
+        );
+
+        document.getElementById('topicForm').reset();
+        imgPreview.style.display = 'none';
+        modal.close();
+      } catch (err) {
+        statusEl.innerHTML = `<span class="err">${err.message}</span>`;
+      } finally {
+        saveBtn.disabled = false;
+      }
+    });
 
     searchEl.addEventListener('input', renderCards);
     loadNotes();
