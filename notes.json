@@ -1,5 +1,13 @@
 [
   {
+    "title": "Tax on 20L investement",
+    "category": "Stocks",
+    "date": "2026-12-12",
+    "text": "The HTML page illustrates the real-world net financial impact of small price swings (+1% vs. -1%) on an Indian equity delivery trade (₹20,00,000 capital on NSE), showing how statutory charges and taxes erode thin profit margins while compounding losses.",
+    "image": "",
+    "link": "pages/indian_equity_delivery_trade_calculator_visualizer.html"
+  },
+  {
     "title": "Randomize without rand",
     "category": "SV",
     "date": "2026-12-12",
