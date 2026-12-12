@@ -8,14 +8,6 @@
     "link": ""
   },
   {
-    "title": "AXI4 Outstanding Transaction Rule",
-    "category": "Protocols",
-    "date": "2026-12-12",
-    "text": "A manager can issue multiple read/write addresses before receiving responses, provided transactions with the same AXI ID complete in order.",
-    "image": "",
-    "link": ""
-  },
-  {
     "title": "NVMe Submission & Completion Queues",
     "category": "Protocols",
     "date": "2026-12-10",
