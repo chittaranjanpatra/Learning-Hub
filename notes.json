@@ -1,23 +1,18 @@
 [
   {
-    "title": "NVMe Submission & Completion Queues",
+    "title": "AXI4 Outstanding Transaction Rule",
     "category": "Protocols",
     "date": "2026-12-12",
-    "summary": "64-byte command fetch, tail doorbell ring, and PRP pointer parsing flow.",
-    "link": "nvme-queues.html"
+    "text": "A manager can issue multiple read/write addresses before receiving responses, provided transactions with the same AXI ID complete in order.",
+    "image": "",
+    "link": ""
   },
   {
-    "title": "UVM Sequence-Driver Handshake",
-    "category": "UVM / SV",
-    "date": "2026-12-10",
-    "summary": "Step-by-step execution of start_item, finish_item, get_next_item, and item_done.",
-    "link": "uvm-handshake.html"
-  },
-  {
-    "title": "DDR4 Read/Write Timing Basics",
+    "title": "NVMe Submission & Completion Queues",
     "category": "Protocols",
-    "date": "2026-12-08",
-    "summary": "ACT, tRCD, CAS latency, and bank group interleaving visualization.",
-    "link": "ddr4-timing.html"
+    "date": "2026-12-10",
+    "text": "64-byte command fetch, tail doorbell ring, and PRP pointer parsing flow.",
+    "image": "",
+    "link": "nvme-queues.html"
   }
 ]
