@@ -4,8 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Learning Hub | Chittaranjan</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📘</text></svg>" />
   <style>
-    :root { --bg: #0f172a; --card: #1e293b; --text: #f1f5f9; --muted: #94a3b8; --accent: #38bdf8; --danger: #f87171; }
+    :root { --bg: #0f172a; --card: #1e293b; --text: #f1f5f9; --muted: #94a3b8; --accent: #38bdf8; --danger: #f87171; --ok: #4ade80; }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
     body { background: var(--bg); color: var(--text); padding: 24px 16px; max-width: 960px; margin: auto; }
     header { margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
@@ -20,6 +21,7 @@
       background: var(--card); color: var(--text); border: 1px solid #334155;
       padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 0.85rem;
     }
+    .btn-secondary.has-key { border-color: var(--ok); color: var(--ok); }
     .controls { display: flex; flex-wrap: wrap; gap: 10px; margin: 20px 0; }
     input[type="search"] {
       flex: 1; min-width: 220px; padding: 10px 14px; border-radius: 8px;
@@ -28,7 +30,7 @@
     .filters { display: flex; flex-wrap: wrap; gap: 8px; }
     .filters button.active { background: var(--accent); color: #0f172a; font-weight: 600; border-color: var(--accent); }
 
-    /* Masonry-style responsive grid */
+    /* Responsive grid */
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; align-items: start; }
     .card {
       display: flex; flex-direction: column; background: var(--card);
@@ -169,8 +171,19 @@
     const statusEl = document.getElementById('formStatus');
     const fileInput = document.getElementById('fImage');
     const imgPreview = document.getElementById('imgPreview');
+    const tokenBtn = document.getElementById('tokenBtn');
 
     const getToken = () => (localStorage.getItem('gh_learning_token') || '').trim();
+
+    function updateKeyIndicator() {
+      if (getToken()) {
+        tokenBtn.textContent = 'Key ✓';
+        tokenBtn.classList.add('has-key');
+      } else {
+        tokenBtn.textContent = 'Key (Set Token)';
+        tokenBtn.classList.remove('has-key');
+      }
+    }
 
     // Show live image preview when selecting a photo
     fileInput.addEventListener('change', () => {
@@ -184,14 +197,37 @@
     });
 
     async function loadNotes() {
+      updateKeyIndicator();
+      const token = getToken();
       try {
-        const res = await fetch(`${FILE_PATH}?v=${Date.now()}`);
-        if (!res.ok) throw new Error('Could not load notes.json');
-        allNotes = await res.json();
+        if (token) {
+          // Fetch directly via GitHub API for zero-delay reload after commits
+          const res = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/contents/${FILE_PATH}?t=${Date.now()}`, {
+            headers: {
+              'Authorization': `Bearer ${token}`,
+              'Accept': 'application/vnd.github+json'
+            }
+          });
+          if (res.status === 404) {
+            allNotes = [];
+            buildCategoryButtons();
+            renderCards();
+            return;
+          }
+          if (!res.ok) throw new Error(`GitHub API error (${res.status}). Click "Key" to check your token.`);
+          const data = await res.json();
+          const decoded = decodeURIComponent(escape(atob(data.content.replace(/\n/g, '')))).trim();
+          allNotes = decoded ? JSON.parse(decoded) : [];
+        } else {
+          // Public visitor fallback
+          const res = await fetch(`${FILE_PATH}?v=${Date.now()}`);
+          if (!res.ok) throw new Error('Could not load notes.json');
+          allNotes = await res.json();
+        }
         buildCategoryButtons();
         renderCards();
       } catch (err) {
-        grid.innerHTML = `<p>Error loading notes.json. Ensure valid JSON exists in the repo.</p>`;
+        grid.innerHTML = `<p style="color:#f87171;">${err.message}</p>`;
       }
     }
 
@@ -290,7 +326,7 @@
       return safeName;
     }
 
-    // Commit updated notes.json
+    // Commit updated notes.json (creates file automatically if missing or empty)
     async function commitNotesUpdate(transformFn, commitMessage, tokenOverride) {
       const token = tokenOverride || getToken();
       if (!token) throw new Error('GitHub token is required.');
@@ -302,25 +338,36 @@
         'Content-Type': 'application/json'
       };
 
-      const getRes = await fetch(apiUrl, { headers });
-      if (!getRes.ok) throw new Error(`GitHub API error (${getRes.status}). Check token permissions.`);
-      const fileData = await getRes.json();
+      const getRes = await fetch(`${apiUrl}?t=${Date.now()}`, { headers });
+      let currentJson = [];
+      let existingSha = undefined;
 
-      const currentJson = JSON.parse(decodeURIComponent(escape(atob(fileData.content.replace(/\n/g, '')))));
+      if (getRes.ok) {
+        const fileData = await getRes.json();
+        existingSha = fileData.sha;
+        const decoded = decodeURIComponent(escape(atob(fileData.content.replace(/\n/g, '')))).trim();
+        currentJson = decoded ? JSON.parse(decoded) : [];
+      } else if (getRes.status !== 404) {
+        throw new Error(`GitHub API error (${getRes.status}). Check token permissions.`);
+      }
+
       const updatedList = transformFn(currentJson);
-
       const updatedBase64 = btoa(unescape(encodeURIComponent(JSON.stringify(updatedList, null, 2))));
+
+      const payload = { message: commitMessage, content: updatedBase64 };
+      if (existingSha) payload.sha = existingSha;
+
       const putRes = await fetch(apiUrl, {
         method: 'PUT',
         headers,
-        body: JSON.stringify({
-          message: commitMessage,
-          content: updatedBase64,
-          sha: fileData.sha
-        })
+        body: JSON.stringify(payload)
       });
 
-      if (!putRes.ok) throw new Error(`Commit failed (${putRes.status}).`);
+      if (!putRes.ok) {
+        const errBody = await putRes.json().catch(() => ({}));
+        throw new Error(`Commit failed (${putRes.status}): ${errBody.message || 'Check token permissions'}`);
+      }
+
       allNotes = updatedList;
       buildCategoryButtons();
       renderCards();
@@ -402,11 +449,13 @@
       const token = document.getElementById('fToken').value.trim();
       if (!token) {
         localStorage.removeItem('gh_learning_token');
+        updateKeyIndicator();
         renderCards();
         modal.close();
         return;
       }
       localStorage.setItem('gh_learning_token', token);
+      updateKeyIndicator();
 
       const title = document.getElementById('fTitle').value.trim();
       const text = document.getElementById('fText').value.trim();
