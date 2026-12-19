@@ -1,5 +1,13 @@
 [
   {
+    "title": "Local, protected and public data type",
+    "category": "SV",
+    "date": "2026-12-20",
+    "text": "Difference between Private(local in system verilog), protected and public ( by default)\n\nclass base_pkt;\n  int           pub_id;       // Public by default (no keyword)\n  protected int prot_tag;     // Accessible in base_pkt and child_pkt\n  local int     loc_secret;   // Accessible ONLY inside base_pkt\n\n  function void set_secret(int s);\n    loc_secret = s;           // OK: same class\n  endfunction\nendclass\n\nclass child_pkt extends base_pkt;\n  function void show();\n    pub_id     = 1;           // OK: public\n    prot_tag   = 2;           // OK: protected (inherited)\n    // loc_secret = 3;        // COMPILE ERROR: local is hidden from child classes\n    set_secret(3);            // OK: accessed via public method\n  endfunction\nendclass\n\nmodule tb;\n  initial begin\n    child_pkt p = new();\n    p.pub_id = 10;            // OK: public\n    // p.prot_tag = 20;       // COMPILE ERROR: protected hidden from outside\n    // p.loc_secret = 30;     // COMPILE ERROR: local hidden from outside\n  end\nendmodule",
+    "image": "images/1797720611923.png",
+    "link": ""
+  },
+  {
     "title": "Union and Struct",
     "category": "SV",
     "date": "2026-12-20",
