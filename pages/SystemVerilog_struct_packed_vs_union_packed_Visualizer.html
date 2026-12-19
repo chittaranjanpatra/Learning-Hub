@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SystemVerilog: struct packed vs union packed</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Strict zero-scroll single-screen landscape layout */
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: #020617;
+      color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+    }
+
+    /* Interactive bit cell styling */
+    .bit-cell {
+      font-family: 'JetBrains Mono', monospace;
+      transition: transform 0.14s ease, filter 0.14s ease, background-color 0.15s ease, border-color 0.15s ease;
+      cursor: pointer;
+    }
+    .bit-cell:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.22);
+    }
+
+    /* Flash highlight on synchronized updates */
+    @keyframes flashGlow {
+      0% { box-shadow: 0 0 0 0 rgba(168, 85, 247, 0.55); }
+      100% { box-shadow: 0 0 0 6px rgba(168, 85, 247, 0); }
+    }
+    .flash-sync {
+      animation: flashGlow 0.45s ease-out;
+    }
+
+    /* SystemVerilog syntax highlighting */
+    .sv-code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: clamp(0.67rem, 0.82vw, 0.78rem);
+      line-height: 1.48;
+    }
+    .kw { color: #c084fc; font-weight: 600; }
+    .tp { color: #38bdf8; }
+    .num { color: #fb923c; }
+    .cm { color: #64748b; font-style: italic; }
+
+    /* Hex input styling */
+    input.hex-inp {
+      font-family: 'JetBrains Mono', monospace;
+      text-transform: uppercase;
+    }
+    input.hex-inp:focus {
+      outline: none;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- =========================================================================
+       1. COMPACT 52px TOP HEADER BAR
+       ========================================================================= -->
+  <header class="h-[52px] shrink-0 bg-slate-950 border-b border-slate-800/90 px-4 flex items-center justify-between gap-3 z-20">
+    <!-- Title -->
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500/20 via-cyan-500/20 to-purple-500/20 border border-slate-700 flex items-center justify-center shrink-0">
+        <svg class="w-4 h-4 text-cyan-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </div>
+      <h1 class="text-sm lg:text-[15px] font-bold tracking-tight text-white truncate">
+        SystemVerilog: <code class="font-mono text-emerald-300 text-[13px]">struct packed</code> vs <code class="font-mono text-purple-300 text-[13px]">union packed</code>
+      </h1>
+      <span class="hidden md:inline-block px-2 py-0.5 rounded bg-slate-900 border border-slate-700/80 font-mono text-[10px] text-slate-400">
+        32-bit Hardware Use Case
+      </span>
+    </div>
+
+    <!-- Preset Buttons -->
+    <div class="flex items-center gap-1.5 bg-slate-900/90 border border-slate-800 rounded-lg p-1 shrink-0">
+      <span class="text-[10px] font-mono text-slate-500 px-1.5 hidden sm:inline">Presets:</span>
+      <button id="presetA5" class="px-2.5 py-1 rounded-md font-mono text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-cyan-200 border border-slate-700 transition">
+        0xA5031234
+      </button>
+      <button id="presetDead" class="px-2.5 py-1 rounded-md font-mono text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-amber-200 border border-slate-700 transition">
+        0xDEAD0040
+      </button>
+      <button id="presetZero" class="px-2.5 py-1 rounded-md font-mono text-[11px] font-semibold bg-slate-950 hover:bg-slate-800 text-slate-300 border border-slate-700 transition">
+        Reset 0x00000000
+      </button>
+    </div>
+  </header>
+
+  <!-- =========================================================================
+       2. MAIN ZERO-SCROLL LANDSCAPE STAGE: calc(100vh - 52px)
+       ========================================================================= -->
+  <main class="w-full h-[calc(100vh-52px)] grid grid-cols-[1fr_1px_1fr] overflow-hidden bg-slate-950">
+
+    <!-- =======================================================================
+         LEFT COLUMN: struct packed (3 separate colored bit blocks)
+         ======================================================================= -->
+    <section class="h-full min-h-0 p-4 flex flex-col justify-between gap-2.5 overflow-hidden bg-slate-950/80">
+
+      <!-- Column Header -->
+      <div class="flex items-start justify-between gap-2 shrink-0">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-mono text-[10px] font-bold uppercase">
+              struct packed
+            </span>
+            <h2 class="text-sm lg:text-base font-bold text-white">Separate Side-by-Side Fields</h2>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-0.5">
+            Each field owns its own bits. Editing <code class="text-cyan-300 font-mono">opcode</code>, <code class="text-amber-300 font-mono">tag</code>, or <code class="text-emerald-300 font-mono">addr</code> never touches the others.
+          </p>
+        </div>
+        <span class="px-2.5 py-1 rounded-lg bg-slate-900 border border-emerald-500/40 text-emerald-300 font-mono text-[10px] font-bold shrink-0">
+          32 bits
+        </span>
+      </div>
+
+      <!-- Three Separate Colored Bit Blocks (opcode, tag, addr) -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 flex flex-col gap-2.5">
+        <!-- Block 1: opcode [31:24] -->
+        <div id="sBoxOpcode" class="bg-cyan-950/20 border border-cyan-500/45 rounded-lg p-2 flex flex-col gap-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+              <span class="font-mono text-xs font-bold text-cyan-200">opcode [31:24]</span>
+              <span class="font-mono text-[10px] text-slate-400">8 bits</span>
+            </div>
+            <div class="flex items-center gap-1 font-mono text-xs">
+              <span class="text-slate-500">8'h</span>
+              <input id="sInputOpcode" type="text" maxlength="2" value="A5"
+                     class="hex-inp w-12 bg-slate-950 border border-slate-700 focus:border-cyan-400 rounded px-1.5 py-0.5 text-cyan-200 font-bold text-right" />
+            </div>
+          </div>
+          <div id="sBitsOpcode" class="grid gap-[3px]" style="grid-template-columns: repeat(8, minmax(0, 1fr));"></div>
+        </div>
+
+        <!-- Block 2: tag [23:16] -->
+        <div id="sBoxTag" class="bg-amber-950/20 border border-amber-500/45 rounded-lg p-2 flex flex-col gap-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+              <span class="font-mono text-xs font-bold text-amber-200">tag [23:16]</span>
+              <span class="font-mono text-[10px] text-slate-400">8 bits</span>
+            </div>
+            <div class="flex items-center gap-1 font-mono text-xs">
+              <span class="text-slate-500">8'h</span>
+              <input id="sInputTag" type="text" maxlength="2" value="03"
+                     class="hex-inp w-12 bg-slate-950 border border-slate-700 focus:border-amber-400 rounded px-1.5 py-0.5 text-amber-200 font-bold text-right" />
+            </div>
+          </div>
+          <div id="sBitsTag" class="grid gap-[3px]" style="grid-template-columns: repeat(8, minmax(0, 1fr));"></div>
+        </div>
+
+        <!-- Block 3: addr [15:0] -->
+        <div id="sBoxAddr" class="bg-emerald-950/20 border border-emerald-500/45 rounded-lg p-2 flex flex-col gap-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+              <span class="font-mono text-xs font-bold text-emerald-200">addr [15:0]</span>
+              <span class="font-mono text-[10px] text-slate-400">16 bits</span>
+            </div>
+            <div class="flex items-center gap-1 font-mono text-xs">
+              <span class="text-slate-500">16'h</span>
+              <input id="sInputAddr" type="text" maxlength="4" value="1234"
+                     class="hex-inp w-16 bg-slate-950 border border-slate-700 focus:border-emerald-400 rounded px-1.5 py-0.5 text-emerald-200 font-bold text-right" />
+            </div>
+          </div>
+          <div id="sBitsAddr" class="grid gap-[2px]" style="grid-template-columns: repeat(16, minmax(0, 1fr));"></div>
+        </div>
+      </div>
+
+      <!-- What's Happening Explanation Box (struct packed) -->
+      <div class="bg-emerald-950/20 border border-emerald-500/30 rounded-xl px-3 py-1.5 text-[11px] leading-snug text-slate-300 shrink-0">
+        <strong class="text-emerald-300">What's happening:</strong> Each field owns its own slice of bits inside a single 32-bit bundle—writing to <code class="font-mono text-cyan-300">opcode</code> never touches <code class="font-mono text-amber-300">tag</code> or <code class="font-mono text-emerald-300">addr</code>. Use this when you want to group separate signals together and pass them around as one variable.
+      </div>
+
+      <!-- Memory Summary Bar -->
+      <div class="bg-slate-900/90 border border-emerald-500/35 rounded-xl px-3.5 py-2 flex items-center justify-between font-mono text-xs shrink-0">
+        <span class="text-slate-300">8 + 8 + 16 = <strong class="text-emerald-300">32 bits</strong></span>
+        <span class="text-slate-700">|</span>
+        <span class="text-emerald-300 font-bold">Independent: YES</span>
+      </div>
+
+      <!-- SystemVerilog Snippet -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-3.5 py-2 shrink-0">
+        <div class="flex items-center justify-between mb-1">
+          <span class="font-mono text-[10px] font-bold text-slate-400 uppercase tracking-wider">SystemVerilog Definition</span>
+          <span class="font-mono text-[10px] text-emerald-300">cmd_fields_t</span>
+        </div>
+        <pre class="sv-code bg-slate-950 border border-slate-800/90 rounded-lg px-3 py-1.5 overflow-hidden"><span class="kw">typedef struct packed</span> {
+  <span class="tp">logic</span> [<span class="num">7:0</span>]  opcode; <span class="cm">// [31:24] 8 bits</span>
+  <span class="tp">logic</span> [<span class="num">7:0</span>]  tag;    <span class="cm">// [23:16] 8 bits</span>
+  <span class="tp">logic</span> [<span class="num">15:0</span>] addr;   <span class="cm">// [15:0]  16 bits</span>
+} <span class="tp">cmd_fields_t</span>;        <span class="cm">// Total = 32 bits</span></pre>
+      </div>
+
+    </section>
+
+    <!-- Thin Vertical Divider -->
+    <div class="h-full w-px bg-gradient-to-b from-slate-800 via-slate-600/80 to-slate-800"></div>
+
+    <!-- =======================================================================
+         RIGHT COLUMN: union packed (1 shared 32-bit interactive bit strip)
+         ======================================================================= -->
+    <section class="h-full min-h-0 p-4 flex flex-col justify-between gap-2.5 overflow-hidden bg-slate-950/80">
+
+      <!-- Column Header + Dual Format Toggle -->
+      <div class="flex items-start justify-between gap-2 shrink-0">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded bg-purple-500/15 border border-purple-500/40 text-purple-300 font-mono text-[10px] font-bold uppercase">
+              union packed
+            </span>
+            <h2 class="text-sm lg:text-base font-bold text-white truncate">One Shared 32-Bit Register</h2>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-0.5 truncate">
+            All views overlay the <strong class="text-purple-200">exact same 32 bits</strong>. Flip any bit or edit any field — every view updates together.
+          </p>
+        </div>
+
+        <!-- Dual Format Toggle -->
+        <div class="flex items-center bg-slate-900 border border-slate-700/80 rounded-lg p-0.5 shrink-0">
+          <button id="modeFields" class="px-2 py-1 rounded-md font-mono text-[10px] font-bold bg-purple-600 text-white transition">
+            cmd.fields
+          </button>
+          <button id="modeDual" class="px-2 py-1 rounded-md font-mono text-[10px] font-bold text-slate-400 hover:text-white transition">
+            rd / wr
+          </button>
+        </div>
+      </div>
+
+      <!-- Shared Bit Strip Container flanked by View 1 & View 2 -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 flex flex-col gap-2.5">
+
+        <!-- VIEW 1: cmd.raw [31:0] -->
+        <div id="uViewRaw" class="bg-slate-950 border border-purple-500/45 rounded-lg px-3 py-2 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 font-mono text-[10px] font-bold">VIEW 1</span>
+            <span class="font-mono text-xs font-bold text-purple-200">cmd.raw [31:0]</span>
+            <span class="font-mono text-[10px] text-slate-400">raw bus word</span>
+          </div>
+          <div class="flex items-center gap-1 font-mono text-xs">
+            <span class="text-slate-500">32'h</span>
+            <input id="uInputRaw" type="text" maxlength="8" value="A5031234"
+                   class="hex-inp w-24 bg-slate-900 border border-slate-700 focus:border-purple-400 rounded px-2 py-0.5 text-purple-200 font-bold text-right" />
+          </div>
+        </div>
+
+        <!-- Brackets & Single Shared 32-Bit Interactive Strip -->
+        <div class="flex flex-col gap-1 py-0.5">
+          <div id="uBrackets" class="grid gap-[2px] font-mono text-[10px] font-bold text-center leading-none" style="grid-template-columns: repeat(32, minmax(0, 1fr));"></div>
+          <div id="uBitStrip" class="grid gap-[2px]" style="grid-template-columns: repeat(32, minmax(0, 1fr));"></div>
+          <div class="text-center text-[10px] font-mono text-slate-400 mt-0.5">
+            Click any bit to flip it in place — updates <code class="text-purple-300">cmd.raw</code> &amp; View 2 simultaneously
+          </div>
+        </div>
+
+        <!-- VIEW 2: cmd.fields OR Dual Format (rd_cmd_t / wr_cmd_t) -->
+        <div id="uViewDecoded" class="bg-slate-950 border border-cyan-500/45 rounded-lg p-2.5 flex flex-col gap-2">
+          <!-- Populated dynamically by JS based on mode -->
+        </div>
+
+      </div>
+
+      <!-- What's Happening Explanation Box (union packed) -->
+      <div class="bg-purple-950/20 border border-purple-500/30 rounded-xl px-3 py-1.5 text-[11px] leading-snug text-slate-300 shrink-0">
+        <strong class="text-purple-300">What's happening:</strong> Every member points to the exact same 32-bit memory slot—writing <code class="font-mono text-purple-300">cmd.raw</code> instantly updates <code class="font-mono text-cyan-300">cmd.fields</code> (and vice versa) because they are just different labels for the same wires. No extra bits are allocated.
+      </div>
+
+      <!-- Memory Summary Bar -->
+      <div class="bg-slate-900/90 border border-rose-500/35 rounded-xl px-3.5 py-1.5 flex items-center justify-between font-mono text-xs shrink-0">
+        <span class="text-slate-300"><strong class="text-purple-300">32 bits shared</strong></span>
+        <span class="text-slate-700">|</span>
+        <span class="text-rose-300 font-bold">Independent: NO — shared bits</span>
+      </div>
+
+      <!-- SystemVerilog Snippet -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-1.5 shrink-0">
+        <div class="flex items-center justify-between mb-1">
+          <span class="font-mono text-[10px] font-bold text-slate-400 uppercase tracking-wider">SystemVerilog Definition</span>
+          <span id="uCodeLabel" class="font-mono text-[10px] text-purple-300">cmd_u</span>
+        </div>
+        <pre id="uCodeSnippet" class="sv-code bg-slate-950 border border-slate-800/90 rounded-lg px-2.5 py-1 overflow-hidden"></pre>
+      </div>
+
+      <!-- Compact union packed vs union (unpacked) Comparison Table -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl overflow-hidden shrink-0">
+        <div class="px-2.5 py-1 bg-slate-950 border-b border-slate-800 flex items-center justify-between">
+          <span class="font-mono text-[10px] font-bold text-purple-300 uppercase tracking-wider">union packed vs union (unpacked)</span>
+        </div>
+        <table class="w-full text-left border-collapse text-[10px] leading-tight">
+          <thead>
+            <tr class="bg-slate-950/70 text-slate-400 font-mono border-b border-slate-800">
+              <th class="px-2 py-1 font-semibold">Keyword</th>
+              <th class="px-2 py-1 font-semibold">Member Widths</th>
+              <th class="px-2 py-1 font-semibold">Hardware / Synthesis</th>
+              <th class="px-2 py-1 font-semibold">Typical DV Use Case</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-800/80 text-slate-300">
+            <tr class="bg-purple-950/15">
+              <td class="px-2 py-1 font-mono font-bold text-purple-300 whitespace-nowrap">union packed</td>
+              <td class="px-2 py-1">Must be identical (e.g., all 32 bits)</td>
+              <td class="px-2 py-1 text-emerald-300">Synthesizable (exact bit layout guaranteed)</td>
+              <td class="px-2 py-1">Bus word &harr; decoded fields (<code class="font-mono text-purple-200">cmd.raw</code> &harr; <code class="font-mono text-cyan-200">cmd.fields</code>)</td>
+            </tr>
+            <tr>
+              <td class="px-2 py-1 font-mono font-bold text-amber-300 whitespace-nowrap">union (unpacked)</td>
+              <td class="px-2 py-1">Can differ (e.g., 32-bit + 16-bit)</td>
+              <td class="px-2 py-1 text-rose-300">Simulation only (no fixed bit-packing rule)</td>
+              <td class="px-2 py-1">Quick software-style overlays in testbenches</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+    </section>
+
+  </main>
+
+  <script>
+    (function () {
+      // =====================================================================
+      // STATE: Independent struct fields vs single shared 32-bit union word
+      // =====================================================================
+      let sOpcode = 0xA5;
+      let sTag = 0x03;
+      let sAddr = 0x1234;
+
+      let uRaw = 0xA5031234 >>> 0;
+      let unionMode = 'fields'; // 'fields' | 'dual'
+
+      const hex = (val, digits) => (val >>> 0).toString(16).toUpperCase().padStart(digits, '0');
+      const parseHex = (str) => {
+        const clean = str.replace(/[^0-9a-fA-F]/g, '');
+        return clean.length ? (parseInt(clean, 16) >>> 0) : 0;
+      };
+
+      function flash(id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.remove('flash-sync');
+        void el.offsetWidth;
+        el.classList.add('flash-sync');
+      }
+
+      // =====================================================================
+      // LEFT COLUMN: struct packed (3 independent boxes)
+      // =====================================================================
+      function renderStruct() {
+        const makeBits = (containerId, val, width, startBit, colorClasses, onToggle) => {
+          const el = document.getElementById(containerId);
+          el.innerHTML = '';
+          for (let i = width - 1; i >= 0; i--) {
+            const bit = (val >>> i) & 1;
+            const btn = document.createElement('button');
+            btn.className = `bit-cell border rounded py-1.5 flex flex-col items-center justify-center gap-0.5 ${colorClasses} ${bit ? 'font-extrabold' : 'opacity-70'}`;
+            btn.innerHTML = `<span class="text-[7px] text-slate-400 leading-none">${startBit + i}</span><span class="text-[11px] leading-none">${bit}</span>`;
+            btn.addEventListener('click', () => onToggle(i));
+            el.appendChild(btn);
+          }
+        };
+
+        makeBits('sBitsOpcode', sOpcode, 8, 24, 'border-cyan-500/60 bg-cyan-950/40 text-cyan-200', (i) => {
+          sOpcode = (sOpcode ^ (1 << i)) & 0xFF;
+          flash('sBoxOpcode');
+          renderStruct();
+        });
+        makeBits('sBitsTag', sTag, 8, 16, 'border-amber-500/60 bg-amber-950/40 text-amber-200', (i) => {
+          sTag = (sTag ^ (1 << i)) & 0xFF;
+          flash('sBoxTag');
+          renderStruct();
+        });
+        makeBits('sBitsAddr', sAddr, 16, 0, 'border-emerald-500/60 bg-emerald-950/40 text-emerald-200', (i) => {
+          sAddr = (sAddr ^ (1 << i)) & 0xFFFF;
+          flash('sBoxAddr');
+          renderStruct();
+        });
+
+        document.getElementById('sInputOpcode').value = hex(sOpcode, 2);
+        document.getElementById('sInputTag').value = hex(sTag, 2);
+        document.getElementById('sInputAddr').value = hex(sAddr, 4);
+      }
+
+      // =====================================================================
+      // RIGHT COLUMN: union packed (1 shared 32-bit interactive bit strip)
+      // =====================================================================
+      function renderUnion() {
+        const brackets = document.getElementById('uBrackets');
+        const strip = document.getElementById('uBitStrip');
+        const decoded = document.getElementById('uViewDecoded');
+        const codeSnippet = document.getElementById('uCodeSnippet');
+        const codeLabel = document.getElementById('uCodeLabel');
+
+        // 1. Update View 1 (cmd.raw)
+        document.getElementById('uInputRaw').value = hex(uRaw, 8);
+
+        // 2. Brackets & Colored Bit Strip
+        strip.innerHTML = '';
+        if (unionMode === 'fields') {
+          brackets.innerHTML = `
+            <div style="grid-column: span 8" class="border-b-2 border-cyan-400 text-cyan-300 pb-1">opcode [31:24]</div>
+            <div style="grid-column: span 8" class="border-b-2 border-amber-400 text-amber-300 pb-1">tag [23:16]</div>
+            <div style="grid-column: span 16" class="border-b-2 border-emerald-400 text-emerald-300 pb-1">addr [15:0]</div>
+          `;
+        } else {
+          brackets.innerHTML = `
+            <div style="grid-column: span 2" class="border-b-2 border-rose-400 text-rose-300 pb-1">fmt</div>
+            <div style="grid-column: span 14" class="border-b-2 border-cyan-400 text-cyan-300 pb-1">addr [29:16]</div>
+            <div style="grid-column: span 16" class="border-b-2 border-emerald-400 text-emerald-300 pb-1">len (rd) / wdata (wr) [15:0]</div>
+          `;
+        }
+
+        for (let b = 31; b >= 0; b--) {
+          const bit = (uRaw >>> b) & 1;
+          let cls = '';
+          if (unionMode === 'fields') {
+            if (b >= 24) cls = 'border-cyan-500/60 bg-cyan-950/40 text-cyan-200';
+            else if (b >= 16) cls = 'border-amber-500/60 bg-amber-950/40 text-amber-200';
+            else cls = 'border-emerald-500/60 bg-emerald-950/40 text-emerald-200';
+          } else {
+            if (b >= 30) cls = 'border-rose-500/60 bg-rose-950/40 text-rose-200';
+            else if (b >= 16) cls = 'border-cyan-500/60 bg-cyan-950/40 text-cyan-200';
+            else cls = 'border-emerald-500/60 bg-emerald-950/40 text-emerald-200';
+          }
+
+          const btn = document.createElement('button');
+          btn.className = `bit-cell border rounded py-2 flex flex-col items-center justify-center gap-0.5 ${cls} ${bit ? 'font-extrabold' : 'opacity-70'}`;
+          btn.innerHTML = `<span class="text-[7px] text-slate-400 leading-none">${b}</span><span class="text-[11px] leading-none">${bit}</span>`;
+          btn.title = `Flip shared bit [${b}]`;
+          btn.addEventListener('click', () => {
+            uRaw = (uRaw ^ (1 << b)) >>> 0;
+            flash('uViewRaw');
+            flash('uViewDecoded');
+            renderUnion();
+          });
+          strip.appendChild(btn);
+        }
+
+        // 3. View 2 Editable Fields
+        if (unionMode === 'fields') {
+          const op = (uRaw >>> 24) & 0xFF;
+          const tg = (uRaw >>> 16) & 0xFF;
+          const ad = uRaw & 0xFFFF;
+
+          decoded.innerHTML = `
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-mono text-[10px] font-bold">VIEW 2</span>
+                <span class="font-mono text-xs font-bold text-cyan-200">cmd.fields</span>
+              </div>
+              <span class="font-mono text-[10px] text-slate-400">edit any field → updates cmd.raw</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 font-mono text-xs">
+              <div class="bg-slate-900 border border-cyan-500/35 rounded-lg px-2 py-1.5 flex items-center justify-between">
+                <span class="text-cyan-300 text-[10px]">opcode</span>
+                <input id="uInpOp" type="text" maxlength="2" value="${hex(op, 2)}" class="hex-inp w-10 bg-slate-950 border border-slate-700 focus:border-cyan-400 rounded px-1 py-0.5 text-cyan-200 font-bold text-right" />
+              </div>
+              <div class="bg-slate-900 border border-amber-500/35 rounded-lg px-2 py-1.5 flex items-center justify-between">
+                <span class="text-amber-300 text-[10px]">tag</span>
+                <input id="uInpTag" type="text" maxlength="2" value="${hex(tg, 2)}" class="hex-inp w-10 bg-slate-950 border border-slate-700 focus:border-amber-400 rounded px-1 py-0.5 text-amber-200 font-bold text-right" />
+              </div>
+              <div class="bg-slate-900 border border-emerald-500/35 rounded-lg px-2 py-1.5 flex items-center justify-between">
+                <span class="text-emerald-300 text-[10px]">addr</span>
+                <input id="uInpAddr" type="text" maxlength="4" value="${hex(ad, 4)}" class="hex-inp w-14 bg-slate-950 border border-slate-700 focus:border-emerald-400 rounded px-1 py-0.5 text-emerald-200 font-bold text-right" />
+              </div>
+            </div>
+          `;
+
+          document.getElementById('uInpOp').addEventListener('input', (e) => {
+            uRaw = ((uRaw & 0x00FFFFFF) | ((parseHex(e.target.value) & 0xFF) << 24)) >>> 0;
+            flash('uViewRaw');
+            renderUnion();
+          });
+          document.getElementById('uInpTag').addEventListener('input', (e) => {
+            uRaw = ((uRaw & 0xFF00FFFF) | ((parseHex(e.target.value) & 0xFF) << 16)) >>> 0;
+            flash('uViewRaw');
+            renderUnion();
+          });
+          document.getElementById('uInpAddr').addEventListener('input', (e) => {
+            uRaw = ((uRaw & 0xFFFF0000) | (parseHex(e.target.value) & 0xFFFF)) >>> 0;
+            flash('uViewRaw');
+            renderUnion();
+          });
+
+          codeLabel.textContent = 'cmd_u';
+          codeSnippet.innerHTML = `<span class="kw">typedef union packed</span> {
+  <span class="tp">logic</span> [<span class="num">31:0</span>]   raw;    <span class="cm">// View 1: full 32-bit word</span>
+  <span class="tp">cmd_fields_t</span> fields; <span class="cm">// View 2: decoded struct</span>
+} <span class="tp">cmd_u</span>;               <span class="cm">// All members MUST be 32 bits</span>`;
+        } else {
+          const fmt = (uRaw >>> 30) & 0x3;
+          const ad = (uRaw >>> 16) & 0x3FFF;
+          const payload = uRaw & 0xFFFF;
+
+          decoded.innerHTML = `
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-mono text-[10px] font-bold">DUAL</span>
+                <span class="font-mono text-xs font-bold text-white">rd_cmd_t / wr_cmd_t</span>
+              </div>
+              <span class="font-mono text-[10px] text-slate-400">fmt=2'b${fmt.toString(2).padStart(2, '0')} selects meaning</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 font-mono text-xs">
+              <div class="bg-slate-900 border border-rose-500/35 rounded-lg px-2 py-1.5 flex items-center justify-between">
+                <span class="text-rose-300 text-[10px]">fmt[1:0]</span>
+                <span class="text-rose-200 font-bold">2'h${hex(fmt, 1)}</span>
+              </div>
+              <div class="bg-slate-900 border border-cyan-500/35 rounded-lg px-2 py-1.5 flex items-center justify-between">
+                <span class="text-cyan-300 text-[10px]">addr[13:0]</span>
+                <span class="text-cyan-200 font-bold">14'h${hex(ad, 4)}</span>
+              </div>
+              <div class="bg-slate-900 border border-emerald-500/35 rounded-lg px-2 py-1.5 flex items-center justify-between">
+                <span class="text-emerald-300 text-[10px]">len/wdata</span>
+                <span class="text-emerald-200 font-bold">16'h${hex(payload, 4)}</span>
+              </div>
+            </div>
+          `;
+
+          codeLabel.textContent = 'pkt_u (dual format)';
+          codeSnippet.innerHTML = `<span class="kw">typedef union packed</span> {
+  <span class="tp">logic</span> [<span class="num">31:0</span>] raw;    <span class="cm">// Full 32-bit bus word</span>
+  <span class="tp">rd_cmd_t</span>     rd;     <span class="cm">// {fmt[1:0], addr[13:0], len[15:0]}</span>
+  <span class="tp">wr_cmd_t</span>     wr;     <span class="cm">// {fmt[1:0], addr[13:0], wdata[15:0]}</span>
+} <span class="tp">pkt_u</span>;               <span class="cm">// All 3 views share 32 bits</span>`;
+        }
+      }
+
+      // =====================================================================
+      // EVENT LISTENERS
+      // =====================================================================
+      document.getElementById('sInputOpcode').addEventListener('input', (e) => {
+        sOpcode = parseHex(e.target.value) & 0xFF;
+        renderStruct();
+      });
+      document.getElementById('sInputTag').addEventListener('input', (e) => {
+        sTag = parseHex(e.target.value) & 0xFF;
+        renderStruct();
+      });
+      document.getElementById('sInputAddr').addEventListener('input', (e) => {
+        sAddr = parseHex(e.target.value) & 0xFFFF;
+        renderStruct();
+      });
+
+      document.getElementById('uInputRaw').addEventListener('input', (e) => {
+        uRaw = parseHex(e.target.value);
+        flash('uViewDecoded');
+        renderUnion();
+      });
+
+      // Dual Format Mode Toggle
+      const btnFields = document.getElementById('modeFields');
+      const btnDual = document.getElementById('modeDual');
+      btnFields.addEventListener('click', () => {
+        unionMode = 'fields';
+        btnFields.className = 'px-2 py-1 rounded-md font-mono text-[10px] font-bold bg-purple-600 text-white transition';
+        btnDual.className = 'px-2 py-1 rounded-md font-mono text-[10px] font-bold text-slate-400 hover:text-white transition';
+        renderUnion();
+      });
+      btnDual.addEventListener('click', () => {
+        unionMode = 'dual';
+        btnDual.className = 'px-2 py-1 rounded-md font-mono text-[10px] font-bold bg-purple-600 text-white transition';
+        btnFields.className = 'px-2 py-1 rounded-md font-mono text-[10px] font-bold text-slate-400 hover:text-white transition';
+        renderUnion();
+      });
+
+      // Preset Buttons
+      function applyPreset(val) {
+        sOpcode = (val >>> 24) & 0xFF;
+        sTag = (val >>> 16) & 0xFF;
+        sAddr = val & 0xFFFF;
+        uRaw = val >>> 0;
+        renderStruct();
+        renderUnion();
+      }
+      document.getElementById('presetA5').addEventListener('click', () => applyPreset(0xA5031234));
+      document.getElementById('presetDead').addEventListener('click', () => applyPreset(0xDEAD0040));
+      document.getElementById('presetZero').addEventListener('click', () => applyPreset(0x00000000));
+
+      // Initial render
+      renderStruct();
+      renderUnion();
+    })();
+  </script>
+</body>
+</html>
