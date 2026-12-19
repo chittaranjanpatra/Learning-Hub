@@ -3,9 +3,9 @@
     "title": "Union and Struct",
     "category": "SV",
     "date": "2026-12-20",
-    "text": "",
+    "text": "Clearly demonstrated what is the exact working of struct and Union and also what is the best case of both..\n\nNormally we write struct for keeping the different data of a packet form \nand when we use that in union then what ever we send to raw data that will be reflecting in these fields also",
     "image": "",
-    "link": ""
+    "link": "pages/SystemVerilog_struct_packed_vs_union_packed_Visualizer.html"
   },
   {
     "title": "Tax on 20L investement",
