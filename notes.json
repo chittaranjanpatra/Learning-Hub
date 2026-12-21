@@ -1,5 +1,13 @@
 [
   {
+    "title": "Abstract Class and Virtual methods",
+    "category": "SV",
+    "date": "2026-12-21",
+    "text": "Abstract class is virtual class which was declared with a intention of a base class no one can new() that class.\n\nA pure virtual method is only available for this type of class.\nif not used inside a abstract class then that class can be access by any class and when they try to call a method which has no definition then it will throw an error\n\nEx   uvm_driver, uvm_component\n\nwe never new them in our testbench.",
+    "image": "",
+    "link": ""
+  },
+  {
     "title": "Static Vs Automatic",
     "category": "SV",
     "date": "2026-12-21",
