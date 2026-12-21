@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SystemVerilog: static vs automatic Memory Mapping</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Strict zero-scroll single-screen landscape layout */
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: #020617;
+      color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+    }
+
+    /* Syntax highlighting tokens */
+    .sv-code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: clamp(0.66rem, 0.8vw, 0.78rem);
+      line-height: 1.5;
+    }
+    .kw { color: #c084fc; font-weight: 600; }
+    .tp { color: #38bdf8; }
+    .num { color: #fb923c; }
+    .str { color: #4ade80; }
+    .cm { color: #64748b; font-style: italic; }
+
+    /* Code line highlight */
+    .code-line {
+      padding: 1px 8px;
+      border-radius: 4px;
+      border-left: 3px solid transparent;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+    .code-line.active-static {
+      background-color: rgba(244, 63, 94, 0.16);
+      border-left-color: #fb7185;
+    }
+    .code-line.active-auto {
+      background-color: rgba(16, 185, 129, 0.16);
+      border-left-color: #34d399;
+    }
+    .code-line.active-warn {
+      background-color: rgba(245, 158, 11, 0.22);
+      border-left-color: #fbbf24;
+    }
+
+    /* Memory box animations */
+    @keyframes pulseDanger {
+      0%   { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.75); transform: scale(1.01); }
+      50%  { box-shadow: 0 0 22px 4px rgba(244, 63, 94, 0.35); transform: scale(1.02); }
+      100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0); transform: scale(1); }
+    }
+    .flash-danger {
+      animation: pulseDanger 0.7s ease-in-out 2;
+    }
+
+    @keyframes pulseSafe {
+      0%   { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65); transform: scale(1.01); }
+      100% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); transform: scale(1); }
+    }
+    .flash-safe {
+      animation: pulseSafe 0.65s ease-out;
+    }
+
+    .frame-box {
+      transition: opacity 0.35s ease, transform 0.35s ease, border-color 0.3s ease, background-color 0.3s ease;
+    }
+    .frame-hidden {
+      opacity: 0;
+      transform: translateY(10px) scale(0.96);
+      pointer-events: none;
+    }
+    .frame-freed {
+      opacity: 0.35;
+      border-style: dashed !important;
+      transform: scale(0.96);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- =========================================================================
+       1. COMPACT TOP HEADER BAR (52px)
+       ========================================================================= -->
+  <header class="h-[52px] shrink-0 bg-slate-950 border-b border-slate-800/90 px-4 flex items-center justify-between gap-3 z-20">
+    <!-- Title + Two-Tab Switcher -->
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-rose-500/20 via-amber-500/20 to-emerald-500/20 border border-slate-700 flex items-center justify-center shrink-0">
+        <svg class="w-4 h-4 text-cyan-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 6h16M4 12h10M4 18h16" />
+        </svg>
+      </div>
+      <h1 class="text-sm lg:text-[15px] font-bold tracking-tight text-white truncate">
+        SV: static vs automatic Memory Map
+      </h1>
+    </div>
+
+    <!-- Compact Tab Switcher -->
+    <div class="flex items-center bg-slate-900 border border-slate-800 rounded-lg p-1 shrink-0">
+      <button id="tabBtnViz" class="px-3 py-1 rounded-md font-sans text-xs font-semibold bg-cyan-600 text-white transition">
+        Memory Visualizer
+      </button>
+      <button id="tabBtnCode" class="px-3 py-1 rounded-md font-sans text-xs font-semibold text-slate-400 hover:text-white transition">
+        SystemVerilog Code
+      </button>
+    </div>
+  </header>
+
+  <!-- =========================================================================
+       2A. TAB 1: MEMORY VISUALIZER (calc(100vh - 110px))
+       ========================================================================= -->
+  <main id="tabPanelViz" class="w-full h-[calc(100vh-110px)] grid grid-cols-[1fr_1px_1fr] overflow-hidden bg-slate-950">
+
+    <!-- LEFT PANEL: task static drive_static(int id) -->
+    <section class="h-full min-h-0 p-3.5 flex flex-col justify-between gap-2 overflow-hidden bg-slate-950/80">
+      <div class="flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="px-2 py-0.5 rounded bg-rose-500/15 border border-rose-500/40 text-rose-300 font-mono text-[10px] font-bold uppercase shrink-0">
+            static
+          </span>
+          <h2 class="text-xs lg:text-sm font-bold text-white truncate">task static drive_static(int id)</h2>
+        </div>
+        <span class="font-mono text-[10px] text-slate-400 bg-slate-900 border border-slate-800 px-2 py-0.5 rounded shrink-0">
+          Shared @ t=0
+        </span>
+      </div>
+
+      <!-- Single Fixed Memory Slot @ 0x1000 -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 flex flex-col gap-2.5 flex-1 min-h-0 justify-center">
+        <div class="flex items-center justify-between text-[11px] font-mono">
+          <span class="text-slate-400">Threads:</span>
+          <div class="flex items-center gap-1.5">
+            <span id="sThread1Badge" class="px-2 py-0.5 rounded border border-slate-700 bg-slate-950 text-slate-500">Call A (id=1): ready</span>
+            <span id="sThread2Badge" class="px-2 py-0.5 rounded border border-slate-700 bg-slate-950 text-slate-500">Call B (id=2): ready</span>
+          </div>
+        </div>
+
+        <div id="staticMemBox" class="relative bg-slate-950 border-2 border-rose-500/50 rounded-xl p-4 flex flex-col gap-2 transition-all">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-xs font-bold text-rose-300">Address 0x1000 (Fixed Static Slot)</span>
+            <span id="corruptBadge" class="hidden px-2 py-0.5 rounded bg-rose-600 text-white font-mono text-[10px] font-extrabold tracking-wide uppercase animate-pulse">
+              CORRUPTED!
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 mt-1">
+            <div class="bg-slate-900 border border-slate-700/80 rounded-lg px-3 py-2 flex items-center justify-between font-mono">
+              <span class="text-xs text-slate-400">int <strong class="text-white">id</strong></span>
+              <span id="sValId" class="text-lg font-extrabold text-slate-500">--</span>
+            </div>
+            <div id="sSlotX" class="bg-slate-900 border border-slate-700/80 rounded-lg px-3 py-2 flex items-center justify-between font-mono transition-colors">
+              <span class="text-xs text-slate-400">int <strong class="text-white">x</strong></span>
+              <span id="sValX" class="text-lg font-extrabold text-slate-500">--</span>
+            </div>
+          </div>
+
+          <div id="staticMemNote" class="text-[11px] font-mono text-slate-400 text-center pt-1">
+            0x1000 allocated at t=0. Both Call A and Call B share this exact address.
+          </div>
+        </div>
+      </div>
+
+      <!-- Compact Code Highlight -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2 shrink-0">
+        <div class="flex items-center justify-between px-1 mb-1">
+          <span class="font-mono text-[10px] font-bold text-slate-400 uppercase tracking-wider">task static</span>
+          <span class="font-mono text-[10px] text-rose-300">default in module</span>
+        </div>
+        <div class="sv-code bg-slate-950 border border-slate-800/90 rounded-lg py-1">
+          <div id="sLine1" class="code-line"><span class="kw">task static</span> drive_static(<span class="tp">int</span> id);</div>
+          <div id="sLine2" class="code-line">  <span class="tp">int</span> x = id; <span class="cm">// Shared @ 0x1000</span></div>
+          <div id="sLine3" class="code-line">  <span class="num">#10</span>;</div>
+          <div id="sLine4" class="code-line">  <span class="tp">$display</span>(<span class="str">"[STATIC] id=%0d x=%0d"</span>, id, x);</div>
+          <div id="sLine5" class="code-line"><span class="kw">endtask</span></div>
+        </div>
+      </div>
+
+      <!-- Console Output Box -->
+      <div class="bg-slate-900/90 border border-rose-500/35 rounded-xl px-3 py-2 shrink-0">
+        <div class="flex items-center justify-between mb-1">
+          <span class="font-mono text-[10px] font-bold text-rose-300 uppercase">Console Output (Static)</span>
+          <span id="sTimeLabel" class="font-mono text-[10px] text-slate-400">t = 0</span>
+        </div>
+        <div id="staticConsole" class="font-mono text-[11px] bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 min-h-[42px] flex flex-col justify-center gap-0.5 text-slate-500">
+          <span>// Waiting for #10 &amp; $display...</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Thin Vertical Divider -->
+    <div class="h-full w-px bg-gradient-to-b from-slate-800 via-slate-600/80 to-slate-800"></div>
+
+    <!-- RIGHT PANEL: task automatic drive_auto(int id) -->
+    <section class="h-full min-h-0 p-3.5 flex flex-col justify-between gap-2 overflow-hidden bg-slate-950/80">
+      <div class="flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-mono text-[10px] font-bold uppercase shrink-0">
+            automatic
+          </span>
+          <h2 class="text-xs lg:text-sm font-bold text-white truncate">task automatic drive_auto(int id)</h2>
+        </div>
+        <span class="font-mono text-[10px] text-slate-400 bg-slate-900 border border-slate-800 px-2 py-0.5 rounded shrink-0">
+          Private Stack
+        </span>
+      </div>
+
+      <!-- Two Separate Stack Frames: 0x2000 & 0x2040 -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 flex flex-col gap-2.5 flex-1 min-h-0 justify-center">
+        <div class="flex items-center justify-between text-[11px] font-mono">
+          <span class="text-slate-400">Threads:</span>
+          <div class="flex items-center gap-1.5">
+            <span id="aThread1Badge" class="px-2 py-0.5 rounded border border-slate-700 bg-slate-950 text-slate-500">Call A (id=1): ready</span>
+            <span id="aThread2Badge" class="px-2 py-0.5 rounded border border-slate-700 bg-slate-950 text-slate-500">Call B (id=2): ready</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <!-- Call A Frame (0x2000) -->
+          <div id="autoFrame1" class="frame-box frame-hidden bg-slate-950 border-2 border-emerald-500/60 rounded-xl p-3 flex flex-col gap-2">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-[11px] font-bold text-emerald-300">Call A Frame (0x2000)</span>
+              <span id="aFrame1Status" class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-200 font-mono text-[9px] font-bold">SAFE</span>
+            </div>
+            <div class="bg-slate-900 border border-slate-700/80 rounded-lg px-2.5 py-1.5 flex items-center justify-between font-mono text-xs">
+              <span class="text-slate-400">int <strong class="text-white">id</strong></span>
+              <span class="text-base font-extrabold text-emerald-300">1</span>
+            </div>
+            <div class="bg-slate-900 border border-slate-700/80 rounded-lg px-2.5 py-1.5 flex items-center justify-between font-mono text-xs">
+              <span class="text-slate-400">int <strong class="text-white">x</strong></span>
+              <span class="text-base font-extrabold text-emerald-300">1</span>
+            </div>
+          </div>
+
+          <!-- Call B Frame (0x2040) -->
+          <div id="autoFrame2" class="frame-box frame-hidden bg-slate-950 border-2 border-emerald-500/60 rounded-xl p-3 flex flex-col gap-2">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-[11px] font-bold text-emerald-300">Call B Frame (0x2040)</span>
+              <span id="aFrame2Status" class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-200 font-mono text-[9px] font-bold">SAFE</span>
+            </div>
+            <div class="bg-slate-900 border border-slate-700/80 rounded-lg px-2.5 py-1.5 flex items-center justify-between font-mono text-xs">
+              <span class="text-slate-400">int <strong class="text-white">id</strong></span>
+              <span class="text-base font-extrabold text-emerald-300">2</span>
+            </div>
+            <div class="bg-slate-900 border border-slate-700/80 rounded-lg px-2.5 py-1.5 flex items-center justify-between font-mono text-xs">
+              <span class="text-slate-400">int <strong class="text-white">x</strong></span>
+              <span class="text-base font-extrabold text-emerald-300">2</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="autoMemNote" class="text-[11px] font-mono text-slate-400 text-center">
+          Each call gets its own private stack frame. Zero overlap, freed on return.
+        </div>
+      </div>
+
+      <!-- Compact Code Highlight -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2 shrink-0">
+        <div class="flex items-center justify-between px-1 mb-1">
+          <span class="font-mono text-[10px] font-bold text-slate-400 uppercase tracking-wider">task automatic</span>
+          <span class="font-mono text-[10px] text-emerald-300">default in class</span>
+        </div>
+        <div class="sv-code bg-slate-950 border border-slate-800/90 rounded-lg py-1">
+          <div id="aLine1" class="code-line"><span class="kw">task automatic</span> drive_auto(<span class="tp">int</span> id);</div>
+          <div id="aLine2" class="code-line">  <span class="tp">int</span> x = id; <span class="cm">// Private stack frame</span></div>
+          <div id="aLine3" class="code-line">  <span class="num">#10</span>;</div>
+          <div id="aLine4" class="code-line">  <span class="tp">$display</span>(<span class="str">"[AUTOMATIC] id=%0d x=%0d"</span>, id, x);</div>
+          <div id="aLine5" class="code-line"><span class="kw">endtask</span></div>
+        </div>
+      </div>
+
+      <!-- Console Output Box -->
+      <div class="bg-slate-900/90 border border-emerald-500/35 rounded-xl px-3 py-2 shrink-0">
+        <div class="flex items-center justify-between mb-1">
+          <span class="font-mono text-[10px] font-bold text-emerald-300 uppercase">Console Output (Automatic)</span>
+          <span id="aTimeLabel" class="font-mono text-[10px] text-slate-400">t = 0</span>
+        </div>
+        <div id="autoConsole" class="font-mono text-[11px] bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 min-h-[42px] flex flex-col justify-center gap-0.5 text-slate-500">
+          <span>// Waiting for #10 &amp; $display...</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =========================================================================
+       2B. TAB 2: SYSTEMVERILOG CODE (strictly zero-scroll, calc(100vh - 52px))
+       ========================================================================= -->
+  <section id="tabPanelCode" class="hidden w-full h-[calc(100vh-52px)] grid grid-cols-[1fr_1px_1fr] overflow-hidden bg-slate-950">
+    <!-- Left Column: task static & task automatic -->
+    <div class="h-full min-h-0 p-4 flex flex-col gap-2.5 overflow-hidden bg-slate-950/80">
+      <div class="flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded bg-purple-500/15 border border-purple-500/40 text-purple-300 font-mono text-[10px] font-bold uppercase">
+            Task Definitions
+          </span>
+          <h2 class="text-sm font-bold text-white">drive_static &amp; drive_auto</h2>
+        </div>
+        <span class="font-mono text-[10px] text-slate-400">sv_static_vs_auto.sv</span>
+      </div>
+
+      <div class="flex-1 min-h-0 bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-center overflow-hidden">
+        <pre class="font-mono text-[12px] leading-[1.52] text-slate-200 overflow-hidden"><span class="cm">// 1. STATIC task (default inside a module)</span>
+<span class="cm">//    ONE shared memory slot (0x1000) across all calls</span>
+<span class="kw">task static</span> drive_static(<span class="tp">int</span> id);
+  <span class="tp">int</span> x = id;          <span class="cm">// Shared @ 0x1000 (overwritten!)</span>
+  <span class="num">#10</span>;
+  <span class="tp">$display</span>(<span class="str">"[STATIC]    id=%0d  x=%0d"</span>, id, x);
+<span class="kw">endtask</span>
+
+<span class="cm">// ----------------------------------------------------</span>
+
+<span class="cm">// 2. AUTOMATIC task (default inside a class)</span>
+<span class="cm">//    FRESH private stack frame per call (0x2000, 0x2040)</span>
+<span class="kw">task automatic</span> drive_auto(<span class="tp">int</span> id);
+  <span class="tp">int</span> x = id;          <span class="cm">// Private stack frame per call</span>
+  <span class="num">#10</span>;
+  <span class="tp">$display</span>(<span class="str">"[AUTOMATIC] id=%0d  x=%0d"</span>, id, x);
+<span class="kw">endtask</span></pre>
+      </div>
+    </div>
+
+    <!-- Thin Vertical Divider -->
+    <div class="h-full w-px bg-gradient-to-b from-slate-800 via-slate-600/80 to-slate-800"></div>
+
+    <!-- Right Column: module tb + Expected Simulation Output + Copy Code Button -->
+    <div class="h-full min-h-0 p-4 flex flex-col gap-2.5 overflow-hidden bg-slate-950/80">
+      <div class="flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 font-mono text-[10px] font-bold uppercase">
+            Testbench
+          </span>
+          <h2 class="text-sm font-bold text-white">module tb (fork ... join)</h2>
+        </div>
+        <button id="btnCopyCode" class="px-3 py-1 rounded-md font-mono text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-400/50 transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+          </svg>
+          <span id="copyBtnLabel">Copy Code</span>
+        </button>
+      </div>
+
+      <div class="flex-1 min-h-0 bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-center overflow-hidden">
+        <pre class="font-mono text-[12px] leading-[1.52] text-slate-200 overflow-hidden"><span class="kw">module</span> tb;
+  <span class="kw">initial begin</span>
+    <span class="cm">// Parallel calls share 0x1000 -&gt; Call B overwrites x</span>
+    <span class="kw">fork</span>
+      drive_static(<span class="num">1</span>);   <span class="cm">// Writes x=1, then sleeps #10</span>
+      drive_static(<span class="num">2</span>);   <span class="cm">// Overwrites SAME x with 2!</span>
+    <span class="kw">join</span>
+
+    <span class="cm">// Parallel calls get separate frames -&gt; Safe</span>
+    <span class="kw">fork</span>
+      drive_auto(<span class="num">1</span>);     <span class="cm">// Own frame 0x2000: x=1</span>
+      drive_auto(<span class="num">2</span>);     <span class="cm">// Own frame 0x2040: x=2</span>
+    <span class="kw">join</span>
+  <span class="kw">end</span>
+<span class="kw">endmodule</span></pre>
+      </div>
+
+      <!-- Expected Simulation Output Box -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-3.5 py-2.5 shrink-0">
+        <div class="flex items-center justify-between mb-1">
+          <span class="font-mono text-[10px] font-bold text-amber-300 uppercase tracking-wider">Expected Simulation Output</span>
+          <span class="font-mono text-[10px] text-slate-500">t = 10</span>
+        </div>
+        <pre class="font-mono text-[12px] leading-[1.48] bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 overflow-hidden"><span class="text-rose-300 font-bold">[STATIC]    id=1 x=2 &lt;-- CORRUPTED</span>
+<span class="text-slate-300">[STATIC]    id=2 x=2</span>
+<span class="text-emerald-300 font-bold">[AUTOMATIC] id=1 x=1 &lt;-- SAFE</span>
+<span class="text-emerald-200 font-bold">[AUTOMATIC] id=2 x=2 &lt;-- SAFE</span></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================================
+       3. COMPACT BOTTOM CONTROL BAR (58px, visible on Tab 1)
+       ========================================================================= -->
+  <footer id="vizFooter" class="h-[58px] shrink-0 bg-slate-950 border-t border-slate-800/90 px-4 flex items-center justify-between gap-4 z-20">
+    <!-- Step Badge & Description -->
+    <div class="flex items-center gap-3 min-w-0 flex-1">
+      <span id="stepBadge" class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-cyan-300 shrink-0">
+        Step 1 / 7
+      </span>
+      <p id="stepDesc" class="text-xs text-slate-200 truncate">
+        Initial State: Fork launched. Both static and automatic tasks ready. 0x1000 exists at t=0.
+      </p>
+    </div>
+
+    <!-- Playback Controls -->
+    <div class="flex items-center gap-1.5 bg-slate-900 border border-slate-800 rounded-lg p-1 shrink-0">
+      <button id="btnPrev" class="px-2.5 py-1 rounded-md font-mono text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 border border-slate-700 transition" title="Prev (ArrowLeft)">
+        &larr; Prev
+      </button>
+      <button id="btnPlay" class="px-2.5 py-1 rounded-md font-mono text-[11px] font-semibold bg-cyan-600 hover:bg-cyan-500 text-white border border-cyan-400/50 transition min-w-[82px]" title="Play/Pause (Space)">
+        &#9654; Play
+      </button>
+      <button id="btnNext" class="px-2.5 py-1 rounded-md font-mono text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 border border-slate-700 transition" title="Next (ArrowRight)">
+        Next &rarr;
+      </button>
+      <button id="btnReset" class="px-2.5 py-1 rounded-md font-mono text-[11px] font-semibold bg-slate-950 hover:bg-slate-800 text-slate-300 border border-slate-700 transition" title="Reset">
+        Reset
+      </button>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      const TOTAL_STEPS = 7;
+      let step = 1;
+      let timer = null;
+
+      const STEP_DESCRIPTIONS = {
+        1: 'Initial State: Fork launched. Both static and automatic tasks ready. 0x1000 exists at t=0.',
+        2: 'Call A Enters (t=0): Thread 1 calls drive_static(1) -> x=1 at 0x1000; drive_auto(1) -> Frame 0x2000, x=1.',
+        3: 'Call A Hits #10 (t=0): Both Thread 1 instances suspend at #10 delay.',
+        4: 'Call B Enters (t=0): drive_static(2) OVERWRITES 0x1000 with x=2 (CORRUPTED!); drive_auto(2) allocates Frame 0x2040, x=2 (SAFE).',
+        5: 'Call B Hits #10 (t=0): Both Thread 2 instances suspend at #10 delay.',
+        6: '#10 Finishes & $display (t=10): Static prints corrupted x=2 for id=1; Automatic prints safe x=1 and x=2.',
+        7: 'Task Returns / join (t=10): Static slot 0x1000 stays allocated; Automatic frames 0x2000 & 0x2040 are popped and freed.'
+      };
+
+      function clearHighlights() {
+        document.querySelectorAll('.code-line').forEach(el => {
+          el.classList.remove('active-static', 'active-auto', 'active-warn');
+        });
+      }
+
+      function setBadge(el, text, cls) {
+        el.textContent = text;
+        el.className = `px-2 py-0.5 rounded border text-[11px] font-mono ${cls}`;
+      }
+
+      function render() {
+        document.getElementById('stepBadge').textContent = `Step ${step} / ${TOTAL_STEPS}`;
+        document.getElementById('stepDesc').textContent = STEP_DESCRIPTIONS[step];
+        document.getElementById('btnPrev').disabled = (step === 1);
+        document.getElementById('btnNext').disabled = (step === TOTAL_STEPS);
+
+        clearHighlights();
+
+        const simTime = step >= 6 ? 't = 10' : 't = 0';
+        document.getElementById('sTimeLabel').textContent = simTime;
+        document.getElementById('aTimeLabel').textContent = simTime;
+
+        const sT1 = document.getElementById('sThread1Badge');
+        const sT2 = document.getElementById('sThread2Badge');
+        const sMem = document.getElementById('staticMemBox');
+        const sSlotX = document.getElementById('sSlotX');
+        const sValId = document.getElementById('sValId');
+        const sValX = document.getElementById('sValX');
+        const sCorrupt = document.getElementById('corruptBadge');
+        const sNote = document.getElementById('staticMemNote');
+        const sConsole = document.getElementById('staticConsole');
+
+        const aT1 = document.getElementById('aThread1Badge');
+        const aT2 = document.getElementById('aThread2Badge');
+        const aF1 = document.getElementById('autoFrame1');
+        const aF2 = document.getElementById('autoFrame2');
+        const aF1Status = document.getElementById('aFrame1Status');
+        const aF2Status = document.getElementById('aFrame2Status');
+        const aNote = document.getElementById('autoMemNote');
+        const aConsole = document.getElementById('autoConsole');
+
+        // Reset animation / state classes
+        sCorrupt.classList.add('hidden');
+        sMem.classList.remove('flash-danger');
+        sSlotX.className = 'bg-slate-900 border border-slate-700/80 rounded-lg px-3 py-2 flex items-center justify-between font-mono transition-colors';
+        sValId.className = 'text-lg font-extrabold text-slate-500';
+        sValX.className = 'text-lg font-extrabold text-slate-500';
+
+        aF1.classList.remove('frame-hidden', 'frame-freed', 'flash-safe');
+        aF2.classList.remove('frame-hidden', 'frame-freed', 'flash-safe');
+        aF1Status.textContent = 'SAFE';
+        aF1Status.className = 'px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-200 font-mono text-[9px] font-bold';
+        aF2Status.textContent = 'SAFE';
+        aF2Status.className = 'px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-200 font-mono text-[9px] font-bold';
+
+        if (step === 1) {
+          document.getElementById('sLine1').classList.add('active-static');
+          document.getElementById('aLine1').classList.add('active-auto');
+          setBadge(sT1, 'Call A (id=1): ready', 'border-slate-700 bg-slate-950 text-slate-400');
+          setBadge(sT2, 'Call B (id=2): ready', 'border-slate-700 bg-slate-950 text-slate-400');
+          sValId.textContent = '--';
+          sValX.textContent = '--';
+          sNote.textContent = '0x1000 exists at t=0. Ready for fork calls.';
+          sConsole.innerHTML = '<span>// Waiting for #10 &amp; $display...</span>';
+
+          setBadge(aT1, 'Call A (id=1): ready', 'border-slate-700 bg-slate-950 text-slate-400');
+          setBadge(aT2, 'Call B (id=2): ready', 'border-slate-700 bg-slate-950 text-slate-400');
+          aF1.classList.add('frame-hidden');
+          aF2.classList.add('frame-hidden');
+          aNote.textContent = 'No stack frames allocated yet until calls enter.';
+          aConsole.innerHTML = '<span>// Waiting for #10 &amp; $display...</span>';
+        }
+        else if (step === 2) {
+          document.getElementById('sLine2').classList.add('active-static');
+          document.getElementById('aLine2').classList.add('active-auto');
+          setBadge(sT1, 'Call A (id=1): write x=1', 'border-cyan-500/60 bg-cyan-950/50 text-cyan-200');
+          setBadge(sT2, 'Call B (id=2): waiting', 'border-slate-700 bg-slate-950 text-slate-500');
+          sValId.textContent = '1'; sValId.className = 'text-lg font-extrabold text-cyan-300';
+          sValX.textContent = '1'; sValX.className = 'text-lg font-extrabold text-cyan-300';
+          sNote.textContent = 'Call A writes x=1 into shared address 0x1000.';
+          sConsole.innerHTML = '<span>// Waiting for #10 &amp; $display...</span>';
+
+          setBadge(aT1, 'Call A (id=1): write x=1', 'border-emerald-500/60 bg-emerald-950/50 text-emerald-200');
+          setBadge(aT2, 'Call B (id=2): waiting', 'border-slate-700 bg-slate-950 text-slate-500');
+          aF2.classList.add('frame-hidden');
+          void aF1.offsetWidth;
+          aF1.classList.add('flash-safe');
+          aNote.textContent = 'Call A allocates private Frame 0x2000 with x=1.';
+          aConsole.innerHTML = '<span>// Waiting for #10 &amp; $display...</span>';
+        }
+        else if (step === 3) {
+          document.getElementById('sLine3').classList.add('active-static');
+          document.getElementById('aLine3').classList.add('active-auto');
+          setBadge(sT1, 'Call A: suspended @ #10', 'border-amber-500/50 bg-amber-950/30 text-amber-200');
+          setBadge(sT2, 'Call B (id=2): waiting', 'border-slate-700 bg-slate-950 text-slate-500');
+          sValId.textContent = '1'; sValId.className = 'text-lg font-extrabold text-cyan-300';
+          sValX.textContent = '1'; sValX.className = 'text-lg font-extrabold text-cyan-300';
+          sNote.textContent = 'Call A suspends at #10 while 0x1000 holds x=1.';
+          sConsole.innerHTML = '<span>// Call A suspended @ #10...</span>';
+
+          setBadge(aT1, 'Call A: suspended @ #10', 'border-amber-500/50 bg-amber-950/30 text-amber-200');
+          setBadge(aT2, 'Call B (id=2): waiting', 'border-slate-700 bg-slate-950 text-slate-500');
+          aF2.classList.add('frame-hidden');
+          aNote.textContent = 'Call A suspends at #10. Frame 0x2000 stays safe on stack.';
+          aConsole.innerHTML = '<span>// Call A suspended @ #10...</span>';
+        }
+        else if (step === 4) {
+          document.getElementById('sLine2').classList.add('active-warn');
+          document.getElementById('aLine2').classList.add('active-auto');
+          setBadge(sT1, 'Call A: suspended @ #10', 'border-slate-700 bg-slate-950 text-slate-400');
+          setBadge(sT2, 'Call B: OVERWRITE!', 'border-rose-500 bg-rose-950/60 text-rose-200 font-bold');
+          sValId.textContent = '2'; sValId.className = 'text-lg font-extrabold text-rose-300';
+          sValX.textContent = '2'; sValX.className = 'text-lg font-extrabold text-rose-300';
+          sSlotX.className = 'bg-rose-950/40 border border-rose-500 rounded-lg px-3 py-2 flex items-center justify-between font-mono';
+          sCorrupt.classList.remove('hidden');
+          void sMem.offsetWidth;
+          sMem.classList.add('flash-danger');
+          sNote.textContent = 'OVERWRITE! Call B wiped Call A\'s x=1 at address 0x1000.';
+          sConsole.innerHTML = '<span>// 0x1000 overwritten with x=2!</span>';
+
+          setBadge(aT1, 'Call A: suspended @ #10', 'border-emerald-500/40 bg-emerald-950/20 text-emerald-300');
+          setBadge(aT2, 'Call B (id=2): write x=2', 'border-emerald-500/60 bg-emerald-950/50 text-emerald-200');
+          void aF2.offsetWidth;
+          aF2.classList.add('flash-safe');
+          aNote.textContent = 'Call B gets separate Frame 0x2040 (x=2). Frame 0x2000 untouched!';
+          aConsole.innerHTML = '<span>// Both frames isolated &amp; SAFE.</span>';
+        }
+        else if (step === 5) {
+          document.getElementById('sLine3').classList.add('active-static');
+          document.getElementById('aLine3').classList.add('active-auto');
+          setBadge(sT1, 'Call A: suspended @ #10', 'border-amber-500/50 bg-amber-950/30 text-amber-200');
+          setBadge(sT2, 'Call B: suspended @ #10', 'border-amber-500/50 bg-amber-950/30 text-amber-200');
+          sValId.textContent = '2'; sValId.className = 'text-lg font-extrabold text-rose-300';
+          sValX.textContent = '2'; sValX.className = 'text-lg font-extrabold text-rose-300';
+          sSlotX.className = 'bg-rose-950/30 border border-rose-500/70 rounded-lg px-3 py-2 flex items-center justify-between font-mono';
+          sCorrupt.classList.remove('hidden');
+          sNote.textContent = 'Both calls waiting at #10. Call A\'s x=1 is permanently lost.';
+          sConsole.innerHTML = '<span>// Both threads sleeping until t=10...</span>';
+
+          setBadge(aT1, 'Call A: suspended @ #10', 'border-amber-500/50 bg-amber-950/30 text-amber-200');
+          setBadge(aT2, 'Call B: suspended @ #10', 'border-amber-500/50 bg-amber-950/30 text-amber-200');
+          aNote.textContent = 'Both frames coexist safely while sleeping until t=10.';
+          aConsole.innerHTML = '<span>// Both threads sleeping until t=10...</span>';
+        }
+        else if (step === 6) {
+          document.getElementById('sLine4').classList.add('active-warn');
+          document.getElementById('aLine4').classList.add('active-auto');
+          setBadge(sT1, 'Call A: $display', 'border-rose-500 bg-rose-950/60 text-rose-200 font-bold');
+          setBadge(sT2, 'Call B: $display', 'border-amber-500/60 bg-amber-950/40 text-amber-200');
+          sValId.textContent = '2'; sValId.className = 'text-lg font-extrabold text-rose-300';
+          sValX.textContent = '2'; sValX.className = 'text-lg font-extrabold text-rose-300';
+          sSlotX.className = 'bg-rose-950/40 border border-rose-500 rounded-lg px-3 py-2 flex items-center justify-between font-mono';
+          sCorrupt.classList.remove('hidden');
+          sNote.textContent = 'At t=10, both threads read 0x1000 and print x=2!';
+          sConsole.innerHTML = `
+            <span class="text-rose-300 font-bold">[STATIC] id=1 x=2 &lt;-- CORRUPTED</span>
+            <span class="text-slate-200">[STATIC] id=2 x=2</span>
+          `;
+
+          setBadge(aT1, 'Call A: $display', 'border-emerald-400 bg-emerald-950/60 text-emerald-100 font-bold');
+          setBadge(aT2, 'Call B: $display', 'border-emerald-400 bg-emerald-950/60 text-emerald-100 font-bold');
+          aNote.textContent = 'At t=10, each thread reads its own isolated frame.';
+          aConsole.innerHTML = `
+            <span class="text-emerald-300 font-bold">[AUTOMATIC] id=1 x=1 &lt;-- SAFE</span>
+            <span class="text-emerald-200 font-bold">[AUTOMATIC] id=2 x=2 &lt;-- SAFE</span>
+          `;
+        }
+        else if (step === 7) {
+          document.getElementById('sLine5').classList.add('active-static');
+          document.getElementById('aLine5').classList.add('active-auto');
+          setBadge(sT1, 'Call A: returned', 'border-slate-700 bg-slate-950 text-slate-500');
+          setBadge(sT2, 'Call B: returned', 'border-slate-700 bg-slate-950 text-slate-500');
+          sValId.textContent = '2'; sValId.className = 'text-lg font-extrabold text-amber-300';
+          sValX.textContent = '2'; sValX.className = 'text-lg font-extrabold text-amber-300';
+          sNote.textContent = 'join complete. 0x1000 remains allocated until simulation ends!';
+          sConsole.innerHTML = `
+            <span class="text-rose-300 font-bold">[STATIC] id=1 x=2 &lt;-- CORRUPTED</span>
+            <span class="text-slate-200">[STATIC] id=2 x=2</span>
+          `;
+
+          setBadge(aT1, 'Call A: returned', 'border-slate-700 bg-slate-950 text-slate-500');
+          setBadge(aT2, 'Call B: returned', 'border-slate-700 bg-slate-950 text-slate-500');
+          aF1.classList.add('frame-freed');
+          aF2.classList.add('frame-freed');
+          aF1Status.textContent = 'FREED';
+          aF1Status.className = 'px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-mono text-[9px] font-bold';
+          aF2Status.textContent = 'FREED';
+          aF2Status.className = 'px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-mono text-[9px] font-bold';
+          aNote.textContent = 'join complete. Frames 0x2000 & 0x2040 popped and freed.';
+          aConsole.innerHTML = `
+            <span class="text-emerald-300 font-bold">[AUTOMATIC] id=1 x=1 &lt;-- SAFE</span>
+            <span class="text-emerald-200 font-bold">[AUTOMATIC] id=2 x=2 &lt;-- SAFE</span>
+          `;
+        }
+      }
+
+      function togglePlay() {
+        const btn = document.getElementById('btnPlay');
+        if (timer) {
+          clearInterval(timer);
+          timer = null;
+          btn.innerHTML = '&#9654; Play';
+          btn.className = 'px-2.5 py-1 rounded-md font-mono text-[11px] font-semibold bg-cyan-600 hover:bg-cyan-500 text-white border border-cyan-400/50 transition min-w-[82px]';
+        } else {
+          if (step === TOTAL_STEPS) step = 1;
+          render();
+          btn.innerHTML = '&#10074;&#10074; Pause';
+          btn.className = 'px-2.5 py-1 rounded-md font-mono text-[11px] font-semibold bg-amber-600 hover:bg-amber-500 text-white border border-amber-400/50 transition min-w-[82px]';
+          timer = setInterval(() => {
+            if (step < TOTAL_STEPS) {
+              step++;
+              render();
+            } else {
+              togglePlay();
+            }
+          }, 1800);
+        }
+      }
+
+      document.getElementById('btnPrev').addEventListener('click', () => {
+        if (timer) togglePlay();
+        if (step > 1) { step--; render(); }
+      });
+      document.getElementById('btnNext').addEventListener('click', () => {
+        if (timer) togglePlay();
+        if (step < TOTAL_STEPS) { step++; render(); }
+      });
+      document.getElementById('btnPlay').addEventListener('click', togglePlay);
+      document.getElementById('btnReset').addEventListener('click', () => {
+        if (timer) togglePlay();
+        step = 1;
+        render();
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (document.getElementById('tabPanelViz').classList.contains('hidden')) return;
+        if (e.code === 'ArrowRight') {
+          if (timer) togglePlay();
+          if (step < TOTAL_STEPS) { step++; render(); }
+        } else if (e.code === 'ArrowLeft') {
+          if (timer) togglePlay();
+          if (step > 1) { step--; render(); }
+        } else if (e.code === 'Space') {
+          e.preventDefault();
+          togglePlay();
+        }
+      });
+
+      // Tab Switcher
+      const tabBtnViz = document.getElementById('tabBtnViz');
+      const tabBtnCode = document.getElementById('tabBtnCode');
+      const tabPanelViz = document.getElementById('tabPanelViz');
+      const tabPanelCode = document.getElementById('tabPanelCode');
+      const vizFooter = document.getElementById('vizFooter');
+
+      function switchTab(mode) {
+        if (mode === 'viz') {
+          tabPanelViz.classList.remove('hidden');
+          tabPanelCode.classList.add('hidden');
+          vizFooter.classList.remove('hidden');
+          tabBtnViz.className = 'px-3 py-1 rounded-md font-sans text-xs font-semibold bg-cyan-600 text-white transition';
+          tabBtnCode.className = 'px-3 py-1 rounded-md font-sans text-xs font-semibold text-slate-400 hover:text-white transition';
+        } else {
+          if (timer) togglePlay();
+          tabPanelViz.classList.add('hidden');
+          tabPanelCode.classList.remove('hidden');
+          vizFooter.classList.add('hidden');
+          tabBtnCode.className = 'px-3 py-1 rounded-md font-sans text-xs font-semibold bg-cyan-600 text-white transition';
+          tabBtnViz.className = 'px-3 py-1 rounded-md font-sans text-xs font-semibold text-slate-400 hover:text-white transition';
+        }
+      }
+
+      tabBtnViz.addEventListener('click', () => switchTab('viz'));
+      tabBtnCode.addEventListener('click', () => switchTab('code'));
+
+      // Copy Code using document.execCommand('copy') for iFrame compatibility
+      const fullSvCode = `module tb;
+  // 1. STATIC task (default inside a module)
+  task static drive_static(int id);
+    int x = id;          // Shared @ 0x1000
+    #10;
+    $display("[STATIC]    id=%0d  x=%0d", id, x);
+  endtask
+
+  // 2. AUTOMATIC task (default inside a class)
+  task automatic drive_auto(int id);
+    int x = id;          // Private stack frame per call
+    #10;
+    $display("[AUTOMATIC] id=%0d  x=%0d", id, x);
+  endtask
+
+  initial begin
+    fork
+      drive_static(1);
+      drive_static(2);
+    join
+
+    fork
+      drive_auto(1);
+      drive_auto(2);
+    join
+  end
+endmodule`;
+
+      document.getElementById('btnCopyCode').addEventListener('click', () => {
+        const ta = document.createElement('textarea');
+        ta.value = fullSvCode;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+
+        const label = document.getElementById('copyBtnLabel');
+        label.textContent = 'Copied!';
+        setTimeout(() => { label.textContent = 'Copy Code'; }, 1500);
+      });
+
+      // Initial render
+      render();
+    })();
+  </script>
+</body>
+</html>
