@@ -1,5 +1,13 @@
 [
   {
+    "title": "Mailbox",
+    "category": "SV",
+    "date": "2026-12-21",
+    "text": "You just create one mailbox object in the parent (env or tb), and pass its handle into both classes via new(). Because both classes hold a handle pointing to the exact same memory address, one class calls mbx.put(pkt) and the other class calls mbx.get(pkt).",
+    "image": "",
+    "link": "pages/Mailbox.html"
+  },
+  {
     "title": "Semaphore",
     "category": "SV",
     "date": "2026-12-21",
