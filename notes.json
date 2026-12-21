@@ -11,7 +11,7 @@
     "title": "Polymerphism",
     "category": "SV",
     "date": "2026-12-21",
-    "text": "Parent A -> Child B -> Child C\nnew B and C , whenever you need any of their operation you just need to assign them to A handle.\nThen using Class A handle  you can access B and C functionality",
+    "text": "Parent A -> Child B -> Child C\nnew B and C , whenever you need any of their operation you just need to assign them to A handle.\nThen using Class A handle  you can access B and C functionality\n\n//EDA playground\nhttps://www.edaplayground.com/x/7cLh",
     "image": "",
     "link": "pages/cod1.html"
   },
