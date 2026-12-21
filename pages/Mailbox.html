@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SystemVerilog Mailbox Across Two Classes (sv_mailbox_classes_code.html)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: #020617;
+      color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Sleek thin dark scrollbars for code areas */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #020617;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+
+    /* Crisp, independently scrollable SystemVerilog code blocks */
+    .sv-code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      line-height: 1.5;
+      margin: 0;
+      flex: 1;
+      min-height: 0;
+      min-width: 0;
+      white-space: pre;
+      overflow-x: auto;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: #334155 #020617;
+    }
+    .kw  { color: #c084fc; font-weight: 600; } /* keywords */
+    .tp  { color: #38bdf8; }                   /* types & system tasks */
+    .cls { color: #f472b6; font-weight: 600; } /* class names */
+    .num { color: #fb923c; }                   /* numbers */
+    .str { color: #4ade80; }                   /* strings */
+    .cm  { color: #64748b; font-style: italic; } /* comments */
+  </style>
+</head>
+<body class="w-screen h-screen overflow-hidden flex flex-col bg-slate-950 text-slate-200">
+
+  <!-- =========================================================================
+       1. COMPACT TOP HEADER BAR (52px)
+       ========================================================================= -->
+  <header class="h-[52px] shrink-0 bg-slate-950 border-b border-slate-800/90 px-4 flex items-center justify-between gap-3 z-20">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-500/20 via-indigo-500/20 to-emerald-500/20 border border-slate-700 flex items-center justify-center shrink-0">
+        <svg class="w-4 h-4 text-cyan-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+        </svg>
+      </div>
+      <h1 class="text-sm lg:text-[15px] font-bold tracking-tight text-white truncate">
+        SystemVerilog Mailbox Across Two Classes
+      </h1>
+    </div>
+
+    <div class="flex items-center gap-2.5 shrink-0">
+      <!-- Compact Memory-Anchor Pill -->
+      <div class="hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900 border border-cyan-500/40 font-mono text-[11px] text-cyan-200 shrink-0">
+        <span class="w-2 h-2 rounded-full bg-cyan-400 shrink-0"></span>
+        <span>shared_mbx = new(2) &rarr; passed by handle to prod &amp; cons</span>
+      </div>
+
+      <!-- One-Click Copy Full Code Button -->
+      <button id="btnCopyFull" class="px-3.5 py-1.5 rounded-lg font-mono text-xs font-bold bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white border border-emerald-400/50 transition flex items-center gap-1.5 cursor-pointer shrink-0">
+        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+        </svg>
+        <span id="copyLabel">Copy Full Code</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- =========================================================================
+       2. MAIN WORKSPACE: Zero outer scroll, ONLY <pre> code blocks scroll
+       ========================================================================= -->
+  <main class="flex-1 min-h-0 w-full p-3 flex flex-col gap-2.5 overflow-hidden bg-slate-950">
+
+    <!-- 2-Column Code Grid (flex: 1; min-height: 0;) -->
+    <div class="flex-1 min-h-0 grid grid-cols-2 gap-3 overflow-hidden">
+
+      <!-- LEFT COLUMN: class packet (smaller fixed/auto share) + class producer (larger share) -->
+      <section class="flex flex-col gap-2.5 min-h-0 min-w-0 overflow-hidden">
+
+        <!-- Card 1: Transaction Class (smaller share) -->
+        <article class="shrink-0 bg-slate-900/90 border border-slate-800 rounded-xl p-3 flex flex-col gap-2 min-h-0 min-w-0 overflow-hidden">
+          <div class="flex items-center justify-between gap-2 shrink-0">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="px-2 py-0.5 rounded bg-pink-500/15 border border-pink-500/40 text-pink-300 font-mono text-[10px] font-bold uppercase shrink-0">
+                1. Transaction
+              </span>
+              <h2 class="text-xs font-bold text-white font-mono truncate">class packet</h2>
+            </div>
+            <span class="font-mono text-[10px] text-slate-400 shrink-0">rand fields</span>
+          </div>
+          <div class="flex-1 min-h-0 min-w-0 bg-slate-950 border border-slate-800/90 rounded-lg p-2.5 flex flex-col overflow-hidden">
+            <pre class="sv-code text-slate-200"><span class="cm">// 1. Transaction class</span>
+<span class="kw">class</span> <span class="cls">packet</span>;
+  <span class="kw">rand</span> <span class="tp">bit</span> [<span class="num">7</span>:<span class="num">0</span>] addr;
+  <span class="kw">rand</span> <span class="tp">bit</span> [<span class="num">7</span>:<span class="num">0</span>] data;
+<span class="kw">endclass</span></pre>
+          </div>
+        </article>
+
+        <!-- Card 2: Producer Class (larger flex-1 share) -->
+        <article class="flex-1 bg-slate-900/90 border border-slate-800 rounded-xl p-3 flex flex-col gap-2 min-h-0 min-w-0 overflow-hidden">
+          <div class="flex items-center justify-between gap-2 shrink-0">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="px-2 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 font-mono text-[10px] font-bold uppercase shrink-0">
+                2. Producer
+              </span>
+              <h2 class="text-xs font-bold text-white font-mono truncate">class producer</h2>
+            </div>
+            <span class="font-mono text-[10px] text-cyan-300 bg-cyan-950/40 border border-cyan-500/30 px-2 py-0.5 rounded shrink-0">mbx.put(pkt)</span>
+          </div>
+          <div class="flex-1 min-h-0 min-w-0 bg-slate-950 border border-slate-800/90 rounded-lg p-2.5 flex flex-col overflow-hidden">
+            <pre class="sv-code text-slate-200"><span class="cm">// 2. Producer class (only calls put)</span>
+<span class="kw">class</span> <span class="cls">producer</span>;
+  <span class="tp">mailbox</span> #(<span class="cls">packet</span>) mbx;
+
+  <span class="kw">function new</span>(<span class="tp">mailbox</span> #(<span class="cls">packet</span>) mbx);
+    <span class="kw">this</span>.mbx = mbx;  <span class="cm">// Store handle to the shared mailbox</span>
+  <span class="kw">endfunction</span>
+
+  <span class="kw">task</span> run();
+    <span class="kw">for</span> (<span class="tp">int</span> i = <span class="num">0</span>; i &lt; <span class="num">3</span>; i++) <span class="kw">begin</span>
+      <span class="cls">packet</span> pkt = <span class="kw">new</span>();        <span class="cm">// Allocate a fresh object each iteration</span>
+      <span class="kw">void'</span>(pkt.randomize());
+      mbx.put(pkt);
+      <span class="tp">$display</span>(<span class="str">"[%0t] PROD PUT  addr=0x%0h data=0x%0h"</span>, <span class="tp">$time</span>, pkt.addr, pkt.data);
+      <span class="num">#5</span>;
+    <span class="kw">end</span>
+  <span class="kw">endtask</span>
+<span class="kw">endclass</span></pre>
+          </div>
+        </article>
+      </section>
+
+      <!-- RIGHT COLUMN: class consumer (flex-1) + module tb_mbx_classes (flex-1) -->
+      <section class="flex flex-col gap-2.5 min-h-0 min-w-0 overflow-hidden">
+
+        <!-- Card 3: Consumer Class -->
+        <article class="flex-1 bg-slate-900/90 border border-slate-800 rounded-xl p-3 flex flex-col gap-2 min-h-0 min-w-0 overflow-hidden">
+          <div class="flex items-center justify-between gap-2 shrink-0">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="px-2 py-0.5 rounded bg-violet-500/15 border border-violet-500/40 text-violet-300 font-mono text-[10px] font-bold uppercase shrink-0">
+                3. Consumer
+              </span>
+              <h2 class="text-xs font-bold text-white font-mono truncate">class consumer</h2>
+            </div>
+            <span class="font-mono text-[10px] text-violet-300 bg-violet-950/40 border border-violet-500/30 px-2 py-0.5 rounded shrink-0">mbx.get(pkt)</span>
+          </div>
+          <div class="flex-1 min-h-0 min-w-0 bg-slate-950 border border-slate-800/90 rounded-lg p-2.5 flex flex-col overflow-hidden">
+            <pre class="sv-code text-slate-200"><span class="cm">// 3. Consumer class (only calls get)</span>
+<span class="kw">class</span> <span class="cls">consumer</span>;
+  <span class="tp">mailbox</span> #(<span class="cls">packet</span>) mbx;
+
+  <span class="kw">function new</span>(<span class="tp">mailbox</span> #(<span class="cls">packet</span>) mbx);
+    <span class="kw">this</span>.mbx = mbx;  <span class="cm">// Same handle -&gt; same memory object!</span>
+  <span class="kw">endfunction</span>
+
+  <span class="kw">task</span> run();
+    <span class="cls">packet</span> pkt;
+    <span class="kw">for</span> (<span class="tp">int</span> i = <span class="num">0</span>; i &lt; <span class="num">3</span>; i++) <span class="kw">begin</span>
+      mbx.get(pkt);
+      <span class="tp">$display</span>(<span class="str">"[%0t] CONS GOT  addr=0x%0h data=0x%0h"</span>, <span class="tp">$time</span>, pkt.addr, pkt.data);
+    <span class="kw">end</span>
+  <span class="kw">endtask</span>
+<span class="kw">endclass</span></pre>
+          </div>
+        </article>
+
+        <!-- Card 4: Top Module -->
+        <article class="flex-1 bg-slate-900/90 border border-slate-800 rounded-xl p-3 flex flex-col gap-2 min-h-0 min-w-0 overflow-hidden">
+          <div class="flex items-center justify-between gap-2 shrink-0">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-mono text-[10px] font-bold uppercase shrink-0">
+                4. Top Module
+              </span>
+              <h2 class="text-xs font-bold text-white font-mono truncate">module tb_mbx_classes</h2>
+            </div>
+            <span class="font-mono text-[10px] text-emerald-300 bg-emerald-950/40 border border-emerald-500/30 px-2 py-0.5 rounded shrink-0">fork ... join</span>
+          </div>
+          <div class="flex-1 min-h-0 min-w-0 bg-slate-950 border border-slate-800/90 rounded-lg p-2.5 flex flex-col overflow-hidden">
+            <pre class="sv-code text-slate-200"><span class="cm">// 4. Top module connecting both classes</span>
+<span class="kw">module</span> tb_mbx_classes;
+  <span class="kw">initial begin</span>
+    <span class="tp">mailbox</span> #(<span class="cls">packet</span>) shared_mbx = <span class="kw">new</span>(<span class="num">2</span>);  <span class="cm">// Created ONCE</span>
+    <span class="cls">producer</span> prod = <span class="kw">new</span>(shared_mbx);        <span class="cm">// Passed to producer</span>
+    <span class="cls">consumer</span> cons = <span class="kw">new</span>(shared_mbx);        <span class="cm">// Passed to consumer</span>
+
+    <span class="kw">fork</span>
+      prod.run();
+      cons.run();
+    <span class="kw">join</span>
+
+    <span class="tp">$finish</span>;
+  <span class="kw">end</span>
+<span class="kw">endmodule</span></pre>
+          </div>
+        </article>
+      </section>
+    </div>
+
+    <!-- =========================================================================
+         3. COMPACT BOTTOM STRIP: 2 Key Gotchas Callout Cards (side-by-side)
+         ========================================================================= -->
+    <section class="shrink-0 grid grid-cols-2 gap-3">
+      <!-- Gotcha 1 -->
+      <aside class="bg-amber-950/25 border border-amber-500/40 rounded-lg px-3 py-2 flex items-start gap-2 min-w-0">
+        <span class="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 shrink-0 mt-0.5">1</span>
+        <p class="text-[11px] text-slate-200 leading-snug truncate">
+          <strong class="text-amber-200">Allocate new() inside producer loop:</strong>
+          Always do <code class="font-mono text-cyan-300">packet pkt = new();</code> before <code class="font-mono text-cyan-300">mbx.put(pkt)</code> so handles aren't overwritten.
+        </p>
+      </aside>
+
+      <!-- Gotcha 2 -->
+      <aside class="bg-amber-950/25 border border-amber-500/40 rounded-lg px-3 py-2 flex items-start gap-2 min-w-0">
+        <span class="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 shrink-0 mt-0.5">2</span>
+        <p class="text-[11px] text-slate-200 leading-snug truncate">
+          <strong class="text-amber-200">Only parent/tb calls mailbox::new():</strong>
+          Never call <code class="font-mono text-emerald-300">new()</code> inside both classes—otherwise you get two separate mailboxes and hang <code class="font-mono text-violet-300">get()</code>.
+        </p>
+      </aside>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const fullSvCode = `// 1. Transaction class
+class packet;
+  rand bit [7:0] addr;
+  rand bit [7:0] data;
+endclass
+
+// 2. Producer class (only calls put)
+class producer;
+  mailbox #(packet) mbx;
+
+  function new(mailbox #(packet) mbx);
+    this.mbx = mbx;  // Store handle to the shared mailbox
+  endfunction
+
+  task run();
+    for (int i = 0; i < 3; i++) begin
+      packet pkt = new();        // Allocate a fresh object each iteration
+      void'(pkt.randomize());
+      mbx.put(pkt);
+      $display("[%0t] PROD PUT  addr=0x%0h data=0x%0h", $time, pkt.addr, pkt.data);
+      #5;
+    end
+  endtask
+endclass
+
+// 3. Consumer class (only calls get)
+class consumer;
+  mailbox #(packet) mbx;
+
+  function new(mailbox #(packet) mbx);
+    this.mbx = mbx;  // Same handle -> same memory object!
+  endfunction
+
+  task run();
+    packet pkt;
+    for (int i = 0; i < 3; i++) begin
+      mbx.get(pkt);
+      $display("[%0t] CONS GOT  addr=0x%0h data=0x%0h", $time, pkt.addr, pkt.data);
+    end
+  endtask
+endclass
+
+// 4. Top module connecting both classes
+module tb_mbx_classes;
+  initial begin
+    mailbox #(packet) shared_mbx = new(2);  // Created ONCE
+    producer prod = new(shared_mbx);        // Passed to producer
+    consumer cons = new(shared_mbx);        // Passed to consumer
+
+    fork
+      prod.run();
+      cons.run();
+    join
+
+    $finish;
+  end
+endmodule`;
+
+      const btn = document.getElementById('btnCopyFull');
+      const label = document.getElementById('copyLabel');
+
+      btn.addEventListener('click', () => {
+        const ta = document.createElement('textarea');
+        ta.value = fullSvCode;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+
+        label.textContent = 'Copied!';
+        btn.classList.remove('bg-emerald-600', 'hover:bg-emerald-500');
+        btn.classList.add('bg-cyan-600', 'hover:bg-cyan-500');
+        setTimeout(() => {
+          label.textContent = 'Copy Full Code';
+          btn.classList.remove('bg-cyan-600', 'hover:bg-cyan-500');
+          btn.classList.add('bg-emerald-600', 'hover:bg-emerald-500');
+        }, 1600);
+      });
+    })();
+  </script>
+</body>
+</html>
