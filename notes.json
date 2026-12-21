@@ -1,5 +1,13 @@
 [
   {
+    "title": "Semaphore",
+    "category": "SV",
+    "date": "2026-12-21",
+    "text": "Semaphore is used to synchronous operation inside a fork join operation.\n\nQ-- One doubt I had , If all threads are running parallel in fork join then how Semaphore will decide which one to grant the key first.\n\nA -- It doesn't garantee any oder from LRM , though in vcs simulator it takes in a oder you write in fork join.\n\nBut in real testbnech we can't relay on this so we have to use small delays like #0, #1 so that the oder can be maintained.\n\nFIFO_WAIT_QUEUE which is present and where the waiting process are stored is strictly FIFO first wait will be get the key .",
+    "image": "",
+    "link": "pages/Semaphore.html"
+  },
+  {
     "title": "Abstract Class and Virtual methods",
     "category": "SV",
     "date": "2026-12-21",
