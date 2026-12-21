@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SystemVerilog Semaphore Memory Map: 3 Threads & 2 Keys (access_bus vs quick_check)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Strict zero-scroll single-screen landscape layout */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: #020617;
+      color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+    }
+
+    /* Syntax highlighting tokens */
+    .sv-code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: clamp(0.66rem, 0.8vw, 0.78rem);
+      line-height: 1.48;
+    }
+    .kw { color: #c084fc; font-weight: 600; }
+    .tp { color: #38bdf8; }
+    .num { color: #fb923c; }
+    .str { color: #4ade80; }
+    .cm { color: #64748b; font-style: italic; }
+
+    /* Highlight animations */
+    @keyframes pulseActive {
+      0%   { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65); transform: scale(1.01); }
+      100% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); transform: scale(1); }
+    }
+    .flash-active { animation: pulseActive 0.6s ease-out; }
+
+    @keyframes pulseBlocked {
+      0%   { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.75); transform: scale(1.01); }
+      100% { box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); transform: scale(1); }
+    }
+    .flash-blocked { animation: pulseBlocked 0.6s ease-out; }
+
+    @keyframes popKey {
+      0%   { transform: scale(1); }
+      50%  { transform: scale(1.16); }
+      100% { transform: scale(1); }
+    }
+    .pop-key { animation: popKey 0.4s ease-in-out; }
+
+    .card-smooth {
+      transition: border-color 0.25s ease, background-color 0.25s ease, opacity 0.25s ease;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- =========================================================================
+       1. COMPACT TOP HEADER BAR (50px)
+       ========================================================================= -->
+  <header class="h-[50px] shrink-0 bg-slate-950 border-b border-slate-800/90 px-4 flex items-center justify-between gap-3 z-20">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500/20 via-cyan-500/20 to-amber-500/20 border border-slate-700 flex items-center justify-center shrink-0">
+        <svg class="w-4 h-4 text-emerald-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+        </svg>
+      </div>
+      <h1 class="text-sm lg:text-[15px] font-bold tracking-tight text-white truncate">
+        SystemVerilog Semaphore Memory Map: 3 Threads &amp; 2 Keys (access_bus vs quick_check)
+      </h1>
+    </div>
+
+    <!-- Two-Tab Switcher -->
+    <div class="flex items-center bg-slate-900 border border-slate-800 rounded-lg p-1 shrink-0">
+      <button id="tabBtnViz" class="px-3 py-1 rounded-md font-sans text-xs font-semibold bg-cyan-600 text-white transition">
+        Memory Visualizer
+      </button>
+      <button id="tabBtnCode" class="px-3 py-1 rounded-md font-sans text-xs font-semibold text-slate-400 hover:text-white transition">
+        SystemVerilog Code
+      </button>
+    </div>
+  </header>
+
+  <!-- =========================================================================
+       2A. TAB 1: MEMORY VISUALIZER (calc(100vh - 104px))
+       ========================================================================= -->
+  <main id="tabPanelViz" class="w-full h-[calc(100vh-104px)] p-3 flex flex-col gap-2.5 overflow-hidden bg-slate-950">
+
+    <!-- Upper 3-Column Layout: 3 Threads | Central Semaphore Control Object | Shared Resource (2 Slots) -->
+    <div class="flex-1 min-h-0 grid grid-cols-[1fr_1.28fr_1fr] gap-3 overflow-hidden">
+
+      <!-- LEFT COLUMN: 3 Thread Cards (Thread_A, Thread_B, Thread_C) -->
+      <div class="flex flex-col gap-2 min-h-0 overflow-hidden">
+        <!-- Thread_A -->
+        <section id="cardThreadA" class="card-smooth flex-1 min-h-0 bg-slate-900/90 border-2 border-slate-800 rounded-xl px-3 py-2 flex flex-col justify-between overflow-hidden">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span id="dotThreadA" class="w-2.5 h-2.5 rounded-full bg-slate-500 shrink-0"></span>
+              <h2 class="text-xs font-bold text-cyan-300 font-mono truncate">Thread_A <span class="text-[10px] font-normal text-slate-400">access_bus()</span></h2>
+            </div>
+            <span id="badgeThreadA" class="px-2 py-0.5 rounded border border-slate-700 bg-slate-950 text-slate-400 font-mono text-[10px] font-bold uppercase shrink-0">IDLE</span>
+          </div>
+          <div id="actionThreadA" class="font-mono text-[11px] text-slate-300 leading-snug truncate">
+            Ready to call access_bus("Thread_A")
+          </div>
+          <div class="flex items-center justify-between font-mono text-[10px] text-slate-400 border-t border-slate-800/80 pt-1">
+            <span>Holds Key?</span>
+            <span id="keyThreadA" class="font-bold text-slate-500">NO</span>
+          </div>
+        </section>
+
+        <!-- Thread_B -->
+        <section id="cardThreadB" class="card-smooth flex-1 min-h-0 bg-slate-900/90 border-2 border-slate-800 rounded-xl px-3 py-2 flex flex-col justify-between overflow-hidden">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span id="dotThreadB" class="w-2.5 h-2.5 rounded-full bg-slate-500 shrink-0"></span>
+              <h2 class="text-xs font-bold text-cyan-300 font-mono truncate">Thread_B <span class="text-[10px] font-normal text-slate-400">access_bus()</span></h2>
+            </div>
+            <span id="badgeThreadB" class="px-2 py-0.5 rounded border border-slate-700 bg-slate-950 text-slate-400 font-mono text-[10px] font-bold uppercase shrink-0">IDLE</span>
+          </div>
+          <div id="actionThreadB" class="font-mono text-[11px] text-slate-300 leading-snug truncate">
+            Ready to call access_bus("Thread_B")
+          </div>
+          <div class="flex items-center justify-between font-mono text-[10px] text-slate-400 border-t border-slate-800/80 pt-1">
+            <span>Holds Key?</span>
+            <span id="keyThreadB" class="font-bold text-slate-500">NO</span>
+          </div>
+        </section>
+
+        <!-- Thread_C -->
+        <section id="cardThreadC" class="card-smooth flex-1 min-h-0 bg-slate-900/90 border-2 border-slate-800 rounded-xl px-3 py-2 flex flex-col justify-between overflow-hidden">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span id="dotThreadC" class="w-2.5 h-2.5 rounded-full bg-slate-500 shrink-0"></span>
+              <h2 class="text-xs font-bold text-violet-300 font-mono truncate">Thread_C <span class="text-[10px] font-normal text-slate-400">quick_check()</span></h2>
+            </div>
+            <span id="badgeThreadC" class="px-2 py-0.5 rounded border border-slate-700 bg-slate-950 text-slate-400 font-mono text-[10px] font-bold uppercase shrink-0">IDLE</span>
+          </div>
+          <div id="actionThreadC" class="font-mono text-[11px] text-slate-300 leading-snug truncate">
+            Ready to call quick_check() (#5)
+          </div>
+          <div class="flex items-center justify-between font-mono text-[10px] text-slate-400 border-t border-slate-800/80 pt-1">
+            <span>Holds Key?</span>
+            <span id="keyThreadC" class="font-bold text-slate-500">NO</span>
+          </div>
+        </section>
+      </div>
+
+      <!-- CENTER COLUMN: Semaphore Control Object (Addr 0x4000) -->
+      <section id="semMemBox" class="card-smooth bg-slate-900/90 border-2 border-cyan-500/50 rounded-xl p-3.5 flex flex-col justify-between gap-2.5 overflow-hidden">
+        <div class="flex items-center justify-between gap-2 shrink-0">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="px-2 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 font-mono text-[10px] font-bold uppercase shrink-0">
+              semaphore sem
+            </span>
+            <h2 class="text-sm font-bold text-white font-mono truncate">Addr 0x4000</h2>
+          </div>
+          <span id="simTimeBadge" class="font-mono text-xs font-bold text-amber-300 bg-slate-950 border border-slate-700 px-2 py-0.5 rounded shrink-0">
+            t = 0
+          </span>
+        </div>
+
+        <!-- key_count + 2 Visual Key Icons -->
+        <div class="bg-slate-950 border border-slate-700/80 rounded-xl p-3 flex flex-col gap-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="font-mono text-[11px] text-slate-400 uppercase tracking-wider">key_count</div>
+              <div id="keyCountHint" class="font-mono text-[11px] text-slate-500">Initialized by new(2)</div>
+            </div>
+            <div id="keyCountBox" class="w-14 h-12 rounded-xl bg-emerald-500/15 border-2 border-emerald-500/60 flex items-center justify-center shrink-0">
+              <span id="keyCountVal" class="font-mono text-2xl font-extrabold text-emerald-300">2</span>
+            </div>
+          </div>
+
+          <!-- 2 Visual Key Icons -->
+          <div class="grid grid-cols-2 gap-2">
+            <div id="keyIcon1" class="flex items-center justify-center gap-1.5 rounded-lg border border-emerald-500/50 bg-emerald-500/10 py-1.5 font-mono text-[11px] font-bold text-emerald-300 transition-all">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+              </svg>
+              <span>KEY 1</span>
+            </div>
+            <div id="keyIcon2" class="flex items-center justify-center gap-1.5 rounded-lg border border-emerald-500/50 bg-emerald-500/10 py-1.5 font-mono text-[11px] font-bold text-emerald-300 transition-all">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+              </svg>
+              <span>KEY 2</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- FIFO wait_queue slot -->
+        <div class="bg-slate-950 border border-slate-700/80 rounded-xl p-3 flex flex-col gap-2 flex-1 min-h-0 justify-center">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-[11px] text-slate-400 uppercase tracking-wider">FIFO wait_queue</span>
+            <span id="queueSizeBadge" class="font-mono text-[10px] text-slate-400">0 sleeping</span>
+          </div>
+          <div id="waitQueueSlot" class="min-h-[42px] bg-slate-900 border border-dashed border-slate-700 rounded-lg px-3 py-2 flex items-center justify-center gap-2 font-mono text-xs text-slate-500">
+            [ empty ]
+          </div>
+        </div>
+
+        <!-- Compact Note -->
+        <div class="bg-slate-950/80 border border-slate-800 rounded-lg px-3 py-1.5 font-mono text-[10.5px] text-slate-400 flex items-center justify-between">
+          <span>Max Concurrent:</span>
+          <span class="text-cyan-300 font-bold">2 Threads (new(2))</span>
+        </div>
+      </section>
+
+      <!-- RIGHT COLUMN: Shared Resource (2 Slots) -->
+      <section class="bg-slate-900/90 border-2 border-slate-800 rounded-xl p-3.5 flex flex-col gap-2.5 overflow-hidden">
+        <div class="flex items-center justify-between shrink-0">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded bg-indigo-500/15 border border-indigo-500/40 text-indigo-300 font-mono text-[10px] font-bold uppercase">
+              Resource
+            </span>
+            <h2 class="text-xs lg:text-sm font-bold text-white">Shared Resource (2 Slots)</h2>
+          </div>
+        </div>
+
+        <!-- Slot 1 -->
+        <div id="slot1Box" class="card-smooth flex-1 min-h-0 bg-slate-950 border-2 border-dashed border-slate-700 rounded-xl p-3 flex flex-col justify-center gap-1.5">
+          <div class="flex items-center justify-between font-mono text-[10px]">
+            <span class="text-slate-400 uppercase tracking-wider">Slot 1</span>
+            <span id="slot1State" class="text-slate-500 font-bold">FREE</span>
+          </div>
+          <div id="slot1Owner" class="font-mono text-base font-extrabold text-slate-600 text-center">
+            [ Empty ]
+          </div>
+        </div>
+
+        <!-- Slot 2 -->
+        <div id="slot2Box" class="card-smooth flex-1 min-h-0 bg-slate-950 border-2 border-dashed border-slate-700 rounded-xl p-3 flex flex-col justify-center gap-1.5">
+          <div class="flex items-center justify-between font-mono text-[10px]">
+            <span class="text-slate-400 uppercase tracking-wider">Slot 2</span>
+            <span id="slot2State" class="text-slate-500 font-bold">FREE</span>
+          </div>
+          <div id="slot2Owner" class="font-mono text-base font-extrabold text-slate-600 text-center">
+            [ Empty ]
+          </div>
+        </div>
+
+        <div class="bg-slate-950/80 border border-slate-800 rounded-lg px-2.5 py-1.5 font-mono text-[10px] text-slate-400 text-center">
+          Up to 2 threads execute concurrently
+        </div>
+      </section>
+    </div>
+
+    <!-- Compact Live Console Output Box -->
+    <section class="h-[106px] shrink-0 bg-slate-900/90 border border-slate-800 rounded-xl px-3.5 py-2 flex flex-col gap-1 overflow-hidden">
+      <div class="flex items-center justify-between shrink-0">
+        <span class="font-mono text-[10px] font-bold text-cyan-300 uppercase tracking-wider">Live Console Output ($display)</span>
+        <span class="font-mono text-[10px] text-slate-500">semaphore sem = new(2);</span>
+      </div>
+      <div id="liveConsole" class="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1 font-mono text-[10.5px] leading-[1.32] text-slate-400 flex flex-col justify-center overflow-hidden">
+        <span>// Step 0: sem = new(2) initialized. Waiting for Thread_A, Thread_B, Thread_C...</span>
+      </div>
+    </section>
+  </main>
+
+  <!-- =========================================================================
+       2B. TAB 2: SYSTEMVERILOG CODE (strictly zero-scroll, calc(100vh - 50px))
+       ========================================================================= -->
+  <section id="tabPanelCode" class="hidden w-full h-[calc(100vh-50px)] p-4 grid grid-cols-2 gap-4 overflow-hidden bg-slate-950">
+    <!-- Left Card: Module Header & Task Definitions -->
+    <div class="h-full min-h-0 min-w-0 bg-slate-900/90 border border-slate-800 rounded-xl p-4 flex flex-col gap-3 overflow-hidden">
+      <div class="flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-mono text-[10px] font-bold uppercase shrink-0">
+            Task Definitions
+          </span>
+          <h2 class="text-sm font-bold text-white truncate">tb_semaphore</h2>
+        </div>
+        <button id="btnCopyCode" class="px-3 py-1 rounded-md font-mono text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-400/50 transition flex items-center gap-1.5 shrink-0">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+          </svg>
+          <span id="copyBtnLabel">Copy Code</span>
+        </button>
+      </div>
+
+      <div class="flex-1 min-h-0 min-w-0 bg-slate-950 border border-slate-800 rounded-lg p-3.5 flex flex-col justify-center overflow-hidden">
+        <pre class="sv-code text-slate-200 whitespace-pre overflow-hidden"><span class="kw">module</span> tb_semaphore;
+  <span class="tp">semaphore</span> sem = <span class="kw">new</span>(<span class="num">2</span>);  <span class="cm">// 2 keys @ Addr 0x4000</span>
+
+  <span class="cm">// Task 1: Holds resource for #10 (Thread_A, Thread_B)</span>
+  <span class="kw">task automatic</span> access_bus(<span class="tp">string</span> name);
+    sem.get(<span class="num">1</span>);            <span class="cm">// Take 1 key (or block in FIFO)</span>
+    <span class="tp">$display</span>(<span class="str">"[%0t] %s (access_bus) GOT key"</span>, <span class="tp">$time</span>, name);
+    <span class="num">#10</span>;                   <span class="cm">// Hold slot for 10 time units</span>
+    <span class="tp">$display</span>(<span class="str">"[%0t] %s (access_bus) RELEASING key"</span>, <span class="tp">$time</span>, name);
+    sem.put(<span class="num">1</span>);            <span class="cm">// Return key (wakes next waiter)</span>
+  <span class="kw">endtask</span>
+
+  <span class="cm">// Task 2: Short #5 check (Thread_C)</span>
+  <span class="kw">task automatic</span> quick_check(<span class="tp">string</span> name);
+    sem.get(<span class="num">1</span>);            <span class="cm">// Blocks if key_count == 0</span>
+    <span class="tp">$display</span>(<span class="str">"[%0t] %s (quick_check) GOT key"</span>, <span class="tp">$time</span>, name);
+    <span class="num">#5</span>;                    <span class="cm">// Short check duration</span>
+    <span class="tp">$display</span>(<span class="str">"[%0t] %s (quick_check) RELEASING key"</span>, <span class="tp">$time</span>, name);
+    sem.put(<span class="num">1</span>);
+  <span class="kw">endtask</span></pre>
+      </div>
+    </div>
+
+    <!-- Right Card: Stacked in 3 Compact Sections -->
+    <div class="h-full min-h-0 min-w-0 flex flex-col gap-3 overflow-hidden">
+      <!-- 1. initial begin / fork ... join / $finish -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 flex flex-col gap-1.5 shrink-0 min-w-0 overflow-hidden">
+        <div class="flex items-center justify-between gap-2">
+          <span class="px-2 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 font-mono text-[10px] font-bold uppercase">
+            1. Testbench Execution
+          </span>
+          <span class="font-mono text-[10px] text-slate-400">fork ... join</span>
+        </div>
+        <pre class="sv-code bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 whitespace-pre overflow-hidden"><span class="kw">initial begin</span>
+  <span class="kw">fork</span>
+    access_bus(<span class="str">"Thread_A"</span>);   <span class="cm">// Takes Key 1 (#10)</span>
+    access_bus(<span class="str">"Thread_B"</span>);   <span class="cm">// Takes Key 2 (#10)</span>
+    quick_check(<span class="str">"Thread_C"</span>);  <span class="cm">// Blocks in queue (#5)</span>
+  <span class="kw">join</span>
+  <span class="tp">$finish</span>;
+<span class="kw">end</span>
+<span class="kw">endmodule</span></pre>
+      </div>
+
+      <!-- 2. Expected Simulation Output -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 flex flex-col gap-1.5 shrink-0 min-w-0 overflow-hidden">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-mono text-[10px] font-bold text-amber-300 uppercase tracking-wider">
+            2. Expected Simulation Output
+          </span>
+          <span class="font-mono text-[10px] text-slate-500">t = 0 to t = 15</span>
+        </div>
+        <pre class="font-mono text-[11px] leading-[1.45] bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 whitespace-pre overflow-hidden"><span class="text-cyan-300">[0]  Thread_A (access_bus) GOT key</span>
+<span class="text-cyan-300">[0]  Thread_B (access_bus) GOT key</span>
+<span class="text-slate-300">[10] Thread_A (access_bus) RELEASING key</span>
+<span class="text-violet-300">[10] Thread_C (quick_check) GOT key</span>
+<span class="text-slate-300">[10] Thread_B (access_bus) RELEASING key</span>
+<span class="text-slate-300">[15] Thread_C (quick_check) RELEASING key</span></pre>
+      </div>
+
+      <!-- 3. Compact 4-Row Method Quick Reference Table -->
+      <div class="flex-1 min-h-0 min-w-0 bg-slate-900/90 border border-slate-800 rounded-xl p-3 flex flex-col gap-1.5 overflow-hidden">
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="px-2 py-0.5 rounded bg-purple-500/15 border border-purple-500/40 text-purple-300 font-mono text-[10px] font-bold uppercase">
+            3. Quick Reference
+          </span>
+          <h2 class="text-xs font-bold text-white">Semaphore Methods</h2>
+        </div>
+
+        <div class="flex-1 min-h-0 flex flex-col justify-center overflow-hidden">
+          <table class="w-full text-left border-collapse font-mono text-[10.5px]">
+            <thead>
+              <tr class="border-b border-slate-700 text-slate-400">
+                <th class="py-1 pr-2 font-semibold">Method</th>
+                <th class="py-1 pr-2 font-semibold">Type</th>
+                <th class="py-1 font-semibold font-sans">Memory / Queue Effect</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800/80 text-slate-300">
+              <tr>
+                <td class="py-1.5 pr-2 text-purple-300 font-bold whitespace-nowrap">new(2)</td>
+                <td class="py-1.5 pr-2 text-slate-400 whitespace-nowrap">constructor</td>
+                <td class="py-1.5 font-sans">Allocates object @ <code class="font-mono text-cyan-300">0x4000</code> with <code class="font-mono text-emerald-300">key_count = 2</code>.</td>
+              </tr>
+              <tr>
+                <td class="py-1.5 pr-2 text-emerald-300 font-bold whitespace-nowrap">get(1)</td>
+                <td class="py-1.5 pr-2 text-slate-400 whitespace-nowrap">blocking task</td>
+                <td class="py-1.5 font-sans">Decrements <code class="font-mono text-emerald-300">key_count</code> if &gt;= 1; else sleeps in FIFO <code class="font-mono text-amber-300">wait_queue</code>.</td>
+              </tr>
+              <tr>
+                <td class="py-1.5 pr-2 text-cyan-300 font-bold whitespace-nowrap">put(1)</td>
+                <td class="py-1.5 pr-2 text-slate-400 whitespace-nowrap">task (0-delay)</td>
+                <td class="py-1.5 font-sans">Increments <code class="font-mono text-emerald-300">key_count</code> and immediately wakes front FIFO waiter.</td>
+              </tr>
+              <tr>
+                <td class="py-1.5 pr-2 text-amber-300 font-bold whitespace-nowrap">try_get(1)</td>
+                <td class="py-1.5 pr-2 text-slate-400 whitespace-nowrap">func (int 1/0)</td>
+                <td class="py-1.5 font-sans">Takes key &amp; returns <code class="font-mono text-emerald-300">1</code> if available; else returns <code class="font-mono text-rose-300">0</code> without blocking.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================================
+       3. COMPACT BOTTOM CONTROL BAR (54px, visible on Tab 1)
+       ========================================================================= -->
+  <footer id="vizFooter" class="h-[54px] shrink-0 bg-slate-950 border-t border-slate-800/90 px-4 flex items-center justify-between gap-4 z-20">
+    <div class="flex items-center gap-3 min-w-0 flex-1">
+      <span id="stepBadge" class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-cyan-300 shrink-0">
+        Step 0 / 6
+      </span>
+      <p id="stepDesc" class="text-xs text-slate-200 truncate">
+        sem = new(2); key_count = 2, wait_queue = [], all threads IDLE.
+      </p>
+    </div>
+
+    <div class="flex items-center gap-1.5 bg-slate-900 border border-slate-800 rounded-lg p-1 shrink-0">
+      <button id="btnPrev" class="px-2.5 py-1 rounded-md font-mono text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 border border-slate-700 transition" title="Prev (ArrowLeft)">
+        &larr; Prev
+      </button>
+      <button id="btnPlay" class="px-2.5 py-1 rounded-md font-mono text-[11px] font-semibold bg-cyan-600 hover:bg-cyan-500 text-white border border-cyan-400/50 transition min-w-[82px]" title="Play/Pause (Space)">
+        &#9654; Play
+      </button>
+      <button id="btnNext" class="px-2.5 py-1 rounded-md font-mono text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 border border-slate-700 transition" title="Next (ArrowRight)">
+        Next &rarr;
+      </button>
+      <button id="btnReset" class="px-2.5 py-1 rounded-md font-mono text-[11px] font-semibold bg-slate-950 hover:bg-slate-800 text-slate-300 border border-slate-700 transition" title="Reset">
+        Reset
+      </button>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      const MAX_STEP = 6;
+      let step = 0;
+      let timer = null;
+
+      const STATES = {
+        0: {
+          time: 't = 0',
+          desc: 'sem = new(2); key_count = 2, wait_queue = [], all threads IDLE.',
+          keyCount: 2,
+          keyHint: 'Initialized by new(2)',
+          queue: [],
+          slot1: null,
+          slot2: null,
+          tA: { badge: 'IDLE', badgeCls: 'border-slate-700 bg-slate-950 text-slate-400', dot: 'bg-slate-500', card: 'border-slate-800', action: 'Ready to call access_bus("Thread_A")', holds: 'NO', holdsCls: 'text-slate-500' },
+          tB: { badge: 'IDLE', badgeCls: 'border-slate-700 bg-slate-950 text-slate-400', dot: 'bg-slate-500', card: 'border-slate-800', action: 'Ready to call access_bus("Thread_B")', holds: 'NO', holdsCls: 'text-slate-500' },
+          tC: { badge: 'IDLE', badgeCls: 'border-slate-700 bg-slate-950 text-slate-400', dot: 'bg-slate-500', card: 'border-slate-800', action: 'Ready to call quick_check() (#5)', holds: 'NO', holdsCls: 'text-slate-500' },
+          logs: ['<span class="text-slate-500">// Step 0: sem = new(2) created at 0x4000 (key_count = 2)</span>']
+        },
+        1: {
+          time: 't = 0',
+          desc: 'Thread_A calls access_bus("Thread_A") -> sem.get(1) -> key_count = 1, Slot 1 = Thread_A (holds #10).',
+          keyCount: 1,
+          keyHint: '1 key taken by Thread_A',
+          queue: [],
+          slot1: 'Thread_A (access_bus)',
+          slot2: null,
+          tA: { badge: 'RUNNING', badgeCls: 'border-cyan-500 bg-cyan-950/60 text-cyan-200', dot: 'bg-cyan-400', card: 'border-cyan-500/70 flash-active', action: 'access_bus(): sem.get(1) OK! (#10)', holds: 'YES (Key 1)', holdsCls: 'text-emerald-300' },
+          tB: { badge: 'IDLE', badgeCls: 'border-slate-700 bg-slate-950 text-slate-400', dot: 'bg-slate-500', card: 'border-slate-800', action: 'About to call access_bus("Thread_B")', holds: 'NO', holdsCls: 'text-slate-500' },
+          tC: { badge: 'IDLE', badgeCls: 'border-slate-700 bg-slate-950 text-slate-400', dot: 'bg-slate-500', card: 'border-slate-800', action: 'Ready to call quick_check() (#5)', holds: 'NO', holdsCls: 'text-slate-500' },
+          logs: ['<span class="text-cyan-300 font-semibold">[0]  Thread_A (access_bus) GOT key</span>']
+        },
+        2: {
+          time: 't = 0',
+          desc: 'Thread_B calls access_bus("Thread_B") -> sem.get(1) -> key_count = 0, Slot 2 = Thread_B (holds #10).',
+          keyCount: 0,
+          keyHint: 'Both keys in use (A & B)',
+          queue: [],
+          slot1: 'Thread_A (access_bus)',
+          slot2: 'Thread_B (access_bus)',
+          tA: { badge: 'RUNNING', badgeCls: 'border-cyan-500 bg-cyan-950/60 text-cyan-200', dot: 'bg-cyan-400', card: 'border-cyan-500/60', action: 'Using Slot 1 (#10 delay)', holds: 'YES (Key 1)', holdsCls: 'text-emerald-300' },
+          tB: { badge: 'RUNNING', badgeCls: 'border-cyan-500 bg-cyan-950/60 text-cyan-200', dot: 'bg-cyan-400', card: 'border-cyan-500/70 flash-active', action: 'access_bus(): sem.get(1) OK! (#10)', holds: 'YES (Key 2)', holdsCls: 'text-emerald-300' },
+          tC: { badge: 'IDLE', badgeCls: 'border-slate-700 bg-slate-950 text-slate-400', dot: 'bg-slate-500', card: 'border-slate-800', action: 'About to call quick_check() (#5)', holds: 'NO', holdsCls: 'text-slate-500' },
+          logs: [
+            '<span class="text-cyan-300">[0]  Thread_A (access_bus) GOT key</span>',
+            '<span class="text-cyan-300 font-semibold">[0]  Thread_B (access_bus) GOT key</span>'
+          ]
+        },
+        3: {
+          time: 't = 0',
+          desc: 'Thread_C calls quick_check() -> sem.get(1) -> key_count is 0 -> BLOCKS in wait_queue = [Thread_C (quick_check)].',
+          keyCount: 0,
+          keyHint: '0 keys left! Thread_C blocked',
+          queue: ['Thread_C (quick_check)'],
+          slot1: 'Thread_A (access_bus)',
+          slot2: 'Thread_B (access_bus)',
+          tA: { badge: 'RUNNING', badgeCls: 'border-cyan-500 bg-cyan-950/60 text-cyan-200', dot: 'bg-cyan-400', card: 'border-cyan-500/60', action: 'Using Slot 1 (#10 delay)', holds: 'YES (Key 1)', holdsCls: 'text-emerald-300' },
+          tB: { badge: 'RUNNING', badgeCls: 'border-cyan-500 bg-cyan-950/60 text-cyan-200', dot: 'bg-cyan-400', card: 'border-cyan-500/60', action: 'Using Slot 2 (#10 delay)', holds: 'YES (Key 2)', holdsCls: 'text-emerald-300' },
+          tC: { badge: 'BLOCKED', badgeCls: 'border-rose-500 bg-rose-950/60 text-rose-200', dot: 'bg-rose-400', card: 'border-rose-500/70 flash-blocked', action: 'BLOCKED! In FIFO wait_queue', holds: 'NO (waiting)', holdsCls: 'text-rose-300' },
+          logs: [
+            '<span class="text-cyan-300">[0]  Thread_A (access_bus) GOT key</span>',
+            '<span class="text-cyan-300">[0]  Thread_B (access_bus) GOT key</span>',
+            '<span class="text-rose-300">// [0] Thread_C (quick_check) blocked -> wait_queue=[Thread_C (quick_check)]</span>'
+          ]
+        },
+        4: {
+          time: 't = 10',
+          desc: '@t=10 Thread_A finishes & calls sem.put(1) -> wakes Thread_C (quick_check) from queue! key_count stays 0, Slot 1 = Thread_C (#5).',
+          keyCount: 0,
+          keyHint: '1 -> woke Thread_C -> 0',
+          queue: [],
+          slot1: 'Thread_C (quick_check)',
+          slot2: 'Thread_B (access_bus)',
+          tA: { badge: 'DONE', badgeCls: 'border-slate-700 bg-slate-950 text-slate-400', dot: 'bg-slate-500', card: 'border-slate-800', action: 'sem.put(1) done. Exited.', holds: 'NO', holdsCls: 'text-slate-500' },
+          tB: { badge: 'RUNNING', badgeCls: 'border-cyan-500 bg-cyan-950/60 text-cyan-200', dot: 'bg-cyan-400', card: 'border-cyan-500/60', action: 'Finishing in Slot 2...', holds: 'YES (Key 2)', holdsCls: 'text-emerald-300' },
+          tC: { badge: 'RUNNING', badgeCls: 'border-violet-500 bg-violet-950/60 text-violet-200', dot: 'bg-violet-400', card: 'border-violet-500/70 flash-active', action: 'Woken (FIFO)! quick_check() #5', holds: 'YES (Key 1)', holdsCls: 'text-emerald-300' },
+          logs: [
+            '<span class="text-cyan-300">[0]  Thread_A (access_bus) GOT key</span>',
+            '<span class="text-cyan-300">[0]  Thread_B (access_bus) GOT key</span>',
+            '<span class="text-slate-200">[10] Thread_A (access_bus) RELEASING key</span>',
+            '<span class="text-violet-300 font-semibold">[10] Thread_C (quick_check) GOT key</span>'
+          ]
+        },
+        5: {
+          time: 't = 10',
+          desc: '@t=10 Thread_B finishes & calls sem.put(1) -> key_count = 1, Slot 2 = Free.',
+          keyCount: 1,
+          keyHint: '1 key returned by Thread_B',
+          queue: [],
+          slot1: 'Thread_C (quick_check)',
+          slot2: null,
+          tA: { badge: 'DONE', badgeCls: 'border-slate-700 bg-slate-950 text-slate-400', dot: 'bg-slate-500', card: 'border-slate-800', action: 'Finished execution.', holds: 'NO', holdsCls: 'text-slate-500' },
+          tB: { badge: 'DONE', badgeCls: 'border-slate-700 bg-slate-950 text-slate-400', dot: 'bg-slate-500', card: 'border-slate-800', action: 'sem.put(1) done. Exited.', holds: 'NO', holdsCls: 'text-slate-500' },
+          tC: { badge: 'RUNNING', badgeCls: 'border-violet-500 bg-violet-950/60 text-violet-200', dot: 'bg-violet-400', card: 'border-violet-500/60', action: 'Using Slot 1 (#5 quick_check)', holds: 'YES (Key 1)', holdsCls: 'text-emerald-300' },
+          logs: [
+            '<span class="text-cyan-300">[0]  Thread_A (access_bus) GOT key</span>',
+            '<span class="text-cyan-300">[0]  Thread_B (access_bus) GOT key</span>',
+            '<span class="text-slate-300">[10] Thread_A (access_bus) RELEASING key</span>',
+            '<span class="text-violet-300">[10] Thread_C (quick_check) GOT key</span>',
+            '<span class="text-slate-200 font-semibold">[10] Thread_B (access_bus) RELEASING key</span>'
+          ]
+        },
+        6: {
+          time: 't = 15',
+          desc: '@t=15 Thread_C (quick_check) finishes & calls sem.put(1) -> key_count = 2, Slot 1 = Free, queue = [].',
+          keyCount: 2,
+          keyHint: 'Bucket restored (2 keys free)',
+          queue: [],
+          slot1: null,
+          slot2: null,
+          tA: { badge: 'DONE', badgeCls: 'border-slate-700 bg-slate-950 text-slate-400', dot: 'bg-slate-500', card: 'border-slate-800', action: 'Finished execution.', holds: 'NO', holdsCls: 'text-slate-500' },
+          tB: { badge: 'DONE', badgeCls: 'border-slate-700 bg-slate-950 text-slate-400', dot: 'bg-slate-500', card: 'border-slate-800', action: 'Finished execution.', holds: 'NO', holdsCls: 'text-slate-500' },
+          tC: { badge: 'DONE', badgeCls: 'border-slate-700 bg-slate-950 text-slate-400', dot: 'bg-slate-500', card: 'border-slate-800', action: 'sem.put(1) done. Exited.', holds: 'NO', holdsCls: 'text-slate-500' },
+          logs: [
+            '<span class="text-cyan-300">[0]  Thread_A (access_bus) GOT key</span>',
+            '<span class="text-cyan-300">[0]  Thread_B (access_bus) GOT key</span>',
+            '<span class="text-slate-300">[10] Thread_A (access_bus) RELEASING key</span>',
+            '<span class="text-violet-300">[10] Thread_C (quick_check) GOT key</span>',
+            '<span class="text-slate-300">[10] Thread_B (access_bus) RELEASING key</span>',
+            '<span class="text-slate-200 font-semibold">[15] Thread_C (quick_check) RELEASING key</span>'
+          ]
+        }
+      };
+
+      function updateThread(suffix, data) {
+        document.getElementById(`cardThread${suffix}`).className = `card-smooth flex-1 min-h-0 bg-slate-900/90 border-2 rounded-xl px-3 py-2 flex flex-col justify-between overflow-hidden ${data.card}`;
+        document.getElementById(`dotThread${suffix}`).className = `w-2.5 h-2.5 rounded-full shrink-0 ${data.dot}`;
+        const badge = document.getElementById(`badgeThread${suffix}`);
+        badge.textContent = data.badge;
+        badge.className = `px-2 py-0.5 rounded border font-mono text-[10px] font-bold uppercase shrink-0 ${data.badgeCls}`;
+        document.getElementById(`actionThread${suffix}`).textContent = data.action;
+        const holds = document.getElementById(`keyThread${suffix}`);
+        holds.textContent = data.holds;
+        holds.className = `font-bold ${data.holdsCls}`;
+      }
+
+      function updateSlot(num, owner) {
+        const box = document.getElementById(`slot${num}Box`);
+        const state = document.getElementById(`slot${num}State`);
+        const ownerEl = document.getElementById(`slot${num}Owner`);
+        if (owner) {
+          const isQuick = owner.includes('quick_check');
+          box.className = isQuick
+            ? 'card-smooth flex-1 min-h-0 bg-violet-950/20 border-2 border-violet-500/60 rounded-xl p-3 flex flex-col justify-center gap-1.5'
+            : 'card-smooth flex-1 min-h-0 bg-cyan-950/20 border-2 border-cyan-500/60 rounded-xl p-3 flex flex-col justify-center gap-1.5';
+          state.textContent = 'IN USE';
+          state.className = isQuick ? 'text-violet-300 font-bold' : 'text-cyan-300 font-bold';
+          ownerEl.textContent = owner;
+          ownerEl.className = isQuick
+            ? 'font-mono text-sm font-extrabold text-violet-200 text-center'
+            : 'font-mono text-sm font-extrabold text-cyan-200 text-center';
+        } else {
+          box.className = 'card-smooth flex-1 min-h-0 bg-slate-950 border-2 border-dashed border-slate-700 rounded-xl p-3 flex flex-col justify-center gap-1.5';
+          state.textContent = 'FREE';
+          state.className = 'text-slate-500 font-bold';
+          ownerEl.textContent = '[ Empty ]';
+          ownerEl.className = 'font-mono text-base font-extrabold text-slate-600 text-center';
+        }
+      }
+
+      function updateKeyIcon(id, available) {
+        const el = document.getElementById(id);
+        if (available) {
+          el.className = 'flex items-center justify-center gap-1.5 rounded-lg border border-emerald-500/50 bg-emerald-500/10 py-1.5 font-mono text-[11px] font-bold text-emerald-300 transition-all';
+        } else {
+          el.className = 'flex items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 py-1.5 font-mono text-[11px] font-bold text-slate-600 opacity-50 transition-all';
+        }
+      }
+
+      function render() {
+        const s = STATES[step];
+        document.getElementById('stepBadge').textContent = `Step ${step} / ${MAX_STEP}`;
+        document.getElementById('stepDesc').textContent = s.desc;
+        document.getElementById('simTimeBadge').textContent = s.time;
+        document.getElementById('btnPrev').disabled = (step === 0);
+        document.getElementById('btnNext').disabled = (step === MAX_STEP);
+
+        // key_count box
+        const keyValEl = document.getElementById('keyCountVal');
+        const keyBoxEl = document.getElementById('keyCountBox');
+        keyValEl.textContent = s.keyCount;
+        document.getElementById('keyCountHint').textContent = s.keyHint;
+        keyBoxEl.classList.remove('pop-key');
+        void keyBoxEl.offsetWidth;
+
+        if (s.keyCount > 0) {
+          keyBoxEl.className = 'w-14 h-12 rounded-xl bg-emerald-500/15 border-2 border-emerald-500/60 flex items-center justify-center shrink-0 pop-key';
+          keyValEl.className = 'font-mono text-2xl font-extrabold text-emerald-300';
+        } else {
+          keyBoxEl.className = 'w-14 h-12 rounded-xl bg-rose-500/15 border-2 border-rose-500/60 flex items-center justify-center shrink-0 pop-key';
+          keyValEl.className = 'font-mono text-2xl font-extrabold text-rose-300';
+        }
+
+        // Visual key icons
+        updateKeyIcon('keyIcon1', s.keyCount >= 1);
+        updateKeyIcon('keyIcon2', s.keyCount >= 2);
+
+        // FIFO wait_queue
+        const qSlot = document.getElementById('waitQueueSlot');
+        document.getElementById('queueSizeBadge').textContent = `${s.queue.length} sleeping`;
+        if (s.queue.length === 0) {
+          qSlot.innerHTML = '[ empty ]';
+          qSlot.className = 'min-h-[42px] bg-slate-900 border border-dashed border-slate-700 rounded-lg px-3 py-2 flex items-center justify-center gap-2 font-mono text-xs text-slate-500';
+        } else {
+          qSlot.className = 'min-h-[42px] bg-rose-950/25 border border-rose-500/60 rounded-lg px-3 py-2 flex items-center justify-center gap-2 font-mono text-xs';
+          qSlot.innerHTML = s.queue.map(name => `<span class="px-2.5 py-1 rounded bg-rose-500/20 border border-rose-400/60 text-rose-200 font-bold">${name}</span>`).join('');
+        }
+
+        // Threads & Resource Slots
+        updateThread('A', s.tA);
+        updateThread('B', s.tB);
+        updateThread('C', s.tC);
+        updateSlot(1, s.slot1);
+        updateSlot(2, s.slot2);
+
+        // Live console
+        document.getElementById('liveConsole').innerHTML = s.logs.map(line => `<div>${line}</div>`).join('');
+      }
+
+      function togglePlay() {
+        const btn = document.getElementById('btnPlay');
+        if (timer) {
+          clearInterval(timer);
+          timer = null;
+          btn.innerHTML = '&#9654; Play';
+          btn.className = 'px-2.5 py-1 rounded-md font-mono text-[11px] font-semibold bg-cyan-600 hover:bg-cyan-500 text-white border border-cyan-400/50 transition min-w-[82px]';
+        } else {
+          if (step === MAX_STEP) step = 0;
+          render();
+          btn.innerHTML = '&#10074;&#10074; Pause';
+          btn.className = 'px-2.5 py-1 rounded-md font-mono text-[11px] font-semibold bg-amber-600 hover:bg-amber-500 text-white border border-amber-400/50 transition min-w-[82px]';
+          timer = setInterval(() => {
+            if (step < MAX_STEP) {
+              step++;
+              render();
+            } else {
+              togglePlay();
+            }
+          }, 1800);
+        }
+      }
+
+      document.getElementById('btnPrev').addEventListener('click', () => {
+        if (timer) togglePlay();
+        if (step > 0) { step--; render(); }
+      });
+      document.getElementById('btnNext').addEventListener('click', () => {
+        if (timer) togglePlay();
+        if (step < MAX_STEP) { step++; render(); }
+      });
+      document.getElementById('btnPlay').addEventListener('click', togglePlay);
+      document.getElementById('btnReset').addEventListener('click', () => {
+        if (timer) togglePlay();
+        step = 0;
+        render();
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (document.getElementById('tabPanelViz').classList.contains('hidden')) return;
+        if (e.code === 'ArrowRight') {
+          if (timer) togglePlay();
+          if (step < MAX_STEP) { step++; render(); }
+        } else if (e.code === 'ArrowLeft') {
+          if (timer) togglePlay();
+          if (step > 0) { step--; render(); }
+        } else if (e.code === 'Space') {
+          e.preventDefault();
+          togglePlay();
+        }
+      });
+
+      // Tab Switcher
+      const tabBtnViz = document.getElementById('tabBtnViz');
+      const tabBtnCode = document.getElementById('tabBtnCode');
+      const tabPanelViz = document.getElementById('tabPanelViz');
+      const tabPanelCode = document.getElementById('tabPanelCode');
+      const vizFooter = document.getElementById('vizFooter');
+
+      function switchTab(mode) {
+        if (mode === 'viz') {
+          tabPanelViz.classList.remove('hidden');
+          tabPanelCode.classList.add('hidden');
+          vizFooter.classList.remove('hidden');
+          tabBtnViz.className = 'px-3 py-1 rounded-md font-sans text-xs font-semibold bg-cyan-600 text-white transition';
+          tabBtnCode.className = 'px-3 py-1 rounded-md font-sans text-xs font-semibold text-slate-400 hover:text-white transition';
+        } else {
+          if (timer) togglePlay();
+          tabPanelViz.classList.add('hidden');
+          tabPanelCode.classList.remove('hidden');
+          vizFooter.classList.add('hidden');
+          tabBtnCode.className = 'px-3 py-1 rounded-md font-sans text-xs font-semibold bg-cyan-600 text-white transition';
+          tabBtnViz.className = 'px-3 py-1 rounded-md font-sans text-xs font-semibold text-slate-400 hover:text-white transition';
+        }
+      }
+
+      tabBtnViz.addEventListener('click', () => switchTab('viz'));
+      tabBtnCode.addEventListener('click', () => switchTab('code'));
+
+      // Copy Code using document.execCommand('copy') for iFrame compatibility
+      const fullSvCode = `module tb_semaphore;
+  semaphore sem = new(2);  // 2 keys in bucket @ 0x4000
+
+  // Task 1: Holds resource for #10 (Thread_A, Thread_B)
+  task automatic access_bus(string name);
+    sem.get(1);            // Take 1 key (or sleep in FIFO queue)
+    $display("[%0t] %s (access_bus) GOT key", $time, name);
+    #10;                   // Hold resource slot for 10 time units
+    $display("[%0t] %s (access_bus) RELEASING key", $time, name);
+    sem.put(1);            // Return 1 key (wakes next waiter)
+  endtask
+
+  // Task 2: Short #5 check (Thread_C)
+  task automatic quick_check(string name);
+    sem.get(1);            // Blocks if key_count == 0
+    $display("[%0t] %s (quick_check) GOT key", $time, name);
+    #5;                    // Short check duration
+    $display("[%0t] %s (quick_check) RELEASING key", $time, name);
+    sem.put(1);
+  endtask
+
+  initial begin
+    fork
+      access_bus("Thread_A");
+      access_bus("Thread_B");
+      quick_check("Thread_C");
+    join
+    $finish;
+  end
+endmodule`;
+
+      document.getElementById('btnCopyCode').addEventListener('click', () => {
+        const ta = document.createElement('textarea');
+        ta.value = fullSvCode;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+
+        const label = document.getElementById('copyBtnLabel');
+        label.textContent = 'Copied!';
+        setTimeout(() => { label.textContent = 'Copy Code'; }, 1500);
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>
