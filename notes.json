@@ -1,5 +1,13 @@
 [
   {
+    "title": "Static Vs Automatic",
+    "category": "SV",
+    "date": "2026-12-21",
+    "text": "Difference of STATIC and AUTOMATIC key word used in SV\nAutomatic inside fork join_none inside for loop example is there in Ramdas printed Q.no- 250 (check once)\n\n//EDA playground\nhttps://www.edaplayground.com/x/Nmx_",
+    "image": "",
+    "link": "pages/SystemVerilog__static_vs_automatic_Memory_Mapping.html"
+  },
+  {
     "title": "Polymerphism",
     "category": "SV",
     "date": "2026-12-21",
