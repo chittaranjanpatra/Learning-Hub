@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SystemVerilog Polymorphism</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    html, body {
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #0b0f19;
+      color: #e2e8f0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .container {
+      width: 94%;
+      max-width: 1220px;
+      height: 92vh;
+      background: #131a2a;
+      border: 1px solid #263248;
+      border-radius: 10px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      padding: 18px 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    header h1 {
+      font-size: 1.3rem;
+      color: #f8fafc;
+      margin-bottom: 4px;
+    }
+    header p {
+      font-size: 0.88rem;
+      color: #94a3b8;
+      line-height: 1.35;
+    }
+    .panels {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 16px;
+      min-height: 0;
+    }
+    .panel {
+      border: 1px solid #263248;
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: #0f1523;
+    }
+    .panel-header {
+      background: #1a2338;
+      border-bottom: 1px solid #263248;
+      padding: 7px 14px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #cbd5e1;
+    }
+    .code-body {
+      flex: 1;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+    }
+    pre {
+      font-family: "Fira Code", Consolas, Monaco, monospace;
+      font-size: clamp(0.66rem, 1.42vh, 0.82rem);
+      line-height: 1.3;
+      width: 100%;
+    }
+    .output-body {
+      flex: 1;
+      padding: 14px 16px;
+      background: #0f1523;
+      color: #e2e8f0;
+      font-family: "Fira Code", Consolas, Monaco, monospace;
+      font-size: clamp(0.75rem, 1.5vh, 0.88rem);
+      line-height: 1.55;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+    }
+    .prompt-line {
+      color: #94a3b8;
+      margin-bottom: 10px;
+      font-size: 0.82em;
+    }
+    .out-line {
+      color: #60a5fa;
+    }
+    .kw { color: #c084fc; }
+    .str { color: #60a5fa; }
+    .cmt { color: #fcd34d; background-color: rgba(245, 158, 11, 0.16); padding: 0 3px; border-radius: 2px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>SystemVerilog Virtual Methods &amp; Polymorphism</h1>
+      <p>This example demonstrates runtime polymorphism in SystemVerilog using a <code>virtual</code> method in a multi-level inheritance hierarchy. Because <code>display()</code> is declared virtual in base class <code>A</code>, calling it on a base handle invokes the overridden method corresponding to the actual derived object assigned at runtime.</p>
+    </header>
+
+    <div class="panels">
+      <div class="panel">
+        <div class="panel-header">Source Code</div>
+        <div class="code-body">
+<pre><code><span class="cmt">// or browse Examples</span>
+<span class="kw">class</span> A;
+  <span class="kw">virtual function void</span> display();
+    $display(<span class="str">"I am from parent"</span>);
+  <span class="kw">endfunction</span>
+<span class="kw">endclass</span>
+
+<span class="kw">class</span> B <span class="kw">extends</span> A;
+  <span class="kw">function void</span> display();
+    $display(<span class="str">"I am from child class B"</span>);
+  <span class="kw">endfunction</span>
+<span class="kw">endclass</span>
+
+<span class="kw">class</span> C <span class="kw">extends</span> B;
+  <span class="kw">function void</span> display();
+    $display(<span class="str">"Hey there, I am from class C"</span>);
+  <span class="kw">endfunction</span>
+<span class="kw">endclass</span>
+
+<span class="kw">module</span> top;
+  <span class="kw">initial begin</span>
+    A A1 ;
+    B B1 = <span class="kw">new</span>();
+    C C1 = <span class="kw">new</span>();
+
+    A1 = B1;
+    A1.display(); <span class="cmt">// Outputs: I am from child class B</span>
+
+    A1 = C1;
+    A1.display(); <span class="cmt">// Outputs: Hey there, I am from class C</span>
+
+    A1 = <span class="kw">new</span>();
+    A1.display(); <span class="cmt">// Outputs: I am from parent</span>
+
+    B1 = C1;
+    B1.display();
+  <span class="kw">end</span>
+<span class="kw">endmodule</span></code></pre>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">Simulation Output</div>
+        <div class="output-body">
+          <div class="prompt-line">$ vsim top</div>
+          <div class="out-line">I am from child class B</div>
+          <div class="out-line">Hey there, I am from class C</div>
+          <div class="out-line">I am from parent</div>
+          <div class="out-line">Hey there, I am from class C</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
