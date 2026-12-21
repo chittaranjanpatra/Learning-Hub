@@ -1,5 +1,13 @@
 [
   {
+    "title": "config_db -- build_phase and non_build phase",
+    "category": "UVM",
+    "date": "2026-12-21",
+    "text": "If we set config DB in Test and again set the same config DB in Env and when we try to get the data from driver which set value it will get\n\nAnswer --\n\nThis totaly depends on where the config_db set is written\n\nIf both test and env are written in build phase then the Driver will get the test set value .\n\nIf any one is set outside the build phase then the last written value will be get by driver",
+    "image": "",
+    "link": ""
+  },
+  {
     "title": "Mailbox",
     "category": "SV",
     "date": "2026-12-21",
