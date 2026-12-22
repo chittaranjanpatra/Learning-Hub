@@ -1,5 +1,13 @@
 [
   {
+    "title": "Factory override is the real case of polymerphism",
+    "category": "UVM",
+    "date": "2026-12-22",
+    "text": "When we want to override error_driver by a responder_driver\nerror_driver should extend from responder driver then only override will work\n\nPolymerphism in SV and Override in UVM always follow this\nParent -> child  --> is allowed\nGrand_parent  -> grand_child  --> is allowed\nSibilings              --> not allowed\nChild -> parent  --> not allowed",
+    "image": "",
+    "link": ""
+  },
+  {
     "title": "config_db -- build_phase and non_build phase",
     "category": "UVM",
     "date": "2026-12-21",
