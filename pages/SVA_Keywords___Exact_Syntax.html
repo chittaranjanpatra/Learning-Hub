@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SVA Keywords &amp; Exact Syntax | DV-Gym</title>
+  <!-- Load Tailwind CSS for responsive utilities -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* =====================================================================
+       Design Tokens: GitHub-dark palette matching DV-Gym repository
+       ===================================================================== */
+    :root {
+      --bg-primary: #0d1117;
+      --bg-secondary: #161b22;
+      --bg-elevated: #1c222b;
+      --border-color: #30363d;
+      --text-primary: #e6edf3;
+      --text-secondary: #8b949e;
+      --accent-purple: #bc8cff;
+      --accent-blue: #58a6ff;
+      --accent-green: #3fb950;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: linear-gradient(180deg, #161b22 0%, #0d1117 100%);
+      border-bottom: 1px solid var(--border-color);
+      padding: 1.75rem 1.25rem 1.5rem;
+    }
+
+    .header-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+
+    .back-link {
+      color: var(--accent-blue);
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 600;
+      transition: opacity 0.15s ease;
+    }
+
+    .back-link:hover {
+      text-decoration: underline;
+      opacity: 0.9;
+    }
+
+    .badge {
+      background: rgba(188, 140, 255, 0.14);
+      color: var(--accent-purple);
+      border: 1px solid rgba(188, 140, 255, 0.35);
+      padding: 0.25rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    h1 {
+      font-size: 1.9rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.35rem;
+    }
+
+    h1 span {
+      color: var(--accent-purple);
+    }
+
+    .subtitle {
+      color: var(--text-secondary);
+      font-size: 0.94rem;
+      margin-bottom: 1.25rem;
+      max-width: 720px;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: center;
+    }
+
+    .search-input {
+      flex: 1;
+      min-width: 240px;
+      padding: 0.6rem 0.9rem;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .search-input:focus {
+      border-color: var(--accent-purple);
+    }
+
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+
+    .filter-btn {
+      background: var(--bg-secondary);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-color);
+      padding: 0.38rem 0.8rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .filter-btn:hover {
+      color: var(--text-primary);
+      border-color: #6e7681;
+    }
+
+    .filter-btn.active {
+      background: var(--accent-purple);
+      color: #0d1117;
+      border-color: var(--accent-purple);
+    }
+
+    main {
+      max-width: 1120px;
+      width: 100%;
+      margin: 1.5rem auto 3rem;
+      padding: 0 1.25rem;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    section.cat-card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .cat-header {
+      padding: 0.85rem 1.15rem;
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .cat-header h2 {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .cat-count {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+    }
+
+    thead th {
+      text-align: left;
+      padding: 0.65rem 1rem;
+      color: var(--text-secondary);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      border-bottom: 1px solid var(--border-color);
+      white-space: nowrap;
+    }
+
+    tbody td {
+      padding: 0.7rem 1rem;
+      border-bottom: 1px solid rgba(48, 54, 61, 0.55);
+      vertical-align: top;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    tbody tr:hover {
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .kw-cell {
+      font-weight: 700;
+      color: var(--accent-purple);
+      white-space: nowrap;
+      width: 22%;
+    }
+
+    .syntax-cell {
+      width: 44%;
+      min-width: 260px;
+    }
+
+    .syntax-box {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.5rem;
+      background: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 0.35rem 0.55rem;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.8rem;
+      color: var(--accent-blue);
+      word-break: break-word;
+    }
+
+    .copy-btn {
+      background: transparent;
+      border: 1px solid var(--border-color);
+      color: var(--text-secondary);
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 0.18rem 0.5rem;
+      border-radius: 4px;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.15s ease;
+    }
+
+    .copy-btn:hover {
+      color: var(--text-primary);
+      border-color: var(--accent-blue);
+    }
+
+    .copy-btn.copied {
+      color: var(--accent-green);
+      border-color: var(--accent-green);
+    }
+
+    .desc-cell {
+      color: var(--text-secondary);
+      width: 34%;
+      min-width: 200px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 3rem 1.5rem;
+      background: var(--bg-secondary);
+      border: 1px dashed var(--border-color);
+      border-radius: 10px;
+      color: var(--text-secondary);
+    }
+
+    footer {
+      text-align: center;
+      padding: 1.25rem;
+      border-top: 1px solid var(--border-color);
+      color: var(--text-secondary);
+      font-size: 0.82rem;
+    }
+
+    footer a {
+      color: var(--accent-blue);
+      text-decoration: none;
+    }
+
+    footer a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Header with Navigation, Search, and Category Filter Pills -->
+  <header>
+    <div class="header-inner">
+      <div class="top-bar">
+        <a href="index.html" class="back-link">&larr; Back to DV-Gym Hub</a>
+        <span class="badge">Track 03 &bull; SVA Cheat Sheet</span>
+      </div>
+      <h1>SVA Keywords &amp; <span>Exact Syntax</span></h1>
+      <p class="subtitle">
+        All 7 categories of SystemVerilog Assertion keywords, operators, and built-in functions with copy-ready syntax and concise descriptions.
+      </p>
+      <div class="controls">
+        <input
+          type="text"
+          id="searchInput"
+          class="search-input"
+          placeholder="Search keyword, syntax, or description (e.g., throughout, $past, s_eventually)..."
+          oninput="renderTables()"
+        />
+        <div class="filter-row" id="filterRow"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Dynamic Categorized Tables Container -->
+  <main id="mainContainer"></main>
+
+  <!-- Footer -->
+  <footer>
+    DV-Gym &bull; SystemVerilog Assertions Reference &bull;
+    <a href="https://github.com/chittaranjanpatra/DV-Gym" target="_blank" rel="noopener noreferrer">GitHub Repo</a>
+  </footer>
+
+  <script>
+    // =========================================================================
+    // Complete SVA Keywords & Exact Syntax Data (7 Categories)
+    // =========================================================================
+    const categories = [
+      {
+        id: "directives",
+        label: "Directives",
+        title: "1. Directives & Declarations",
+        rows: [
+          ["assert", 'assert property (p_name) else $error("fail");', "Checks that a property holds true and flags an error on failure."],
+          ["assume", "assume property (@(posedge clk) !rst_n |-> !valid);", "Constrains legal inputs (used primarily in formal and simulation checks)."],
+          ["cover", "cover property (@(posedge clk) valid && ready);", "Records whether a sequence or property was hit for functional coverage."],
+          ["restrict", "restrict property (@(posedge clk) mode == 2'b01);", "Constrains formal verification proofs without flagging simulation errors."],
+          ["property / endproperty", "property p_name; @(posedge clk) disable iff (!rst_n) req |=> ack; endproperty", "Declares a reusable temporal property."],
+          ["sequence / endsequence", "sequence s_name(logic a, b); a ##1 b; endsequence", "Declares a reusable boolean or temporal sequence of events."],
+          ["expect", 'expect (@(posedge clk) req ##[1:3] ack) else $error("timeout");', "Procedural blocking statement that waits for a property to pass or fail."],
+          ["checker / endchecker", "checker chk(logic clk, rst_n, v, r); assert property (@(posedge clk) v && !r |=> v); endchecker", "Encapsulates assertions, variables, and coverage into a reusable unit."],
+          ["let", "let is_hsk(v, r) = (v && r);", "Defines a lightweight macro-like expression or parameterized helper."]
+        ]
+      },
+      {
+        id: "implication",
+        label: "Implication",
+        title: "2. Implication & Property Logic",
+        rows: [
+          ["|->", "req |-> ack;", "Overlapping implication: consequent starts on the same cycle antecedent matches."],
+          ["|=>", "req |=> ack;", "Non-overlapping implication: consequent starts 1 cycle after antecedent matches."],
+          ["#-# / #=#", "req #-# p_resp;  // or  req #=# p_resp;", "Followed-by operators: sequence followed by a property (overlapping / non-overlapping)."],
+          ["not", "not (req |-> ack);", "Logical negation of a property."],
+          ["and / or", "p1 and p2  // or  p1 or p2", "Property conjunction (both hold) or disjunction (either holds)."],
+          ["iff", "p1 iff p2", "Biconditional: both properties must have the same truth value."],
+          ["implies", "(a until b) implies s_eventually c", "Implication between two properties (unlike |->, which needs a sequence on the left)."],
+          ["if ... else", "if (mode) (a |=> b) else (a |=> c);", "Conditional branching inside a property."],
+          ["case ... endcase", "case (sel) 2'b00: a |-> x; default: a |-> z; endcase", "Multi-way conditional branching inside a property."]
+        ]
+      },
+      {
+        id: "temporal",
+        label: "Temporal",
+        title: "3. Temporal / LTL Property Operators (Weak vs. Strong)",
+        rows: [
+          ["nexttime / s_nexttime", "req |-> nexttime ack;  // or  s_nexttime [2] ack;", "Holds on the next clock cycle (or [n] cycles later). s_ requires completion."],
+          ["always / s_always", "always (valid |-> !$isunknown(data));  // or  s_always [0:3] ready;", "Holds on every cycle (globally, or in range [M:N])."],
+          ["eventually / s_eventually", "req |-> eventually [1:5] ack;  // or  s_eventually ack;", "Holds on at least one future cycle (globally or [M:N])."],
+          ["until / s_until", "valid |-> (valid until ready);  // or  s_until ready;", "Left property holds until right becomes true (right cycle excluded)."],
+          ["until_with / s_until_with", "valid |-> (valid until_with ready);  // or  s_until_with ready;", "Left property holds until right becomes true (right cycle included)."],
+          ["weak(...) / strong(...)", "weak(a ##[1:$] b)  // or  strong(a ##[1:$] b)", "Explicitly casts a sequence expression to weak or strong semantics."]
+        ]
+      },
+      {
+        id: "sequence",
+        label: "Sequence",
+        title: "4. Sequence Composition & Timing",
+        rows: [
+          ["##n / ##[M:N]", "a ##1 b  // or  a ##[1:4] b  // or  a ##[1:$] b", "Clock cycle delay ($ denotes unbounded / infinity)."],
+          ["throughout", "valid throughout ready[->1]", "Boolean expression on the left holds on every cycle of the sequence."],
+          ["intersect", "s1 intersect s2", "Two sequences start and end on the exact same cycles."],
+          ["within", "s1 within s2", "Sequence s1 occurs completely inside s2's start-to-end window."],
+          ["first_match(...)", "first_match(req ##[1:5] ack)", "Selects only the earliest matching completion of a sequence."],
+          ["and / or", "s1 and s2  // or  s1 or s2", "Sequence conjunction (same start, different end allowed) / disjunction."],
+          ["local", "property p; logic [3:0] tid; @(posedge clk) (req, tid = id) |-> ##[1:8] (resp && id == tid); endproperty", "Declares local variables inside sequences/properties to capture data."]
+        ]
+      },
+      {
+        id: "repetition",
+        label: "Repetition",
+        title: "5. Repetition Operators",
+        rows: [
+          ["[*n] / [*M:N]", "a[*3]  // or  a[*2:5]", "Consecutive repetition for n (or M to N) back-to-back cycles."],
+          ["[->n] / [->M:N]", "a[->3]  // or  a[->1:3]", "Goto repetition: non-consecutive; ends on the exact cycle the n-th match occurs."],
+          ["[=n] / [=M:N]", "a[=3]  // or  a[=1:3]", "Non-consecutive repetition: allows extra non-matching cycles after the n-th match."]
+        ]
+      },
+      {
+        id: "control",
+        label: "Control",
+        title: "6. Clocking, Control & Sequence Methods",
+        rows: [
+          ["disable iff (expr)", "@(posedge clk) disable iff (!rst_n) req |=> ack;", "Asynchronous abort/disable condition (typically !rst_n)."],
+          ["default clocking", "default clocking cb @(posedge clk); endclocking", "Sets the default clock for assertions in a module or scope."],
+          ["default disable iff", "default disable iff (!rst_n);", "Sets the default reset/disable expression in a scope."],
+          ["accept_on / reject_on", "accept_on (abort) (req |=> ack)  // reject_on (err) (...)", "Asynchronous abort forcing pass (accept_on) or fail (reject_on)."],
+          ["sync_accept_on / sync_reject_on", "sync_accept_on (abort) (req |=> ack)", "Synchronous versions evaluated on the assertion clock edge."],
+          [".triggered", "wait (s_req.triggered);", "True if a sequence ended on the current cycle (same timestep)."],
+          [".matched", "@(posedge clk2) s_req.matched ##1 ack", "Synchronizes a sequence match across different clock domains."],
+          ["$asserton / $assertoff / $assertkill", "$asserton(0, top.dut);  // $assertoff / $assertkill", "System tasks to dynamically enable, disable, or kill active assertions."]
+        ]
+      },
+      {
+        id: "functions",
+        label: "Functions",
+        title: "7. Built-in Sampled-Value & Vector Functions",
+        rows: [
+          ["Edge / Change", "$rose(sig) / $fell(sig) / $stable(sig) / $changed(sig)", "Detects rising/falling edges, unchanged, or changed sampled values."],
+          ["Past / Sampled", "$past(sig, 2) / $sampled(sig)", "Returns value sampled N clock cycles ago or in the preponed region."],
+          ["One-hot / Unknown", "$onehot(vec) / $onehot0(vec) / $isunknown(vec)", "Checks exactly one 1, zero or one 1, or any X/Z bits in a vector."],
+          ["Bit Counting", "$countones(vec) / $countbits(vec, 1'b1, 1'bx)", "Counts number of 1s or specified bit values inside a vector."],
+          ["Global Clocking", "$global_clock / $past_gclk(sig) / $rose_gclk(sig) / $fell_gclk(sig)", "Global-clock sampled functions typically used in formal verification."]
+        ]
+      }
+    ];
+
+    let activeCat = "all";
+
+    /**
+     * Render category filter pills (All + 7 categories)
+     */
+    function buildFilters() {
+      const row = document.getElementById("filterRow");
+      const buttons = [
+        { id: "all", label: "All" },
+        ...categories.map(c => ({ id: c.id, label: c.label }))
+      ];
+      row.innerHTML = buttons.map(b =>
+        `<button type="button" class="filter-btn ${b.id === activeCat ? "active" : ""}" onclick="setCat('${b.id}')">${b.label}</button>`
+      ).join("");
+    }
+
+    function setCat(id) {
+      activeCat = id;
+      buildFilters();
+      renderTables();
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    /**
+     * Copy syntax text safely inside sandboxed iframes using document.execCommand('copy')
+     */
+    function copySyntax(btn) {
+      const text = btn.dataset.syntax || "";
+      const temp = document.createElement("textarea");
+      temp.value = text;
+      temp.setAttribute("readonly", "");
+      temp.style.position = "absolute";
+      temp.style.left = "-9999px";
+      document.body.appendChild(temp);
+      temp.select();
+
+      try {
+        document.execCommand("copy");
+        btn.classList.add("copied");
+        btn.textContent = "Copied";
+        setTimeout(() => {
+          btn.classList.remove("copied");
+          btn.textContent = "Copy";
+        }, 1200);
+      } catch (err) {
+        btn.textContent = "Error";
+      } finally {
+        document.body.removeChild(temp);
+      }
+    }
+
+    /**
+     * Filter and render all matching SVA category tables
+     */
+    function renderTables() {
+      const query = document.getElementById("searchInput").value.trim().toLowerCase();
+      const container = document.getElementById("mainContainer");
+      container.innerHTML = "";
+
+      let renderedCount = 0;
+
+      categories.forEach(cat => {
+        if (activeCat !== "all" && activeCat !== cat.id) return;
+
+        const filtered = cat.rows.filter(r =>
+          !query || r.join(" ").toLowerCase().includes(query)
+        );
+        if (filtered.length === 0) return;
+
+        renderedCount++;
+        const section = document.createElement("section");
+        section.className = "cat-card";
+
+        const rowsHtml = filtered.map(r => {
+          const safeKw = escapeHtml(r[0]);
+          const safeSyntax = escapeHtml(r[1]);
+          const safeDesc = escapeHtml(r[2]);
+          return `
+            <tr>
+              <td class="kw-cell">${safeKw}</td>
+              <td class="syntax-cell">
+                <div class="syntax-box">
+                  <code>${safeSyntax}</code>
+                  <button type="button" class="copy-btn" data-syntax="${safeSyntax}" onclick="copySyntax(this)">Copy</button>
+                </div>
+              </td>
+              <td class="desc-cell">${safeDesc}</td>
+            </tr>
+          `;
+        }).join("");
+
+        section.innerHTML = `
+          <div class="cat-header">
+            <h2>${escapeHtml(cat.title)}</h2>
+            <span class="cat-count">${filtered.length} item${filtered.length === 1 ? "" : "s"}</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Keyword / Operator</th>
+                  <th>Exact Syntax</th>
+                  <th>Description</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+        `;
+        container.appendChild(section);
+      });
+
+      if (renderedCount === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            No SVA keywords match "<strong>${escapeHtml(query)}</strong>". Try clearing the search or switching category filters.
+          </div>
+        `;
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      buildFilters();
+      renderTables();
+    });
+  </script>
+</body>
+</html>
