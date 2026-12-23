@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>12 Core Hardware Building Blocks | DV-Gym</title>
+  <!-- Load Tailwind CSS as utility support alongside custom GitHub-dark design tokens -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* =====================================================================
+       Design Tokens: GitHub-inspired Dark Palette & Category Accents
+       ===================================================================== */
+    :root {
+      --bg-primary: #0d1117;
+      --bg-secondary: #161b22;
+      --bg-elevated: #1c222b;
+      --border-color: #30363d;
+      --text-primary: #e6edf3;
+      --text-secondary: #8b949e;
+
+      --accent-blue: #58a6ff;   /* Datapath */
+      --accent-green: #3fb950;  /* Control */
+      --accent-purple: #bc8cff; /* Memory & ID */
+      --accent-orange: #f0883e; /* Infra & RAS */
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.55;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Header Container */
+    header {
+      background: linear-gradient(180deg, #161b22 0%, #0d1117 100%);
+      border-bottom: 1px solid var(--border-color);
+      padding: 2rem 1.25rem 1.75rem;
+    }
+
+    .header-inner {
+      max-width: 1080px;
+      margin: 0 auto;
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .back-link {
+      color: var(--accent-blue);
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 600;
+      transition: opacity 0.15s ease;
+    }
+
+    .back-link:hover {
+      text-decoration: underline;
+      opacity: 0.9;
+    }
+
+    .progress-pill {
+      background: rgba(63, 185, 80, 0.14);
+      color: var(--accent-green);
+      border: 1px solid rgba(63, 185, 80, 0.35);
+      padding: 0.3rem 0.85rem;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    h1 {
+      font-size: 2rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.45rem;
+      line-height: 1.2;
+    }
+
+    h1 span {
+      color: var(--accent-blue);
+    }
+
+    .subtitle {
+      color: var(--text-secondary);
+      max-width: 720px;
+      font-size: 0.95rem;
+      margin-bottom: 1.5rem;
+    }
+
+    /* Search & Filter Controls */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: center;
+    }
+
+    .search-input {
+      flex: 1;
+      min-width: 240px;
+      padding: 0.65rem 0.95rem;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      font-size: 0.92rem;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .search-input:focus {
+      border-color: var(--accent-blue);
+    }
+
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+
+    .filter-btn {
+      background: var(--bg-secondary);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-color);
+      padding: 0.42rem 0.85rem;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .filter-btn:hover {
+      color: var(--text-primary);
+      border-color: #6e7681;
+    }
+
+    .filter-btn.active {
+      background: var(--text-primary);
+      color: var(--bg-primary);
+      border-color: var(--text-primary);
+    }
+
+    /* Main Responsive Grid */
+    main {
+      max-width: 1080px;
+      width: 100%;
+      margin: 1.75rem auto 3rem;
+      padding: 0 1.25rem;
+      flex: 1;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 1.1rem;
+    }
+
+    /* Empty State when search yields 0 results */
+    .empty-state {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 3rem 1.5rem;
+      background: var(--bg-secondary);
+      border: 1px dashed var(--border-color);
+      border-radius: 10px;
+      color: var(--text-secondary);
+    }
+
+    /* Individual Building Block Card */
+    .card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 1.15rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.15s ease;
+    }
+
+    .card:hover {
+      border-color: #484f58;
+    }
+
+    /* Mastered / Mapped state */
+    .card.mastered {
+      border-color: rgba(63, 185, 80, 0.55);
+      background: linear-gradient(180deg, rgba(63, 185, 80, 0.06) 0%, var(--bg-secondary) 100%);
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 0.5rem;
+    }
+
+    .num-badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 0.2rem 0.58rem;
+      border-radius: 6px;
+    }
+
+    .cat-datapath { background: rgba(88, 166, 255, 0.15); color: var(--accent-blue); }
+    .cat-control  { background: rgba(63, 185, 80, 0.15);  color: var(--accent-green); }
+    .cat-memory   { background: rgba(188, 140, 255, 0.15); color: var(--accent-purple); }
+    .cat-infra    { background: rgba(240, 136, 62, 0.15); color: var(--accent-orange); }
+
+    .check-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .check-label input {
+      accent-color: var(--accent-green);
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+
+    .card h2 {
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .examples {
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+    }
+
+    .examples strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    /* Collapsible Checklist Details */
+    .details-block {
+      border-top: 1px solid var(--border-color);
+      padding-top: 0.7rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+      font-size: 0.84rem;
+    }
+
+    .details-block.hidden {
+      display: none;
+    }
+
+    .mini-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--accent-blue);
+      margin-bottom: 0.2rem;
+    }
+
+    .mini-label.checkers { color: var(--accent-purple); }
+    .mini-label.coverage { color: var(--accent-orange); }
+
+    .details-block ul {
+      list-style-type: disc;
+      padding-left: 1.15rem;
+      color: var(--text-secondary);
+    }
+
+    .details-block li {
+      margin-bottom: 0.22rem;
+    }
+
+    .toggle-btn {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+      padding: 0.45rem 0.75rem;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      align-self: flex-start;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .toggle-btn:hover {
+      border-color: var(--accent-blue);
+      background: #232a35;
+    }
+
+    /* Footer */
+    footer {
+      text-align: center;
+      padding: 1.25rem;
+      border-top: 1px solid var(--border-color);
+      color: var(--text-secondary);
+      font-size: 0.82rem;
+    }
+
+    footer a {
+      color: var(--accent-blue);
+      text-decoration: none;
+    }
+
+    footer a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header & Interactive Controls -->
+  <header>
+    <div class="header-inner">
+      <div class="top-bar">
+        <a href="index.html" class="back-link">&larr; Back to DV-Gym Hub</a>
+        <div class="progress-pill" id="progressPill">0 / 12 Mapped</div>
+      </div>
+
+      <h1>12 Core Hardware <span>Building Blocks</span></h1>
+      <p class="subtitle">
+        Mental testplanning map for IP &amp; SoC verification interviews. Tag any design prompt with 2&ndash;4 of these blocks to immediately structure your testcases, checkers, and coverage.
+      </p>
+
+      <div class="controls">
+        <input
+          type="text"
+          id="searchInput"
+          class="search-input"
+          placeholder="Search blocks, protocols, or checkers (e.g., FIFO, valid/ready, ECC, WRR)..."
+          oninput="renderBlocks()"
+        />
+        <div class="filter-row">
+          <button class="filter-btn active" data-cat="all" onclick="setFilter('all', this)">All (12)</button>
+          <button class="filter-btn" data-cat="datapath" onclick="setFilter('datapath', this)">Datapath</button>
+          <button class="filter-btn" data-cat="control" onclick="setFilter('control', this)">Control</button>
+          <button class="filter-btn" data-cat="memory" onclick="setFilter('memory', this)">Memory &amp; ID</button>
+          <button class="filter-btn" data-cat="infra" onclick="setFilter('infra', this)">Infra &amp; RAS</button>
+          <button class="filter-btn" id="expandAllBtn" onclick="toggleAllDetails()">Expand / Collapse All</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Card Grid -->
+  <main>
+    <div class="grid" id="blockGrid"></div>
+  </main>
+
+  <!-- Footer -->
+  <footer>
+    DV-Gym &bull; Saved locally in your browser &bull;
+    <a href="https://github.com/chittaranjanpatra/DV-Gym" target="_blank" rel="noopener noreferrer">GitHub Repo</a>
+  </footer>
+
+  <script>
+    // =========================================================================
+    // Data: Complete 12 Core Hardware Building Blocks Catalog
+    // =========================================================================
+    const blocks = [
+      {
+        id: 1,
+        cat: "datapath",
+        catLabel: "Datapath",
+        title: "Flow Control & Handshakes",
+        examples: "valid/ready (AXI, streaming), req/ack, credit-based valid-only",
+        testcases: [
+          "Zero backpressure (consumer always ready, back-to-back transfers)",
+          "Consumer stalls (ready low for 1, N, and random cycles)",
+          "Producer bubbles (valid drops and re-asserts)",
+          "Simultaneous valid & ready assertion; ready arriving before valid"
+        ],
+        checkers: [
+          "SVA: Payload (data/addr/id) & valid stay stable while valid && !ready",
+          "SVA: valid deasserted during reset",
+          "Watchdog timer for deadlock / stuck handshake"
+        ],
+        coverage: "Cross stall duration × back-to-back bursts × simultaneous assertion"
+      },
+      {
+        id: 2,
+        cat: "memory",
+        catLabel: "Memory & ID",
+        title: "Buffering & Storage",
+        examples: "Sync FIFO, Async FIFO (CDC), LIFO/Stack, Skid buffer, Elastic buffer",
+        testcases: [
+          "Empty-to-full and full-to-empty sweeps",
+          "Boundary states: almost_full, full, almost_empty, empty",
+          "Simultaneous push + pop when empty, full, and mid-depth",
+          "Overflow (write when full) and underflow (read when empty)"
+        ],
+        checkers: [
+          "Scoreboard queue mirroring push/pop and comparing data_out",
+          "SVA: Write/read pointers protected against overflow/underflow",
+          "Reset while non-empty clears flags and stale data"
+        ],
+        coverage: "Cross occupancy (0, 1..N-1, N) × op (push, pop, both, idle)"
+      },
+      {
+        id: 3,
+        cat: "control",
+        catLabel: "Control",
+        title: "Arbitration & Scheduling",
+        examples: "Fixed-priority, Round-Robin (RR), Weighted RR (WRR), Aging",
+        testcases: [
+          "Single requestor active (no contention)",
+          "All requestors asserting simultaneously (max contention)",
+          "Early request withdrawal before grant arrives",
+          "Sustained high-priority traffic (starvation check)"
+        ],
+        checkers: [
+          "SVA: $onehot0(grant) — strict mutual exclusion",
+          "SVA: No unrequested grant",
+          "Fairness counter checking RR window / WRR weight ratios"
+        ],
+        coverage: "Cross contending request masks × grant transitions × starvation timers"
+      },
+      {
+        id: 4,
+        cat: "datapath",
+        catLabel: "Datapath",
+        title: "Routing & Interconnect",
+        examples: "Mux/Demux, Crossbar (Xbar), Address Decoder, Bus Bridge (AXI-to-APB)",
+        testcases: [
+          "Every legal slave/port address boundary (start, end, mid)",
+          "Unmapped / reserved address decode error (DECERR)",
+          "Data width conversion & byte-lane steering",
+          "Concurrent traffic across disjoint master-slave pairs"
+        ],
+        checkers: [
+          "Scoreboard verifying source-to-destination routing map",
+          "Negative check: no cross-port leakage or spurious target writes",
+          "Protocol checker on both upstream and downstream sides"
+        ],
+        coverage: "Cross source port × destination port × error/normal response"
+      },
+      {
+        id: 5,
+        cat: "memory",
+        catLabel: "Memory & ID",
+        title: "Transaction Tracking & Ordering",
+        examples: "Reorder Buffer (ROB), CAM table, ID/Tag Tracker (AXI ID, NVMe SQID/CID)",
+        testcases: [
+          "Multiple outstanding requests with same ID (must stay in-order)",
+          "Multiple outstanding requests with different IDs (out-of-order)",
+          "Max outstanding depth hit & ID reuse after completion",
+          "Overlapping address hazards across in-flight requests"
+        ],
+        checkers: [
+          "ID-indexed queue (exp_q[id]) enforcing FIFO order per ID",
+          "Flag duplicate, missing, or unknown/spurious completion IDs",
+          "check_phase drain check: all exp_q[id] must be empty"
+        ],
+        coverage: "Cross outstanding count × same_id/diff_id × out-of-order depth"
+      },
+      {
+        id: 6,
+        cat: "control",
+        catLabel: "Control",
+        title: "CSR, Doorbells & Interrupts",
+        examples: "Register bank (RW, RO, W1C, W1S, RC), Doorbells, Interrupt Controller",
+        testcases: [
+          "Reset default value check on every register",
+          "Access-policy compliance (RO ignores writes, W1C clears on 1)",
+          "Interrupt masking, polarity, edge vs. level, priority",
+          "HW-vs-SW race: status updates on same cycle CPU reads/clears"
+        ],
+        checkers: [
+          "RAL / Register mirror model predicting readback values",
+          "SVA: Masked interrupt never propagates to CPU",
+          "Invalid address / alignment error response checks"
+        ],
+        coverage: "Cross register access type × SW/HW collision × interrupt mask"
+      },
+      {
+        id: 7,
+        cat: "datapath",
+        catLabel: "Datapath",
+        title: "Data Movement & Transformation",
+        examples: "DMA Engine, PISO/SIPO, Packer/Unpacker, Endianness Swapper",
+        testcases: [
+          "Aligned vs. unaligned start/end addresses",
+          "Partial beats and byte strobes (WSTRB)",
+          "Page/burst boundary crossings (e.g., 4KB AXI boundary)",
+          "Min, max, and odd transfer lengths"
+        ],
+        checkers: [
+          "Golden reference model comparing byte-stream input vs. output",
+          "SVA: Burst never crosses protocol boundary (e.g., 4KB)",
+          "Byte-order / endianness consistency checks"
+        ],
+        coverage: "Cross transfer size × alignment × strobe pattern × boundary hit"
+      },
+      {
+        id: 8,
+        cat: "infra",
+        catLabel: "Infra & RAS",
+        title: "Clock, Reset & Power (CDC)",
+        examples: "2-FF sync, pulse sync, reset sync, clock gating, power isolation",
+        testcases: [
+          "Fast-to-slow, slow-to-fast, and near-equal clock ratios",
+          "Mid-transaction async/sync reset and clean recovery",
+          "Clock-gate enable/disable transitions during active traffic",
+          "Power-down isolation entry and exit sequencing"
+        ],
+        checkers: [
+          "No X-propagation or glitches on crossed control signals",
+          "SVA: Reset deassertion synchronized and outputs safe in reset",
+          "No spurious writes/interrupts while domain is powered down"
+        ],
+        coverage: "Cross clock ratio × reset_in_active_state × power state transitions"
+      },
+      {
+        id: 9,
+        cat: "control",
+        catLabel: "Control",
+        title: "Control FSMs & Sequencers",
+        examples: "Protocol controllers (SPI, I2C, APB), boot/init sequencers, LTSSM",
+        testcases: [
+          "Every legal state-to-state transition arc",
+          "Abort / error / reset injected from every active state",
+          "Back-to-back re-entry (DONE -> IDLE -> START)",
+          "Unexpected input glitches during intermediate wait states"
+        ],
+        checkers: [
+          "SVA: Illegal state transitions and one-hot/valid encoding",
+          "Watchdog timer for stuck-in-state deadlocks",
+          "Output defaults tied correctly to each state"
+        ],
+        coverage: "100% FSM state & transition arc coverage × error/reset state"
+      },
+      {
+        id: 10,
+        cat: "infra",
+        catLabel: "Infra & RAS",
+        title: "Counters, Timers & Credits",
+        examples: "Watchdogs, credit flow control (PCIe/NoC), throttlers, refresh timers",
+        testcases: [
+          "Boundary values: 0, 1, MAX-1, MAX",
+          "Wrap-around/rollover vs. saturation behavior",
+          "Credit exhaustion (0 credits) and simultaneous consume + return",
+          "Reload/reset/disable while actively counting"
+        ],
+        checkers: [
+          "Credit accounting invariant: returned == consumed at end of test",
+          "SVA: No transaction sent when credits == 0",
+          "Off-by-one latency checks for timeout triggers"
+        ],
+        coverage: "Cross count boundary × simultaneous inc/dec × reload event"
+      },
+      {
+        id: 11,
+        cat: "infra",
+        catLabel: "Infra & RAS",
+        title: "RAS, ECC, CRC & Fault Handling",
+        examples: "SRAM/DRAM ECC (SECDED), parity, CRC checkers, poison, retry/replay",
+        testcases: [
+          "Single-bit error injection (correctable path)",
+          "Double-bit error injection (uncorrectable path)",
+          "Back-to-back errors on consecutive beats / replay buffer wrap",
+          "Error injection with logging/interrupts masked vs. unmasked"
+        ],
+        checkers: [
+          "Single-bit: data corrected silently + error count incremented",
+          "Double-bit: uncorrectable flag + interrupt + data poison",
+          "Clean traffic immediately after fault completes uncorrupted"
+        ],
+        coverage: "Cross error type (none, 1b, 2b, CRC) × mask × replay path"
+      },
+      {
+        id: 12,
+        cat: "memory",
+        catLabel: "Memory & ID",
+        title: "Memory & Cache Mechanics",
+        examples: "L1/L2 cache, TLB, SRAM controller, scratchpad, coherent buffers",
+        testcases: [
+          "RAW, WAR, WAW hazards to the same address",
+          "Cache hit, miss, eviction, and dirty writeback",
+          "Partial-byte writes (WSTRB) followed by full-word read",
+          "Aliasing / address wrap across sets and ways"
+        ],
+        checkers: [
+          "Shadow memory model checking read data against last write",
+          "Eviction check: dirty lines written back before reuse",
+          "Coherency check: snoops prevent stale copies across masters"
+        ],
+        coverage: "Cross hazard type × hit/miss/evict × strobe pattern × master"
+      }
+    ];
+
+    // =========================================================================
+    // State & Persistence
+    // =========================================================================
+    let activeFilter = "all";
+    let allExpanded = false;
+    const STORAGE_KEY = "dv_gym_12_blocks_progress_v1";
+
+    function loadProgress() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+      } catch (err) {
+        return {};
+      }
+    }
+
+    function saveProgress(progress) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+      } catch (err) {
+        // Ignore storage errors in restricted preview sandboxes
+      }
+    }
+
+    function updateProgressPill() {
+      const progress = loadProgress();
+      const done = blocks.filter(b => Boolean(progress[b.id])).length;
+      document.getElementById("progressPill").textContent = `${done} / ${blocks.length} Mapped`;
+    }
+
+    function toggleMastered(id, checkbox) {
+      const progress = loadProgress();
+      progress[id] = checkbox.checked;
+      saveProgress(progress);
+      updateProgressPill();
+      const card = checkbox.closest(".card");
+      if (card) {
+        card.classList.toggle("mastered", checkbox.checked);
+      }
+    }
+
+    function setFilter(cat, btn) {
+      activeFilter = cat;
+      document.querySelectorAll(".filter-btn[data-cat]").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      renderBlocks();
+    }
+
+    function toggleAllDetails() {
+      allExpanded = !allExpanded;
+      document.querySelectorAll(".details-block").forEach(el => {
+        el.classList.toggle("hidden", !allExpanded);
+      });
+      document.querySelectorAll(".toggle-btn").forEach(btn => {
+        btn.textContent = allExpanded ? "Hide Checklist" : "Show Checklist";
+      });
+    }
+
+    function toggleCardDetails(btn) {
+      const details = btn.previousElementSibling;
+      const isHidden = details.classList.toggle("hidden");
+      btn.textContent = isHidden ? "Show Checklist" : "Hide Checklist";
+    }
+
+    // =========================================================================
+    // Render Card Grid
+    // =========================================================================
+    function renderBlocks() {
+      const query = document.getElementById("searchInput").value.trim().toLowerCase();
+      const progress = loadProgress();
+      const grid = document.getElementById("blockGrid");
+      grid.innerHTML = "";
+
+      const filtered = blocks.filter(b => {
+        const matchCat = activeFilter === "all" || b.cat === activeFilter;
+        const searchable = `${b.title} ${b.examples} ${b.testcases.join(" ")} ${b.checkers.join(" ")} ${b.coverage}`.toLowerCase();
+        const matchQuery = !query || searchable.includes(query);
+        return matchCat && matchQuery;
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="empty-state">
+            No building blocks match "<strong>${query}</strong>". Try clearing the search or switching filters.
+          </div>
+        `;
+        updateProgressPill();
+        return;
+      }
+
+      filtered.forEach(b => {
+        const isDone = Boolean(progress[b.id]);
+        const card = document.createElement("article");
+        card.className = "card" + (isDone ? " mastered" : "");
+
+        const tcList = b.testcases.map(t => `<li>${t}</li>`).join("");
+        const chkList = b.checkers.map(c => `<li>${c}</li>`).join("");
+
+        card.innerHTML = `
+          <div class="card-top">
+            <span class="num-badge cat-${b.cat}">${String(b.id).padStart(2, "0")} &bull; ${b.catLabel}</span>
+            <label class="check-label">
+              <input type="checkbox" ${isDone ? "checked" : ""} onchange="toggleMastered(${b.id}, this)" />
+              Mapped
+            </label>
+          </div>
+          <h2>${b.title}</h2>
+          <div class="examples"><strong>Examples:</strong> ${b.examples}</div>
+          <div class="details-block ${allExpanded ? "" : "hidden"}">
+            <div>
+              <div class="mini-label">Default Testcases</div>
+              <ul>${tcList}</ul>
+            </div>
+            <div>
+              <div class="mini-label checkers">Checkers (SVA / Scoreboard)</div>
+              <ul>${chkList}</ul>
+            </div>
+            <div>
+              <div class="mini-label coverage">Coverage Focus</div>
+              <div style="color: var(--text-secondary);">${b.coverage}</div>
+            </div>
+          </div>
+          <button type="button" class="toggle-btn" onclick="toggleCardDetails(this)">
+            ${allExpanded ? "Hide Checklist" : "Show Checklist"}
+          </button>
+        `;
+
+        grid.appendChild(card);
+      });
+
+      updateProgressPill();
+    }
+
+    // Initialize on load
+    window.addEventListener("DOMContentLoaded", renderBlocks);
+  </script>
+</body>
+</html>
