@@ -1,5 +1,13 @@
 [
   {
+    "title": "Testcase and Checker list Planning",
+    "category": "UVM",
+    "date": "2026-12-23",
+    "text": "We can make any testplanning or checker planning using Below 12 Core design blocks..\n\nIf we know what all the testplan will include for specific design block we can byheart them if required \n\nA complex design is nothing but combination of these design blocks so we have to plan as per them the starting Testplan creation or checker plan creation infront of interviewr will not take that much of time if we know these..\n\nonce we deliver the remembered thing then we can focus on the different aspect like searching for corner scenarios, actually building this will give 80 to 90 % of verification now we need to communicate with interviewr for more details or we can discuss one by one to get to the scenario's",
+    "image": "",
+    "link": "pages/Test_checker_planning.html"
+  },
+  {
     "title": "Factory override is the real case of polymerphism",
     "category": "UVM",
     "date": "2026-12-22",
