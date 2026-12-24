@@ -1,5 +1,13 @@
 [
   {
+    "title": "Access_agent_var_in_seq",
+    "category": "UVM",
+    "date": "2026-12-24",
+    "text": "If we see the agent and seq scope are totally different ..\nBut suppose we need to access agent associative array (NVMe sq_repo) in my seq ....\n\nthis is the presentation of using typedef forward declaration then assigning the agent in connect phase of agent class",
+    "image": "",
+    "link": "pages/Access_agent_variable_in_seq.html"
+  },
+  {
     "title": "Virtual Sequencer and Virtual Sequence",
     "category": "UVM",
     "date": "2026-12-24",
