@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UVM p_sequencer -&gt; Agent Associative Array (Correct Forward Declaration)</title>
+  <style>
+    /* =====================================================================
+       Design Tokens: GitHub Dark Theme (DV-Gym)
+       ===================================================================== */
+    :root {
+      --bg: #0d1117;
+      --panel: #161b22;
+      --elev: #1c222b;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --blue: #58a6ff;
+      --green: #3fb950;
+      --orange: #f0883e;
+      --purple: #bc8cff;
+      --kw: #ff7b72;
+      --st: #a5d6ff;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    /* Strict zero-scroll outer viewport */
+    html, body {
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Compact Single-Row Header (48px) */
+    header {
+      height: 48px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .back-link {
+      color: var(--blue);
+      text-decoration: none;
+      font-size: 0.78rem;
+      font-weight: 600;
+      white-space: nowrap;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--elev);
+      transition: border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .back-link:hover {
+      border-color: var(--blue);
+      color: var(--text);
+    }
+
+    header h1 {
+      font-size: 0.88rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    header h1 span {
+      color: var(--orange);
+    }
+
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .legend-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.68rem;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .pill-orange {
+      background: rgba(240, 136, 62, 0.14);
+      color: var(--orange);
+      border: 1px solid rgba(240, 136, 62, 0.35);
+    }
+
+    .pill-green {
+      background: rgba(63, 185, 80, 0.14);
+      color: var(--green);
+      border: 1px solid rgba(63, 185, 80, 0.35);
+    }
+
+    .pill-blue {
+      background: rgba(88, 166, 255, 0.14);
+      color: var(--blue);
+      border: 1px solid rgba(88, 166, 255, 0.35);
+    }
+
+    .pill-purple {
+      background: rgba(188, 140, 255, 0.14);
+      color: var(--purple);
+      border: 1px solid rgba(188, 140, 255, 0.35);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .dot-orange { background: var(--orange); }
+    .dot-green  { background: var(--green); }
+    .dot-blue   { background: var(--blue); }
+    .dot-purple { background: var(--purple); }
+
+    /* 2x2 CSS Grid filling remaining viewport height */
+    main {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      gap: 10px;
+      padding: 10px;
+      overflow: hidden;
+    }
+
+    .code-panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      height: 36px;
+      background: var(--elev);
+      border-bottom: 1px solid var(--border);
+      padding: 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .panel-title {
+      font-size: 0.77rem;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tag {
+      font-size: 0.61rem;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .tag-blue   { background: rgba(88, 166, 255, 0.16); color: var(--blue); }
+    .tag-orange { background: rgba(240, 136, 62, 0.16); color: var(--orange); }
+    .tag-green  { background: rgba(63, 185, 80, 0.16);  color: var(--green); }
+    .tag-purple { background: rgba(188, 140, 255, 0.16); color: var(--purple); }
+
+    .copy-btn {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.69rem;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: all 0.15s ease;
+    }
+
+    .copy-btn:hover {
+      color: var(--text);
+      border-color: var(--blue);
+    }
+
+    .copy-btn.copied {
+      color: var(--green);
+      border-color: var(--green);
+    }
+
+    /* Independently scrollable code container with thin dark scrollbars */
+    .code-wrap {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      background: var(--bg);
+      padding: 10px 12px;
+      scrollbar-width: thin;
+      scrollbar-color: #30363d #0d1117;
+    }
+
+    .code-wrap::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+
+    .code-wrap::-webkit-scrollbar-track {
+      background: #0d1117;
+    }
+
+    .code-wrap::-webkit-scrollbar-thumb {
+      background: #30363d;
+      border-radius: 4px;
+    }
+
+    .code-wrap::-webkit-scrollbar-thumb:hover {
+      background: #484f58;
+    }
+
+    .code-wrap::-webkit-scrollbar-corner {
+      background: #0d1117;
+    }
+
+    pre {
+      margin: 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px;
+      line-height: 1.48;
+      color: #c9d1d9;
+      white-space: pre;
+      min-width: max-content;
+    }
+
+    /* Highlight Bars */
+    .hl-orange {
+      display: inline-block;
+      min-width: 100%;
+      background: rgba(240, 136, 62, 0.16);
+      border-left: 3px solid var(--orange);
+      padding: 0 6px;
+      margin-left: -6px;
+      border-radius: 0 3px 3px 0;
+      color: #ffffff;
+    }
+
+    .hl-green {
+      display: inline-block;
+      min-width: 100%;
+      background: rgba(63, 185, 80, 0.16);
+      border-left: 3px solid var(--green);
+      padding: 0 6px;
+      margin-left: -6px;
+      border-radius: 0 3px 3px 0;
+      color: #ffffff;
+    }
+
+    .hl-blue {
+      display: inline-block;
+      min-width: 100%;
+      background: rgba(88, 166, 255, 0.15);
+      border-left: 3px solid var(--blue);
+      padding: 0 6px;
+      margin-left: -6px;
+      border-radius: 0 3px 3px 0;
+      color: #ffffff;
+    }
+
+    .hl-purple {
+      display: inline-block;
+      min-width: 100%;
+      background: rgba(188, 140, 255, 0.16);
+      border-left: 3px solid var(--purple);
+      padding: 0 6px;
+      margin-left: -6px;
+      border-radius: 0 3px 3px 0;
+      color: #ffffff;
+    }
+
+    /* Syntax Coloring */
+    .kw { color: var(--kw); }
+    .ty { color: var(--purple); }
+    .cm { color: var(--muted); }
+    .st { color: var(--st); }
+
+    @media (max-width: 1120px) {
+      .legend {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Compact Single-Row Header (48px) -->
+  <header>
+    <div class="title-group">
+      <a href="index.html" class="back-link">&larr; Hub</a>
+      <h1>UVM <span>p_sequencer</span> &rarr; Agent Associative Array (Correct Forward Declaration)</h1>
+    </div>
+    <div class="legend">
+      <span class="legend-pill pill-orange"><span class="dot dot-orange"></span>p_sequencer / agent access</span>
+      <span class="legend-pill pill-green"><span class="dot dot-green"></span>connect_phase handle wiring</span>
+      <span class="legend-pill pill-blue"><span class="dot dot-blue"></span>associative array</span>
+      <span class="legend-pill pill-purple"><span class="dot dot-purple"></span>typedef class (sequencer file only)</span>
+    </div>
+  </header>
+
+  <!-- 2x2 Code Grid -->
+  <main>
+    <!-- Top-Left: my_sequencer.svh (Compiled FIRST) -->
+    <section class="code-panel">
+      <div class="panel-header">
+        <div class="panel-title">
+          <span class="tag tag-purple">1</span>
+          my_sequencer.svh
+          <span class="tag tag-purple">Compiled FIRST</span>
+        </div>
+        <button type="button" class="copy-btn" data-target="code-sqr">Copy</button>
+      </div>
+      <div class="code-wrap">
+        <pre id="code-sqr"></pre>
+      </div>
+    </section>
+
+    <!-- Top-Right: my_agent.svh (Compiled SECOND) -->
+    <section class="code-panel">
+      <div class="panel-header">
+        <div class="panel-title">
+          <span class="tag tag-green">2</span>
+          my_agent.svh
+          <span class="tag tag-green">Compiled SECOND</span>
+        </div>
+        <button type="button" class="copy-btn" data-target="code-agent">Copy</button>
+      </div>
+      <div class="code-wrap">
+        <pre id="code-agent"></pre>
+      </div>
+    </section>
+
+    <!-- Bottom-Left: my_seq.svh -->
+    <section class="code-panel">
+      <div class="panel-header">
+        <div class="panel-title">
+          <span class="tag tag-orange">3</span>
+          my_seq.svh
+          <span class="tag tag-orange">p_sequencer</span>
+        </div>
+        <button type="button" class="copy-btn" data-target="code-seq">Copy</button>
+      </div>
+      <div class="code-wrap">
+        <pre id="code-seq"></pre>
+      </div>
+    </section>
+
+    <!-- Bottom-Right: my_pkg.sv (Exact Compile / Include Order) -->
+    <section class="code-panel">
+      <div class="panel-header">
+        <div class="panel-title">
+          <span class="tag tag-blue">4</span>
+          my_pkg.sv
+          <span class="tag tag-blue">Include Order</span>
+        </div>
+        <button type="button" class="copy-btn" data-target="code-pkg">Copy</button>
+      </div>
+      <div class="code-wrap">
+        <pre id="code-pkg"></pre>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // Safe SystemVerilog backtick character (prevents template-literal/console syntax errors)
+    var BT = String.fromCharCode(96);
+
+    function renderSequencerCode() {
+      var lines = [
+        '<span class="hl-purple"><span class="kw">typedef class</span> <span class="ty">my_agent</span>; <span class="cm">// REQUIRED here: my_sequencer.svh is compiled BEFORE my_agent.svh</span></span>',
+        '',
+        '<span class="kw">class</span> <span class="ty">my_sequencer</span> <span class="kw">extends</span> <span class="ty">uvm_sequencer</span> #(<span class="ty">my_tx</span>);',
+        '  ' + BT + 'uvm_component_utils(my_sequencer)',
+        '',
+        '<span class="hl-green">  <span class="cm">// Handle ONLY — NOT created here!</span></span>',
+        '<span class="hl-green">  <span class="cm">// Assigned in my_agent::connect_phase() via sqr.agt_h = this;</span></span>',
+        '<span class="hl-orange">  <span class="ty">my_agent</span> agt_h;</span>',
+        '',
+        '  <span class="kw">function new</span>(<span class="kw">string</span> name = <span class="st">"my_sequencer"</span>,',
+        '               <span class="ty">uvm_component</span> parent = <span class="kw">null</span>);',
+        '    <span class="kw">super</span>.new(name, parent);',
+        '  <span class="kw">endfunction</span>',
+        '<span class="kw">endclass</span>'
+      ];
+      document.getElementById("code-sqr").innerHTML = lines.join("\n");
+    }
+
+    function renderAgentCode() {
+      var lines = [
+        '<span class="cm">// NO typedef class my_sequencer; needed here!</span>',
+        '<span class="cm">// my_sequencer.svh is already compiled before my_agent.svh.</span>',
+        '',
+        '<span class="kw">class</span> <span class="ty">my_agent</span> <span class="kw">extends</span> <span class="ty">uvm_agent</span>;',
+        '  ' + BT + 'uvm_component_utils(my_agent)',
+        '',
+        '<span class="hl-blue">  <span class="cm">// Associative array owned by the agent</span></span>',
+        '<span class="hl-blue">  <span class="kw">bit</span> [31:0] addr_map[<span class="kw">string</span>];</span>',
+        '',
+        '  <span class="ty">my_sequencer</span> sqr;',
+        '  <span class="ty">my_driver</span>    drv;',
+        '',
+        '  <span class="kw">function new</span>(<span class="kw">string</span> name = <span class="st">"my_agent"</span>, <span class="ty">uvm_component</span> parent = <span class="kw">null</span>);',
+        '    <span class="kw">super</span>.new(name, parent);',
+        '  <span class="kw">endfunction</span>',
+        '',
+        '  <span class="kw">virtual function void</span> build_phase(<span class="ty">uvm_phase</span> phase);',
+        '    <span class="kw">super</span>.build_phase(phase);',
+        '    sqr = my_sequencer::type_id::create(<span class="st">"sqr"</span>, <span class="kw">this</span>);',
+        '    drv = my_driver::type_id::create(<span class="st">"drv"</span>, <span class="kw">this</span>);',
+        '',
+        '<span class="hl-blue">    <span class="cm">// Populate associative array during build_phase</span></span>',
+        '<span class="hl-blue">    addr_map[<span class="st">"CTRL"</span>]   = 32\'h1000_0000;</span>',
+        '<span class="hl-blue">    addr_map[<span class="st">"STATUS"</span>] = 32\'h1000_0004;</span>',
+        '<span class="hl-blue">    addr_map[<span class="st">"DATA"</span>]   = 32\'h1000_0008;</span>',
+        '  <span class="kw">endfunction</span>',
+        '',
+        '  <span class="kw">virtual function void</span> connect_phase(<span class="ty">uvm_phase</span> phase);',
+        '    <span class="kw">super</span>.connect_phase(phase);',
+        '    drv.seq_item_port.connect(sqr.seq_item_export);',
+        '<span class="hl-green">    sqr.agt_h = <span class="kw">this</span>; <span class="cm">// Wire handle so seq can reach addr_map</span></span>',
+        '  <span class="kw">endfunction</span>',
+        '<span class="kw">endclass</span>'
+      ];
+      document.getElementById("code-agent").innerHTML = lines.join("\n");
+    }
+
+    function renderSeqCode() {
+      var lines = [
+        '<span class="kw">class</span> <span class="ty">my_seq</span> <span class="kw">extends</span> <span class="ty">uvm_sequence</span> #(<span class="ty">my_tx</span>);',
+        '  ' + BT + 'uvm_object_utils(my_seq)',
+        '<span class="hl-orange">  ' + BT + 'uvm_declare_p_sequencer(my_sequencer) <span class="cm">// Auto-casts m_sequencer</span></span>',
+        '',
+        '  <span class="kw">function new</span>(<span class="kw">string</span> name = <span class="st">"my_seq"</span>);',
+        '    <span class="kw">super</span>.new(name);',
+        '  <span class="kw">endfunction</span>',
+        '',
+        '  <span class="kw">virtual task</span> body();',
+        '    <span class="ty">my_tx</span> req;',
+        '',
+        '<span class="hl-orange">    <span class="kw">if</span> (p_sequencer.agt_h == <span class="kw">null</span>)</span>',
+        '      ' + BT + 'uvm_fatal(<span class="st">"NULL_AGT"</span>, <span class="st">"p_sequencer.agt_h not wired!"</span>)',
+        '',
+        '<span class="hl-orange">    <span class="cm">// Check key existence in agent associative array</span></span>',
+        '<span class="hl-orange">    <span class="kw">if</span> (p_sequencer.agt_h.addr_map.exists(<span class="st">"CTRL"</span>)) <span class="kw">begin</span></span>',
+        '      ' + BT + 'uvm_info(<span class="st">"SEQ"</span>, <span class="st">"CTRL entry found in addr_map"</span>, UVM_LOW)',
+        '    <span class="kw">end</span>',
+        '',
+        '<span class="hl-orange">    <span class="cm">// Iterate over all keys using foreach</span></span>',
+        '<span class="hl-orange">    <span class="kw">foreach</span> (p_sequencer.agt_h.addr_map[reg_name]) <span class="kw">begin</span></span>',
+        '      req = my_tx::type_id::create(reg_name);',
+        '      start_item(req);',
+        '<span class="hl-orange">      <span class="kw">if</span> (!req.randomize() <span class="kw">with</span> { addr == p_sequencer.agt_h.addr_map[reg_name]; })</span>',
+        '        ' + BT + 'uvm_fatal(<span class="st">"RAND"</span>, <span class="st">"Randomization failed"</span>)',
+        '      finish_item(req);',
+        '    <span class="kw">end</span>',
+        '  <span class="kw">endtask</span>',
+        '<span class="kw">endclass</span>'
+      ];
+      document.getElementById("code-seq").innerHTML = lines.join("\n");
+    }
+
+    function renderPkgCode() {
+      var lines = [
+        '<span class="kw">package</span> <span class="ty">my_pkg</span>;',
+        '  <span class="kw">import</span> <span class="ty">uvm_pkg</span>::*;',
+        '  ' + BT + 'include <span class="st">"uvm_macros.svh"</span>',
+        '',
+        '  <span class="cm">// Exact UVM compile / include order</span>',
+        '  ' + BT + 'include <span class="st">"my_tx.svh"</span>',
+        '<span class="hl-purple">  ' + BT + 'include <span class="st">"my_sequencer.svh"</span> <span class="cm">// FIRST: uses typedef class my_agent;</span></span>',
+        '  ' + BT + 'include <span class="st">"my_driver.svh"</span>',
+        '<span class="hl-green">  ' + BT + 'include <span class="st">"my_agent.svh"</span>     <span class="cm">// SECOND: already sees my_sequencer!</span></span>',
+        '  ' + BT + 'include <span class="st">"my_seq.svh"</span>       <span class="cm">// Uses p_sequencer.agt_h.addr_map</span>',
+        '',
+        '<span class="kw">endpackage</span> : my_pkg'
+      ];
+      document.getElementById("code-pkg").innerHTML = lines.join("\n");
+    }
+
+    function fallbackCopy(text, btn) {
+      var temp = document.createElement("textarea");
+      temp.value = text;
+      temp.setAttribute("readonly", "");
+      temp.style.position = "absolute";
+      temp.style.left = "-9999px";
+      document.body.appendChild(temp);
+      temp.select();
+
+      try {
+        document.execCommand("copy");
+        setCopiedState(btn, "Copied!");
+      } catch (err) {
+        setCopiedState(btn, "Error");
+      } finally {
+        document.body.removeChild(temp);
+      }
+    }
+
+    function setCopiedState(btn, label) {
+      if (label === "Copied!") {
+        btn.classList.add("copied");
+      }
+      btn.textContent = label;
+      setTimeout(function () {
+        btn.classList.remove("copied");
+        btn.textContent = "Copy";
+      }, 1200);
+    }
+
+    function copyElementText(targetId, btn) {
+      var el = document.getElementById(targetId);
+      if (!el) return;
+      var text = el.innerText;
+
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        navigator.clipboard.writeText(text).then(function () {
+          setCopiedState(btn, "Copied!");
+        }).catch(function () {
+          fallbackCopy(text, btn);
+        });
+      } else {
+        fallbackCopy(text, btn);
+      }
+    }
+
+    document.addEventListener("DOMContentLoaded", function () {
+      renderSequencerCode();
+      renderAgentCode();
+      renderSeqCode();
+      renderPkgCode();
+
+      var copyButtons = document.querySelectorAll(".copy-btn");
+      copyButtons.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          copyElementText(btn.getAttribute("data-target"), btn);
+        });
+      });
+    });
+  </script>
+</body>
+</html>
