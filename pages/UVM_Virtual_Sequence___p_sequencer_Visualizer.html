@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UVM Virtual Sequence &amp; p_sequencer Visualizer</title>
+  <style>
+    /* =====================================================================
+       Design Tokens: GitHub Dark Theme
+       ===================================================================== */
+    :root {
+      --bg: #0d1117;
+      --panel: #161b22;
+      --elev: #1c222b;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --blue: #58a6ff;
+      --green: #3fb950;
+      --orange: #f0883e;
+      --purple: #d2a8ff;
+      --kw: #ff7b72;
+      --st: #a5d6ff;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    /* Strict zero-scroll outer viewport */
+    html, body {
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Compact Single-Row Header */
+    header {
+      height: 46px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    header h1 {
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    header h1 span {
+      color: var(--orange);
+    }
+
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .legend-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .pill-orange {
+      background: rgba(240, 136, 62, 0.14);
+      color: var(--orange);
+      border: 1px solid rgba(240, 136, 62, 0.35);
+    }
+
+    .pill-green {
+      background: rgba(63, 185, 80, 0.14);
+      color: var(--green);
+      border: 1px solid rgba(63, 185, 80, 0.35);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .dot-orange { background: var(--orange); }
+    .dot-green  { background: var(--green); }
+
+    /* Compact Interactive Sequence Toolbar */
+    .seq-toolbar {
+      background: var(--elev);
+      border-bottom: 1px solid var(--border);
+      padding: 6px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .chip-list {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .seq-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px 5px 2px 9px;
+      font-size: 0.72rem;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .chip-agent {
+      color: var(--green);
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .chip-mode {
+      font-size: 0.62rem;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+
+    .chip-mode.seq {
+      background: rgba(88, 166, 255, 0.16);
+      color: var(--blue);
+    }
+
+    .chip-mode.par {
+      background: rgba(240, 136, 62, 0.16);
+      color: var(--orange);
+    }
+
+    .chip-del {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1;
+      padding: 0 3px;
+      border-radius: 50%;
+      cursor: pointer;
+      transition: color 0.15s ease, background 0.15s ease;
+    }
+
+    .chip-del:hover {
+      color: #ff7b72;
+      background: rgba(255, 123, 114, 0.16);
+    }
+
+    .add-form {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .tb-input,
+    .tb-select {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 5px;
+      padding: 4px 7px;
+      font-size: 0.73rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      outline: none;
+    }
+
+    .tb-input:focus,
+    .tb-select:focus {
+      border-color: var(--orange);
+    }
+
+    .tb-agent { width: 82px; }
+    .tb-class { width: 122px; }
+    .tb-inst  { width: 96px; }
+
+    .btn-add {
+      background: var(--orange);
+      border: 1px solid var(--orange);
+      color: #0d1117;
+      border-radius: 5px;
+      padding: 4px 10px;
+      font-size: 0.73rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-add:hover {
+      opacity: 0.9;
+    }
+
+    .btn-reset {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 5px;
+      padding: 4px 9px;
+      font-size: 0.73rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-reset:hover {
+      color: var(--text);
+      border-color: #6e7681;
+    }
+
+    /* 2x2 CSS Grid filling remaining viewport height */
+    main {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      gap: 10px;
+      padding: 10px;
+      overflow: hidden;
+    }
+
+    .code-panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      height: 34px;
+      background: var(--elev);
+      border-bottom: 1px solid var(--border);
+      padding: 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .panel-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tag {
+      font-size: 0.62rem;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .tag-blue   { background: rgba(88, 166, 255, 0.16); color: var(--blue); }
+    .tag-orange { background: rgba(240, 136, 62, 0.16); color: var(--orange); }
+    .tag-green  { background: rgba(63, 185, 80, 0.16);  color: var(--green); }
+
+    .copy-btn {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.69rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .copy-btn:hover {
+      color: var(--text);
+      border-color: var(--blue);
+    }
+
+    .copy-btn.copied {
+      color: var(--green);
+      border-color: var(--green);
+    }
+
+    /* Independently scrollable code container with thin dark scrollbars */
+    .code-wrap {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      background: var(--bg);
+      padding: 10px 12px;
+      scrollbar-width: thin;
+      scrollbar-color: #30363d #0d1117;
+    }
+
+    .code-wrap::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+
+    .code-wrap::-webkit-scrollbar-track {
+      background: #0d1117;
+    }
+
+    .code-wrap::-webkit-scrollbar-thumb {
+      background: #30363d;
+      border-radius: 4px;
+    }
+
+    .code-wrap::-webkit-scrollbar-thumb:hover {
+      background: #484f58;
+    }
+
+    .code-wrap::-webkit-scrollbar-corner {
+      background: #0d1117;
+    }
+
+    pre {
+      margin: 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px;
+      line-height: 1.48;
+      color: #c9d1d9;
+      white-space: pre;
+      min-width: max-content;
+    }
+
+    /* Highlight Bars */
+    .hl-orange {
+      display: inline-block;
+      min-width: 100%;
+      background: rgba(240, 136, 62, 0.16);
+      border-left: 3px solid var(--orange);
+      padding: 0 6px 0 6px;
+      margin-left: -6px;
+      border-radius: 0 3px 3px 0;
+      color: #ffffff;
+    }
+
+    .hl-green {
+      display: inline-block;
+      min-width: 100%;
+      background: rgba(63, 185, 80, 0.16);
+      border-left: 3px solid var(--green);
+      padding: 0 6px 0 6px;
+      margin-left: -6px;
+      border-radius: 0 3px 3px 0;
+      color: #ffffff;
+    }
+
+    /* Syntax Coloring */
+    .kw { color: var(--kw); }
+    .ty { color: var(--purple); }
+    .cm { color: var(--muted); }
+    .st { color: var(--st); }
+  </style>
+</head>
+<body>
+
+  <!-- Single-Row Header -->
+  <header>
+    <h1>UVM Virtual Sequence &amp; <span>p_sequencer</span> Visualizer</h1>
+    <div class="legend">
+      <span class="legend-pill pill-orange"><span class="dot dot-orange"></span>p_sequencer / start() flow</span>
+      <span class="legend-pill pill-green"><span class="dot dot-green"></span>connect_phase wiring</span>
+    </div>
+  </header>
+
+  <!-- Compact Interactive Toolbar -->
+  <div class="seq-toolbar">
+    <div class="chip-list" id="chipList"></div>
+    <form class="add-form" id="addSeqForm">
+      <input type="text" id="inAgent" class="tb-input tb-agent" placeholder="pcie" title="Agent name (e.g. pcie)" required />
+      <input type="text" id="inClass" class="tb-input tb-class" placeholder="pcie_cfg_seq" title="Sequence class name" required />
+      <input type="text" id="inInst"  class="tb-input tb-inst"  placeholder="pcie_seq" title="Sequence instance name" required />
+      <select id="inMode" class="tb-select" title="Execution mode">
+        <option value="seq">Sequential</option>
+        <option value="par">Parallel</option>
+      </select>
+      <button type="submit" class="btn-add">+ Add</button>
+      <button type="button" id="resetBtn" class="btn-reset">Reset</button>
+    </form>
+  </div>
+
+  <!-- 2x2 Code Grid -->
+  <main>
+    <!-- Top-Left: my_virtual_sequencer -->
+    <section class="code-panel">
+      <div class="panel-header">
+        <div class="panel-title">
+          <span class="tag tag-blue">1</span>
+          my_virtual_sequencer.sv
+        </div>
+        <button type="button" class="copy-btn" data-target="code-vsqr">Copy</button>
+      </div>
+      <div class="code-wrap">
+        <pre id="code-vsqr"></pre>
+      </div>
+    </section>
+
+    <!-- Top-Right: my_virtual_seq -->
+    <section class="code-panel">
+      <div class="panel-header">
+        <div class="panel-title">
+          <span class="tag tag-blue">2</span>
+          my_virtual_seq.sv
+          <span class="tag tag-orange">p_sequencer</span>
+        </div>
+        <button type="button" class="copy-btn" data-target="code-vseq">Copy</button>
+      </div>
+      <div class="code-wrap">
+        <pre id="code-vseq"></pre>
+      </div>
+    </section>
+
+    <!-- Bottom-Left: my_env -->
+    <section class="code-panel">
+      <div class="panel-header">
+        <div class="panel-title">
+          <span class="tag tag-blue">3</span>
+          my_env.sv
+          <span class="tag tag-green">connect_phase</span>
+        </div>
+        <button type="button" class="copy-btn" data-target="code-env">Copy</button>
+      </div>
+      <div class="code-wrap">
+        <pre id="code-env"></pre>
+      </div>
+    </section>
+
+    <!-- Bottom-Right: my_test -->
+    <section class="code-panel">
+      <div class="panel-header">
+        <div class="panel-title">
+          <span class="tag tag-blue">4</span>
+          my_test.sv
+          <span class="tag tag-orange">run_phase</span>
+        </div>
+        <button type="button" class="copy-btn" data-target="code-test">Copy</button>
+      </div>
+      <div class="code-wrap">
+        <pre id="code-test"></pre>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // Safe SystemVerilog backtick character (avoids template-literal syntax issues)
+    var BT = String.fromCharCode(96);
+
+    // Default sequence configuration
+    var DEFAULT_SEQUENCES = [
+      { agent: "apb", seqClass: "apb_cfg_seq",   inst: "cfg_seq", mode: "seq" },
+      { agent: "axi", seqClass: "axi_write_seq", inst: "wr_seq",  mode: "par" },
+      { agent: "axi", seqClass: "axi_read_seq",  inst: "rd_seq",  mode: "par" }
+    ];
+
+    var sequences = DEFAULT_SEQUENCES.map(function (item) {
+      return { agent: item.agent, seqClass: item.seqClass, inst: item.inst, mode: item.mode };
+    });
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function sanitizeId(raw) {
+      return String(raw).trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
+    }
+
+    function getUniqueAgents() {
+      var seen = {};
+      var result = [];
+      for (var i = 0; i < sequences.length; i++) {
+        var ag = sequences[i].agent;
+        if (ag && !seen[ag]) {
+          seen[ag] = true;
+          result.push(ag);
+        }
+      }
+      return result;
+    }
+
+    function renderChips() {
+      var list = document.getElementById("chipList");
+      list.innerHTML = "";
+
+      if (sequences.length === 0) {
+        var empty = document.createElement("span");
+        empty.className = "cm";
+        empty.style.fontSize = "0.72rem";
+        empty.textContent = "No sequences active — add one or click Reset.";
+        list.appendChild(empty);
+        return;
+      }
+
+      sequences.forEach(function (seq, idx) {
+        var chip = document.createElement("span");
+        chip.className = "seq-chip";
+
+        var agSpan = document.createElement("span");
+        agSpan.className = "chip-agent";
+        agSpan.textContent = seq.agent;
+
+        var instSpan = document.createElement("span");
+        instSpan.textContent = seq.inst;
+
+        var modeSpan = document.createElement("span");
+        modeSpan.className = "chip-mode " + seq.mode;
+        modeSpan.textContent = seq.mode === "seq" ? "SEQ" : "PAR";
+
+        var delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "chip-del";
+        delBtn.title = "Delete " + seq.inst;
+        delBtn.textContent = "×";
+        delBtn.addEventListener("click", function () {
+          sequences.splice(idx, 1);
+          renderAll();
+        });
+
+        chip.appendChild(agSpan);
+        chip.appendChild(instSpan);
+        chip.appendChild(modeSpan);
+        chip.appendChild(delBtn);
+        list.appendChild(chip);
+      });
+    }
+
+    function renderVirtualSequencer(agents) {
+      var lines = [];
+      lines.push('<span class="kw">class</span> <span class="ty">my_virtual_sequencer</span> <span class="kw">extends</span> <span class="ty">uvm_sequencer</span>;');
+      lines.push("  " + BT + "uvm_component_utils(my_virtual_sequencer)");
+      lines.push("");
+      lines.push('  <span class="cm">// Handles ONLY — NOT created here, no driver attached</span>');
+
+      if (agents.length === 0) {
+        lines.push('  <span class="cm">// Add a sequence to declare sequencer handles</span>');
+      } else {
+        for (var i = 0; i < agents.length; i++) {
+          var ag = escapeHtml(agents[i]);
+          lines.push('  <span class="ty">' + ag + '_sequencer</span> ' + ag + '_sqr;');
+        }
+      }
+
+      lines.push("");
+      lines.push('  <span class="kw">function new</span>(<span class="kw">string</span> name = <span class="st">"my_virtual_sequencer"</span>,');
+      lines.push('               <span class="ty">uvm_component</span> parent = <span class="kw">null</span>);');
+      lines.push('    <span class="kw">super</span>.new(name, parent);');
+      lines.push('  <span class="kw">endfunction</span>');
+      lines.push('<span class="kw">endclass</span>');
+
+      document.getElementById("code-vsqr").innerHTML = lines.join("\n");
+    }
+
+    function renderVirtualSeq() {
+      var seqItems = sequences.filter(function (s) { return s.mode === "seq"; });
+      var parItems = sequences.filter(function (s) { return s.mode === "par"; });
+
+      var lines = [];
+      lines.push('<span class="kw">class</span> <span class="ty">my_virtual_seq</span> <span class="kw">extends</span> <span class="ty">uvm_sequence</span>;');
+      lines.push("  " + BT + "uvm_object_utils(my_virtual_seq)");
+      lines.push('<span class="hl-orange">  ' + BT + 'uvm_declare_p_sequencer(my_virtual_sequencer)</span>');
+      lines.push("");
+
+      if (sequences.length === 0) {
+        lines.push('  <span class="cm">// Add a sequence above to generate declarations</span>');
+      } else {
+        for (var i = 0; i < sequences.length; i++) {
+          var s = sequences[i];
+          lines.push('  <span class="ty">' + escapeHtml(s.seqClass) + '</span> ' + escapeHtml(s.inst) + ';');
+        }
+      }
+
+      lines.push("");
+      lines.push('  <span class="kw">function new</span>(<span class="kw">string</span> name = <span class="st">"my_virtual_seq"</span>);');
+      lines.push('    <span class="kw">super</span>.new(name);');
+      lines.push('  <span class="kw">endfunction</span>');
+      lines.push("");
+      lines.push('  <span class="kw">virtual task</span> body();');
+
+      if (sequences.length === 0) {
+        lines.push('    <span class="cm">// No sequences scheduled</span>');
+      } else {
+        for (var j = 0; j < sequences.length; j++) {
+          var sc = sequences[j];
+          lines.push('    ' + escapeHtml(sc.inst) + ' = ' + escapeHtml(sc.seqClass) + '::type_id::create(<span class="st">"' + escapeHtml(sc.inst) + '"</span>);');
+        }
+        lines.push("");
+
+        for (var k = 0; k < seqItems.length; k++) {
+          var sq = seqItems[k];
+          lines.push('<span class="hl-orange">    ' + escapeHtml(sq.inst) + '.start(p_sequencer.' + escapeHtml(sq.agent) + '_sqr);</span>');
+        }
+
+        if (parItems.length > 0) {
+          lines.push('    <span class="kw">fork</span>');
+          for (var m = 0; m < parItems.length; m++) {
+            var pq = parItems[m];
+            lines.push('<span class="hl-orange">      ' + escapeHtml(pq.inst) + '.start(p_sequencer.' + escapeHtml(pq.agent) + '_sqr);</span>');
+          }
+          lines.push('    <span class="kw">join</span>');
+        }
+      }
+
+      lines.push('  <span class="kw">endtask</span>');
+      lines.push('<span class="kw">endclass</span>');
+
+      document.getElementById("code-vseq").innerHTML = lines.join("\n");
+    }
+
+    function renderEnv(agents) {
+      var lines = [];
+      lines.push('<span class="kw">class</span> <span class="ty">my_env</span> <span class="kw">extends</span> <span class="ty">uvm_env</span>;');
+      lines.push("  " + BT + "uvm_component_utils(my_env)");
+      lines.push("");
+
+      for (var i = 0; i < agents.length; i++) {
+        var ag = escapeHtml(agents[i]);
+        lines.push('  <span class="ty">' + ag + '_agent</span> ' + ag + '_agt;');
+      }
+      lines.push('  <span class="ty">my_virtual_sequencer</span> v_sqr;');
+      lines.push("");
+      lines.push('  <span class="kw">virtual function void</span> build_phase(<span class="ty">uvm_phase</span> phase);');
+      lines.push('    <span class="kw">super</span>.build_phase(phase);');
+
+      for (var j = 0; j < agents.length; j++) {
+        var ag2 = escapeHtml(agents[j]);
+        lines.push('    ' + ag2 + '_agt = ' + ag2 + '_agent::type_id::create(<span class="st">"' + ag2 + '_agt"</span>, <span class="kw">this</span>);');
+      }
+      lines.push('    v_sqr = my_virtual_sequencer::type_id::create(<span class="st">"v_sqr"</span>, <span class="kw">this</span>);');
+      lines.push('  <span class="kw">endfunction</span>');
+      lines.push("");
+      lines.push('  <span class="kw">virtual function void</span> connect_phase(<span class="ty">uvm_phase</span> phase);');
+      lines.push('    <span class="kw">super</span>.connect_phase(phase);');
+
+      if (agents.length === 0) {
+        lines.push('    <span class="cm">// No agent sequencers to connect</span>');
+      } else {
+        for (var k = 0; k < agents.length; k++) {
+          var ag3 = escapeHtml(agents[k]);
+          lines.push('<span class="hl-green">    v_sqr.' + ag3 + '_sqr = ' + ag3 + '_agt.sqr;</span>');
+        }
+      }
+
+      lines.push('  <span class="kw">endfunction</span>');
+      lines.push('<span class="kw">endclass</span>');
+
+      document.getElementById("code-env").innerHTML = lines.join("\n");
+    }
+
+    function renderTest() {
+      var lines = [
+        '<span class="kw">class</span> <span class="ty">my_test</span> <span class="kw">extends</span> <span class="ty">uvm_test</span>;',
+        "  " + BT + "uvm_component_utils(my_test)",
+        "",
+        '  <span class="ty">my_env</span> env;',
+        "",
+        '  <span class="kw">virtual function void</span> build_phase(<span class="ty">uvm_phase</span> phase);',
+        '    <span class="kw">super</span>.build_phase(phase);',
+        '    env = my_env::type_id::create(<span class="st">"env"</span>, <span class="kw">this</span>);',
+        '  <span class="kw">endfunction</span>',
+        "",
+        '  <span class="kw">virtual task</span> run_phase(<span class="ty">uvm_phase</span> phase);',
+        '    <span class="ty">my_virtual_seq</span> v_seq;',
+        '    phase.raise_objection(<span class="kw">this</span>);',
+        '    v_seq = my_virtual_seq::type_id::create(<span class="st">"v_seq"</span>);',
+        '<span class="hl-orange">    v_seq.start(env.v_sqr);</span>',
+        '    phase.drop_objection(<span class="kw">this</span>);',
+        '  <span class="kw">endtask</span>',
+        '<span class="kw">endclass</span>'
+      ];
+
+      document.getElementById("code-test").innerHTML = lines.join("\n");
+    }
+
+    function renderAll() {
+      var agents = getUniqueAgents();
+      renderChips();
+      renderVirtualSequencer(agents);
+      renderVirtualSeq();
+      renderEnv(agents);
+      renderTest();
+    }
+
+    function copyElementText(targetId, btn) {
+      var el = document.getElementById(targetId);
+      if (!el) return;
+      var text = el.innerText;
+
+      var temp = document.createElement("textarea");
+      temp.value = text;
+      temp.setAttribute("readonly", "");
+      temp.style.position = "absolute";
+      temp.style.left = "-9999px";
+      document.body.appendChild(temp);
+      temp.select();
+
+      try {
+        document.execCommand("copy");
+        btn.classList.add("copied");
+        btn.textContent = "Copied";
+        setTimeout(function () {
+          btn.classList.remove("copied");
+          btn.textContent = "Copy";
+        }, 1200);
+      } catch (err) {
+        btn.textContent = "Error";
+        setTimeout(function () {
+          btn.textContent = "Copy";
+        }, 1200);
+      } finally {
+        document.body.removeChild(temp);
+      }
+    }
+
+    document.addEventListener("DOMContentLoaded", function () {
+      var form = document.getElementById("addSeqForm");
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        var agent = sanitizeId(document.getElementById("inAgent").value);
+        var seqClass = sanitizeId(document.getElementById("inClass").value);
+        var inst = sanitizeId(document.getElementById("inInst").value);
+        var mode = document.getElementById("inMode").value;
+
+        if (!agent || !seqClass || !inst) return;
+
+        sequences.push({ agent: agent, seqClass: seqClass, inst: inst, mode: mode });
+        document.getElementById("inAgent").value = "";
+        document.getElementById("inClass").value = "";
+        document.getElementById("inInst").value = "";
+        renderAll();
+      });
+
+      var resetBtn = document.getElementById("resetBtn");
+      resetBtn.addEventListener("click", function () {
+        sequences = DEFAULT_SEQUENCES.map(function (item) {
+          return { agent: item.agent, seqClass: item.seqClass, inst: item.inst, mode: item.mode };
+        });
+        renderAll();
+      });
+
+      var copyButtons = document.querySelectorAll(".copy-btn");
+      copyButtons.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          copyElementText(btn.getAttribute("data-target"), btn);
+        });
+      });
+
+      renderAll();
+    });
+  </script>
+</body>
+</html>
