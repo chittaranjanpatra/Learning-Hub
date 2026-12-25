@@ -1,0 +1,1104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UVM Pack Bit-Order Visualizer — my_object (120 bits)</title>
+  <style>
+    /* =====================================================================
+       Design Tokens: GitHub Dark Theme (Zero External Dependencies)
+       ===================================================================== */
+    :root {
+      --bg: #0d1117;
+      --panel: #161b22;
+      --elev: #1c222b;
+      --border: #30363d;
+      --border-hi: #484f58;
+      --text: #e6edf3;
+      --muted: #8b949e;
+
+      /* Field Colors */
+      --c-value: #58a6ff;
+      --c-colors: #bc8cff;
+      --c-data: #2dd4bf;
+      --c-addr: #f0883e;
+      --c-tmp-addr: #3fb950;
+      --c-tmp-data: #56d364;
+      --c-pad: #ff7b72;
+
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    /* Strict Single-Viewport Lock */
+    html, body {
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Custom subtle scrollbars for inner containers only */
+    .scroll-inner {
+      scrollbar-width: thin;
+      scrollbar-color: #30363d #0d1117;
+    }
+    .scroll-inner::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .scroll-inner::-webkit-scrollbar-track {
+      background: #0d1117;
+    }
+    .scroll-inner::-webkit-scrollbar-thumb {
+      background: #30363d;
+      border-radius: 3px;
+    }
+
+    /* 1. Compact Header Bar */
+    header {
+      height: 48px;
+      flex-shrink: 0;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .title-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .logo {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--c-value);
+      background: rgba(88, 166, 255, 0.14);
+      border: 1px solid rgba(88, 166, 255, 0.45);
+      padding: 3px 7px;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+
+    header h1 {
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .seg {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+    .seg-btn:hover {
+      color: var(--text);
+    }
+    .seg-btn.active {
+      background: var(--elev);
+      color: var(--c-value);
+      box-shadow: inset 0 0 0 1px rgba(88, 166, 255, 0.45);
+    }
+    .seg-btn.active.endian-big {
+      color: var(--c-addr);
+      box-shadow: inset 0 0 0 1px rgba(240, 136, 62, 0.5);
+    }
+    .seg-btn.active.endian-little {
+      color: var(--c-data);
+      box-shadow: inset 0 0 0 1px rgba(45, 212, 191, 0.5);
+    }
+
+    .rand-btn {
+      background: rgba(88, 166, 255, 0.14);
+      border: 1px solid rgba(88, 166, 255, 0.45);
+      color: var(--c-value);
+      font-family: var(--sans);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.12s ease;
+    }
+    .rand-btn:hover {
+      background: rgba(88, 166, 255, 0.24);
+    }
+
+    /* Main Content Stack */
+    main {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      padding: 10px 14px;
+      gap: 10px;
+      overflow: hidden;
+    }
+
+    .section-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+
+    .section-card.grow {
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .sec-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+
+    .sec-head code {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text);
+      text-transform: none;
+      letter-spacing: 0;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    /* 2. Top Row: Sequence Item Field Cards */
+    .fields-row {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .f-card {
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      border-radius: 7px;
+      padding: 7px 9px;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .f-card:hover {
+      transform: translateY(-1px);
+    }
+
+    .f-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .f-name {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .f-bits {
+      font-family: var(--mono);
+      font-size: 9.5px;
+      color: var(--muted);
+      background: var(--elev);
+      border: 1px solid var(--border);
+      padding: 1px 4px;
+      border-radius: 4px;
+      flex-shrink: 0;
+    }
+
+    .f-type {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .f-val {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text);
+      margin-top: 1px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* 3. Middle Section: Normal Field Order Bit [0] -> Bit [119] Ribbon */
+    .ribbon-grid {
+      display: grid;
+      grid-template-columns: 32fr 32fr 32fr 8fr 8fr 8fr;
+      gap: 4px;
+    }
+
+    .ribbon-seg {
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 6px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      text-align: center;
+      transition: opacity 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+      overflow: hidden;
+      min-width: 0;
+    }
+
+    .r-range {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .r-name {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    .r-hex {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text);
+      background: var(--elev);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    /* 4. Bottom Section: Dynamic Packed Output */
+    .output-body {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding-right: 2px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* pack() -> bits grid */
+    .bits-groups {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .bit-grp {
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      border-radius: 7px;
+      padding: 6px 8px;
+      cursor: pointer;
+      transition: opacity 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .bit-grp-head {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      margin-bottom: 5px;
+    }
+
+    .bits-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2px;
+    }
+
+    .bit-box {
+      width: 24px;
+      height: 26px;
+      border-radius: 4px;
+      background: var(--elev);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--mono);
+      line-height: 1;
+    }
+
+    .bit-box .b-idx {
+      font-size: 7.5px;
+      color: var(--muted);
+    }
+
+    .bit-box .b-val {
+      font-size: 11px;
+      font-weight: 700;
+      margin-top: 1px;
+    }
+
+    .bit-box.is-zero .b-val {
+      color: var(--muted);
+    }
+
+    /* pack_bytes() -> 15 bytes grid */
+    .bytes-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .byte-box {
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 6px;
+      text-align: center;
+      cursor: pointer;
+      transition: opacity 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+    }
+    .byte-box:hover {
+      transform: translateY(-1px);
+    }
+
+    .byte-idx {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .byte-hex {
+      font-family: var(--mono);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+      margin: 2px 0;
+    }
+
+    .byte-src {
+      font-family: var(--mono);
+      font-size: 9.5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* pack_ints() -> 4 x 32-bit word boxes */
+    .ints-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      height: 100%;
+      align-content: start;
+    }
+
+    .int-box {
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: opacity 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .int-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+
+    .int-val {
+      font-family: var(--mono);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+      text-align: center;
+      background: var(--elev);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 4px;
+    }
+
+    .int-bytes {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 4px;
+    }
+
+    .ib {
+      border-radius: 5px;
+      border: 1.5px solid var(--border);
+      background: var(--panel);
+      padding: 5px 2px;
+      text-align: center;
+      font-family: var(--mono);
+      cursor: pointer;
+      transition: opacity 0.15s ease, box-shadow 0.15s ease;
+      overflow: hidden;
+    }
+
+    .ib-hex {
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+
+    .ib-lbl {
+      font-size: 8.5px;
+      color: var(--muted);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ib.pad-byte {
+      border: 1.5px dashed var(--c-pad);
+      background: rgba(255, 123, 114, 0.12);
+      color: var(--c-pad);
+    }
+
+    /* Linked Highlight / Dim */
+    .dimmed {
+      opacity: 0.25 !important;
+    }
+
+    .highlighted {
+      opacity: 1 !important;
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.55), 0 0 12px rgba(255, 255, 255, 0.14);
+      position: relative;
+      z-index: 2;
+    }
+
+    /* 5. Bottom Status Bar (1 line) */
+    footer {
+      height: 36px;
+      flex-shrink: 0;
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+
+    .status-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+      flex-shrink: 0;
+    }
+
+    .return-pill {
+      background: var(--bg);
+      border: 1px solid var(--border-hi);
+      color: var(--c-value);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 960px) {
+      header {
+        height: auto;
+        padding: 8px 12px;
+        flex-wrap: wrap;
+      }
+      .fields-row {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .bytes-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .ints-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .bits-groups {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 1. Compact Header Bar -->
+  <header>
+    <div class="title-group">
+      <span class="logo">UVM</span>
+      <h1>UVM Pack Bit-Order Visualizer — my_object (120 bits)</h1>
+    </div>
+
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Pack mode">
+        <button type="button" class="seg-btn active" data-mode="bits">pack() [bits]</button>
+        <button type="button" class="seg-btn" data-mode="bytes">pack_bytes() [bytes]</button>
+        <button type="button" class="seg-btn" data-mode="ints">pack_ints() [ints]</button>
+      </div>
+
+      <div class="seg" role="group" aria-label="Endianness">
+        <button type="button" class="seg-btn active endian-big" id="btnBig">big_endian = 1 (MSB first)</button>
+        <button type="button" class="seg-btn" id="btnLittle">big_endian = 0 (LSB first)</button>
+      </div>
+
+      <button type="button" class="rand-btn" id="btnRand">&#8635; Randomize Values</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- 2. Top Row: my_object Sequence Item Fields -->
+    <section class="section-card">
+      <div class="sec-head">
+        <span>Sequence Item Fields: <code>my_object</code> (normal declaration order)</span>
+        <span>6 fields &bull; 120 bits total</span>
+      </div>
+      <div class="fields-row" id="fieldsRow"></div>
+    </section>
+
+    <!-- 3. Middle Section: Normal Field Order Bit [0] -> Bit [119] -->
+    <section class="section-card">
+      <div class="sec-head">
+        <span>Normal Field Order: Bit [0] &rarr; Bit [119]</span>
+        <span>MSB-to-LSB human reading order</span>
+      </div>
+      <div class="ribbon-grid" id="ribbonGrid"></div>
+    </section>
+
+    <!-- 4. Bottom Section: Dynamic Packed Output -->
+    <section class="section-card grow">
+      <div class="sec-head">
+        <span id="outTitle">Packed Output After Calling <code>obj.pack(packed_data_bits)</code></span>
+        <span id="outMeta" style="font-family: var(--mono); text-transform: none; color: var(--c-addr);">big_endian = 1 (MSB first)</span>
+      </div>
+      <div class="output-body scroll-inner" id="outputBody"></div>
+    </section>
+  </main>
+
+  <!-- 5. Bottom Status Bar (1 line) -->
+  <footer>
+    <div class="status-left">
+      <span class="status-dot" id="statusDot"></span>
+      <span id="statusText">Hover or click any field to highlight it across the cards, Bit [0..119] ribbon, and packed output.</span>
+    </div>
+    <div class="return-pill" id="returnPill">bits=120 | bytes=15 | ints=4</div>
+  </footer>
+
+  <script>
+    (function () {
+      var COLOR_ENUM = ["RED", "GREEN", "BLUE"];
+
+      // Field metadata in exact my_object declaration order
+      var FIELDS = [
+        { id: "value",    name: "value",        type: "int",        bits: 32, range: "0..31",    color: "#58a6ff" },
+        { id: "colors",   name: "colors",       type: "enum",       bits: 32, range: "32..63",   color: "#bc8cff" },
+        { id: "data",     name: "data[0..3]",   type: "byte[4]",    bits: 32, range: "64..95",   color: "#2dd4bf" },
+        { id: "addr",     name: "addr",         type: "bit[7:0]",   bits: 8,  range: "96..103",  color: "#f0883e" },
+        { id: "tmp_addr", name: "tmp.tmp_addr", type: "bit[7:0]",   bits: 8,  range: "104..111", color: "#3fb950" },
+        { id: "tmp_data", name: "tmp.tmp_data", type: "bit[7:0]",   bits: 8,  range: "112..119", color: "#56d364" }
+      ];
+
+      // Initial sample values matching prompt
+      var state = {
+        mode: "bits",       // "bits" | "bytes" | "ints"
+        bigEndian: true,    // true = 1 (MSB first), false = 0 (LSB first)
+        pinnedField: null,
+        hoveredField: null,
+        customStatus: null,
+        obj: {
+          value: 0x12345678,
+          colors: 1, // GREEN
+          data: [0xAA, 0xBB, 0xCC, 0xDD],
+          addr: 0xA5,
+          tmp_addr: 0x5A,
+          tmp_data: 0x3C
+        }
+      };
+
+      function hex(n, width) {
+        return (n >>> 0).toString(16).toUpperCase().padStart(width, "0");
+      }
+
+      function randByte() {
+        return Math.floor(Math.random() * 256);
+      }
+
+      function randomizeValues() {
+        state.obj.value = ((randByte() << 24) | (randByte() << 16) | (randByte() << 8) | randByte()) >>> 0;
+        state.obj.colors = Math.floor(Math.random() * 3);
+        state.obj.data = [randByte(), randByte(), randByte(), randByte()];
+        state.obj.addr = randByte();
+        state.obj.tmp_addr = randByte();
+        state.obj.tmp_data = randByte();
+        renderAll();
+      }
+
+      function intToBytes(val, bigEndian) {
+        var b0 = (val >>> 24) & 0xff;
+        var b1 = (val >>> 16) & 0xff;
+        var b2 = (val >>> 8) & 0xff;
+        var b3 = val & 0xff;
+        return bigEndian ? [b0, b1, b2, b3] : [b3, b2, b1, b0];
+      }
+
+      function getFieldHumanHex(id) {
+        var o = state.obj;
+        if (id === "value") return "0x" + hex(o.value, 8);
+        if (id === "colors") return COLOR_ENUM[o.colors] + " = 0x" + hex(o.colors, 8);
+        if (id === "data") return o.data.map(function (b) { return hex(b, 2); }).join(", ");
+        if (id === "addr") return "0x" + hex(o.addr, 2);
+        if (id === "tmp_addr") return "0x" + hex(o.tmp_addr, 2);
+        return "0x" + hex(o.tmp_data, 2);
+      }
+
+      function getFieldRibbonHex(id) {
+        var o = state.obj;
+        if (id === "value") {
+          return intToBytes(o.value, true).map(function (b) { return hex(b, 2); }).join(" ");
+        }
+        if (id === "colors") {
+          return intToBytes(o.colors, true).map(function (b) { return hex(b, 2); }).join(" ");
+        }
+        if (id === "data") {
+          return o.data.map(function (b) { return hex(b, 2); }).join(" ");
+        }
+        if (id === "addr") return hex(o.addr, 2);
+        if (id === "tmp_addr") return hex(o.tmp_addr, 2);
+        return hex(o.tmp_data, 2);
+      }
+
+      function computePackedBytes(bigEndian) {
+        var list = [];
+        var i;
+
+        // value (32b -> 4 bytes)
+        var vb = intToBytes(state.obj.value, bigEndian);
+        for (i = 0; i < 4; i++) {
+          list.push({ val: vb[i], fieldId: "value", label: "value[" + (bigEndian ? (3 - i) : i) + "]", color: "#58a6ff" });
+        }
+
+        // colors (32b -> 4 bytes)
+        var cb = intToBytes(state.obj.colors, bigEndian);
+        for (i = 0; i < 4; i++) {
+          list.push({ val: cb[i], fieldId: "colors", label: "colors[" + (bigEndian ? (3 - i) : i) + "]", color: "#bc8cff" });
+        }
+
+        // data[0..3] (each element is 1 byte)
+        for (i = 0; i < 4; i++) {
+          list.push({ val: state.obj.data[i], fieldId: "data", label: "data[" + i + "]", color: "#2dd4bf" });
+        }
+
+        // addr (8b -> 1 byte)
+        list.push({ val: state.obj.addr, fieldId: "addr", label: "addr", color: "#f0883e" });
+
+        // tmp.tmp_addr (8b -> 1 byte)
+        list.push({ val: state.obj.tmp_addr, fieldId: "tmp_addr", label: "tmp_addr", color: "#3fb950" });
+
+        // tmp.tmp_data (8b -> 1 byte)
+        list.push({ val: state.obj.tmp_data, fieldId: "tmp_data", label: "tmp_data", color: "#56d364" });
+
+        return list;
+      }
+
+      function fieldBytesToBits(bytes, bigEndian) {
+        var bits = [];
+        for (var i = 0; i < bytes.length; i++) {
+          var b = bytes[i].val;
+          if (bigEndian) {
+            for (var k = 7; k >= 0; k--) bits.push((b >>> k) & 1);
+          } else {
+            for (var kL = 0; kL <= 7; kL++) bits.push((b >>> kL) & 1);
+          }
+        }
+        return bits;
+      }
+
+      function getActiveField() {
+        return state.hoveredField || state.pinnedField;
+      }
+
+      function applyHighlights() {
+        var active = getActiveField();
+        var targets = document.querySelectorAll("[data-fid]");
+        targets.forEach(function (el) {
+          var fid = el.getAttribute("data-fid");
+          if (!active) {
+            el.classList.remove("dimmed", "highlighted");
+          } else if (fid === active) {
+            el.classList.add("highlighted");
+            el.classList.remove("dimmed");
+          } else {
+            el.classList.add("dimmed");
+            el.classList.remove("highlighted");
+          }
+        });
+
+        // Update status bar
+        var dot = document.getElementById("statusDot");
+        var txt = document.getElementById("statusText");
+        if (state.customStatus) {
+          dot.style.background = state.customStatus.color;
+          txt.textContent = state.customStatus.text;
+        } else if (active) {
+          var f = FIELDS.find(function (x) { return x.id === active; });
+          if (f) {
+            dot.style.background = f.color;
+            txt.textContent = f.name + " (" + f.type + ", " + f.bits + "b)  |  Normal bits [" + f.range + "]  |  Value: " + getFieldHumanHex(f.id) + "  |  " + (state.bigEndian ? "big_endian=1 (MSB first)" : "big_endian=0 (LSB first)");
+          } else if (active === "pad") {
+            dot.style.background = "#ff7b72";
+            txt.textContent = "00 (zero-pad)  |  8-bit alignment padding in packed_data_ints[3] (bits 120..127) to complete 4 × 32-bit words (128 bits total)";
+          }
+        } else {
+          dot.style.background = "#8b949e";
+          txt.textContent = "Hover or click any field to highlight it across the cards, Bit [0..119] ribbon, and packed output.";
+        }
+      }
+
+      function attachInteractions(el, fieldId, customInfo) {
+        el.setAttribute("data-fid", fieldId);
+        el.addEventListener("mouseenter", function () {
+          state.hoveredField = fieldId;
+          state.customStatus = customInfo || null;
+          applyHighlights();
+        });
+        el.addEventListener("mouseleave", function () {
+          state.hoveredField = null;
+          state.customStatus = null;
+          applyHighlights();
+        });
+        el.addEventListener("click", function () {
+          state.pinnedField = (state.pinnedField === fieldId) ? null : fieldId;
+          applyHighlights();
+        });
+      }
+
+      // Render Top Row Field Cards
+      function renderFieldsRow() {
+        var row = document.getElementById("fieldsRow");
+        row.innerHTML = "";
+        FIELDS.forEach(function (f) {
+          var card = document.createElement("div");
+          card.className = "f-card";
+          card.style.borderColor = f.color + "88";
+          card.style.background = f.color + "10";
+          card.innerHTML =
+            '<div class="f-card-top">' +
+              '<span class="f-name" style="color:' + f.color + '">' + f.name + '</span>' +
+              '<span class="f-bits">' + f.bits + 'b</span>' +
+            '</div>' +
+            '<div class="f-type">' + f.type + '</div>' +
+            '<div class="f-val">' + getFieldHumanHex(f.id) + '</div>';
+          attachInteractions(card, f.id);
+          row.appendChild(card);
+        });
+      }
+
+      // Render Middle Normal Bit [0..119] Ribbon
+      function renderRibbon() {
+        var grid = document.getElementById("ribbonGrid");
+        grid.innerHTML = "";
+        FIELDS.forEach(function (f) {
+          var seg = document.createElement("div");
+          seg.className = "ribbon-seg";
+          seg.style.borderColor = f.color + "99";
+          seg.style.background = f.color + "14";
+          seg.innerHTML =
+            '<span class="r-range">[' + f.range + ']</span>' +
+            '<span class="r-name" style="color:' + f.color + '">' + f.name + '</span>' +
+            '<span class="r-hex">' + getFieldRibbonHex(f.id) + '</span>';
+          attachInteractions(seg, f.id);
+          grid.appendChild(seg);
+        });
+      }
+
+      // Render Output: pack() [bits]
+      function renderBitsOutput(container, packedBytes) {
+        var wrap = document.createElement("div");
+        wrap.className = "bits-groups";
+
+        var bitCursor = 0;
+        FIELDS.forEach(function (f) {
+          var fBytes = packedBytes.filter(function (b) { return b.fieldId === f.id; });
+          var fBits = fieldBytesToBits(fBytes, state.bigEndian);
+
+          var grp = document.createElement("div");
+          grp.className = "bit-grp";
+          grp.style.borderColor = f.color + "77";
+          grp.style.background = f.color + "0d";
+
+          grp.innerHTML =
+            '<div class="bit-grp-head">' +
+              '<span style="color:' + f.color + '; font-weight:700;">' + f.name + ' (' + f.bits + 'b)</span>' +
+              '<span style="color:var(--muted);">[' + bitCursor + '..' + (bitCursor + fBits.length - 1) + ']</span>' +
+            '</div>';
+
+          var bw = document.createElement("div");
+          bw.className = "bits-wrap";
+          for (var i = 0; i < fBits.length; i++) {
+            var bitIdx = bitCursor + i;
+            var val = fBits[i];
+            var box = document.createElement("div");
+            box.className = "bit-box" + (val === 0 ? " is-zero" : "");
+            if (val === 1) {
+              box.style.borderColor = f.color + "99";
+              box.style.color = f.color;
+              box.style.background = f.color + "1c";
+            }
+            box.innerHTML = '<span class="b-idx">' + bitIdx + '</span><span class="b-val">' + val + '</span>';
+            bw.appendChild(box);
+          }
+
+          grp.appendChild(bw);
+          attachInteractions(grp, f.id);
+          wrap.appendChild(grp);
+          bitCursor += fBits.length;
+        });
+
+        container.appendChild(wrap);
+      }
+
+      // Render Output: pack_bytes() [bytes]
+      function renderBytesOutput(container, packedBytes) {
+        var grid = document.createElement("div");
+        grid.className = "bytes-grid";
+
+        packedBytes.forEach(function (b, idx) {
+          var box = document.createElement("div");
+          box.className = "byte-box";
+          box.style.borderColor = b.color + "99";
+          box.style.background = b.color + "12";
+          box.innerHTML =
+            '<div class="byte-idx">[' + idx + ']</div>' +
+            '<div class="byte-hex">0x' + hex(b.val, 2) + '</div>' +
+            '<div class="byte-src" style="color:' + b.color + '">' + b.label + '</div>';
+
+          attachInteractions(box, b.fieldId, {
+            color: b.color,
+            text: "packed_data_bytes[" + idx + "] = 0x" + hex(b.val, 2) + "  |  from " + b.label + "  |  " + (state.bigEndian ? "big_endian=1 (MSB first)" : "big_endian=0 (LSB first)")
+          });
+          grid.appendChild(box);
+        });
+
+        container.appendChild(grid);
+      }
+
+      // Render Output: pack_ints() [ints]
+      function renderIntsOutput(container, packedBytes) {
+        var grid = document.createElement("div");
+        grid.className = "ints-grid";
+
+        for (var w = 0; w < 4; w++) {
+          var slice = [];
+          for (var j = 0; j < 4; j++) {
+            var bi = w * 4 + j;
+            if (bi < packedBytes.length) {
+              slice.push(packedBytes[bi]);
+            } else {
+              slice.push({ val: 0x00, fieldId: "pad", label: "ZERO PAD", color: "#ff7b72", isPad: true });
+            }
+          }
+
+          var word = ((slice[0].val << 24) | (slice[1].val << 16) | (slice[2].val << 8) | slice[3].val) >>> 0;
+
+          var box = document.createElement("div");
+          box.className = "int-box";
+          box.style.borderColor = (w === 3) ? "rgba(255, 123, 114, 0.45)" : "var(--border-hi)";
+
+          var top = document.createElement("div");
+          top.className = "int-top";
+          top.innerHTML =
+            '<span style="font-weight:700;">packed_data_ints[' + w + ']</span>' +
+            '<span style="color:' + (w === 3 ? "var(--c-pad)" : "var(--muted)") + ';">' + (w === 3 ? "24b + 8b pad" : "32b full") + '</span>';
+          box.appendChild(top);
+
+          var valDiv = document.createElement("div");
+          valDiv.className = "int-val";
+          valDiv.textContent = "0x" + hex(word, 8);
+          box.appendChild(valDiv);
+
+          var bytesRow = document.createElement("div");
+          bytesRow.className = "int-bytes";
+          slice.forEach(function (sb) {
+            var ib = document.createElement("div");
+            if (sb.isPad) {
+              ib.className = "ib pad-byte";
+              ib.innerHTML = '<div class="ib-hex">00</div><div class="ib-lbl">PAD</div>';
+              attachInteractions(ib, "pad");
+            } else {
+              ib.className = "ib";
+              ib.style.borderColor = sb.color + "88";
+              ib.style.background = sb.color + "14";
+              ib.innerHTML =
+                '<div class="ib-hex" style="color:' + sb.color + '">' + hex(sb.val, 2) + '</div>' +
+                '<div class="ib-lbl">' + sb.label + '</div>';
+              attachInteractions(ib, sb.fieldId);
+            }
+            bytesRow.appendChild(ib);
+          });
+          box.appendChild(bytesRow);
+          grid.appendChild(box);
+        }
+
+        container.appendChild(grid);
+      }
+
+      // Main Render
+      function renderAll() {
+        var packedBytes = computePackedBytes(state.bigEndian);
+
+        renderFieldsRow();
+        renderRibbon();
+
+        var outTitle = document.getElementById("outTitle");
+        var outMeta = document.getElementById("outMeta");
+        var outBody = document.getElementById("outputBody");
+        outBody.innerHTML = "";
+
+        outMeta.textContent = state.bigEndian ? "big_endian = 1 (MSB first)" : "big_endian = 0 (LSB first)";
+        outMeta.style.color = state.bigEndian ? "var(--c-addr)" : "var(--c-data)";
+
+        if (state.mode === "bits") {
+          outTitle.innerHTML = 'Packed Output After Calling <code>obj.pack(packed_data_bits)</code>';
+          renderBitsOutput(outBody, packedBytes);
+        } else if (state.mode === "bytes") {
+          outTitle.innerHTML = 'Packed Output After Calling <code>obj.pack_bytes(packed_data_bytes)</code>';
+          renderBytesOutput(outBody, packedBytes);
+        } else {
+          outTitle.innerHTML = 'Packed Output After Calling <code>obj.pack_ints(packed_data_ints)</code>';
+          renderIntsOutput(outBody, packedBytes);
+        }
+
+        // Toggle active buttons
+        document.querySelectorAll("[data-mode]").forEach(function (btn) {
+          btn.classList.toggle("active", btn.getAttribute("data-mode") === state.mode);
+        });
+        document.getElementById("btnBig").className = "seg-btn" + (state.bigEndian ? " active endian-big" : "");
+        document.getElementById("btnLittle").className = "seg-btn" + (!state.bigEndian ? " active endian-little" : "");
+
+        applyHighlights();
+      }
+
+      // Event Listeners
+      document.querySelectorAll("[data-mode]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          state.mode = btn.getAttribute("data-mode");
+          state.customStatus = null;
+          renderAll();
+        });
+      });
+
+      document.getElementById("btnBig").addEventListener("click", function () {
+        state.bigEndian = true;
+        renderAll();
+      });
+
+      document.getElementById("btnLittle").addEventListener("click", function () {
+        state.bigEndian = false;
+        renderAll();
+      });
+
+      document.getElementById("btnRand").addEventListener("click", randomizeValues);
+
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") {
+          state.pinnedField = null;
+          state.customStatus = null;
+          applyHighlights();
+        }
+      });
+
+      window.addEventListener("load", renderAll);
+    })();
+  </script>
+</body>
+</html>
