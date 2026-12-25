@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SV Coverage Keywords &amp; Exact Syntax | DV-Gym</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* =====================================================================
+       Design Tokens: GitHub Dark Theme (DV-Gym)
+       ===================================================================== */
+    :root {
+      --bg: #0d1117;
+      --panel: #161b22;
+      --elev: #1c222b;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --blue: #58a6ff;
+      --green: #3fb950;
+      --orange: #f0883e;
+      --purple: #bc8cff;
+      --kw: #ff7b72;
+      --st: #a5d6ff;
+      --num: #79c0ff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      height: 100vh;
+      width: 100vw;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    /* Thin dark custom scrollbars */
+    .custom-scroll {
+      scrollbar-width: thin;
+      scrollbar-color: #30363d #0d1117;
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #0d1117;
+    }
+
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #30363d;
+      border-radius: 4px;
+    }
+
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #484f58;
+    }
+
+    /* Code syntax styling */
+    .sv-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: #c9d1d9;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .tok-kw  { color: var(--kw); font-weight: 500; }
+    .tok-ty  { color: var(--purple); }
+    .tok-st  { color: var(--st); }
+    .tok-cm  { color: var(--muted); font-style: italic; }
+    .tok-num { color: var(--num); }
+    .tok-op  { color: var(--orange); }
+    .tok-fn  { color: #d2a8ff; }
+  </style>
+</head>
+<body class="flex flex-col bg-[#0d1117] text-[#e6edf3]">
+
+  <!-- =====================================================================
+       Top Header Bar (Single-Row, Compact)
+       ===================================================================== -->
+  <header class="shrink-0 h-14 bg-[#161b22] border-b border-[#30363d] px-3 sm:px-4 flex items-center justify-between gap-3">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <!-- Mobile sidebar toggle button -->
+      <button
+        id="mobileMenuBtn"
+        type="button"
+        aria-label="Toggle navigation sidebar"
+        class="md:hidden p-2 rounded-lg border border-[#30363d] bg-[#1c222b] text-[#e6edf3] hover:border-[#58a6ff] transition-colors shrink-0"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+      </button>
+
+      <div class="w-7 h-7 rounded-lg bg-[#f0883e]/15 border border-[#f0883e]/40 flex items-center justify-center text-[#f0883e] font-bold text-xs shrink-0">
+        SV
+      </div>
+      <div class="min-w-0">
+        <h1 class="text-sm sm:text-[15px] font-bold tracking-tight truncate">
+          DV-Gym <span class="text-[#8b949e] font-normal">&bull;</span>
+          <span class="text-[#f0883e]">Functional Coverage</span> Cheat Sheet
+        </h1>
+      </div>
+    </div>
+
+    <!-- Live Search Input -->
+    <div class="flex items-center gap-2 w-44 sm:w-72 md:w-80 shrink-0">
+      <div class="relative w-full">
+        <svg class="w-3.5 h-3.5 text-[#8b949e] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z" />
+        </svg>
+        <input
+          id="searchInput"
+          type="text"
+          placeholder="Search keyword, syntax, desc..."
+          class="w-full pl-8 pr-8 py-1.5 text-xs sm:text-[13px] bg-[#0d1117] border border-[#30363d] rounded-lg text-[#e6edf3] placeholder-[#8b949e] focus:outline-none focus:border-[#58a6ff] focus:ring-1 focus:ring-[#58a6ff]/40 transition"
+        />
+        <button
+          id="clearSearchBtn"
+          type="button"
+          title="Clear search"
+          class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-[#8b949e] hover:text-[#e6edf3] text-xs px-1"
+        >
+          &times;
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- =====================================================================
+       Main Split Workspace (Sidebar + Independently Scrollable Content)
+       ===================================================================== -->
+  <div class="flex-1 min-h-0 flex relative overflow-hidden">
+
+    <!-- Mobile Backdrop -->
+    <div
+      id="sidebarBackdrop"
+      class="hidden md:hidden fixed inset-0 bg-black/60 z-20"
+    ></div>
+
+    <!-- Left-Hand Searchable Navigation Sidebar -->
+    <aside
+      id="sidebar"
+      class="fixed md:static inset-y-0 left-0 z-30 w-64 md:w-64 lg:w-72 bg-[#161b22] border-r border-[#30363d] flex flex-col transform -translate-x-full md:translate-x-0 transition-transform duration-200 ease-out shrink-0 h-full"
+    >
+      <div class="px-3.5 py-3 border-b border-[#30363d] flex items-center justify-between shrink-0">
+        <span class="text-[11px] font-semibold uppercase tracking-wider text-[#8b949e]">
+          Categories (7)
+        </span>
+        <span
+          id="totalBadge"
+          class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#1c222b] border border-[#30363d] text-[#58a6ff]"
+        >
+          40 items
+        </span>
+      </div>
+
+      <!-- Category Jump Links -->
+      <nav id="sidebarNav" class="flex-1 min-h-0 overflow-y-auto custom-scroll p-2.5 space-y-1">
+        <!-- Populated dynamically by JS -->
+      </nav>
+
+      <!-- Sidebar Footer Quick Tip -->
+      <div class="p-3 border-t border-[#30363d] bg-[#0d1117]/40 text-[11px] text-[#8b949e] shrink-0">
+        Tip: Press <kbd class="px-1.5 py-0.5 rounded bg-[#1c222b] border border-[#30363d] text-[#e6edf3] font-mono text-[10px]">/</kbd> to focus search.
+      </div>
+    </aside>
+
+    <!-- Right-Hand Independently Scrollable Content Panel -->
+    <main id="contentPanel" class="flex-1 min-h-0 overflow-y-auto custom-scroll flex flex-col">
+      <div class="flex-1 p-4 sm:p-5 lg:p-6 max-w-6xl w-full mx-auto space-y-6">
+
+        <!-- Intro / Stats Strip -->
+        <div class="rounded-xl bg-[#161b22] border border-[#30363d] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-semibold text-[#e6edf3]">
+              SystemVerilog Functional Coverage Reference
+            </h2>
+            <p class="text-xs sm:text-[13px] text-[#8b949e] mt-0.5">
+              All 7 categories of covergroup keywords, bins, transitions, cross filters, options, and built-in methods with one-click copy.
+            </p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span id="matchCounter" class="text-xs font-medium px-2.5 py-1 rounded-lg bg-[#1c222b] border border-[#30363d] text-[#8b949e]">
+              Showing 40 of 40
+            </span>
+          </div>
+        </div>
+
+        <!-- Dynamic Categories Container -->
+        <div id="categoriesContainer" class="space-y-6">
+          <!-- Populated dynamically by JS -->
+        </div>
+
+        <!-- Empty Search State -->
+        <div
+          id="emptyState"
+          class="hidden rounded-xl bg-[#161b22] border border-[#30363d] p-8 text-center"
+        >
+          <p class="text-sm font-semibold text-[#e6edf3]">No matching keywords found</p>
+          <p class="text-xs text-[#8b949e] mt-1">
+            Try searching for <code class="text-[#58a6ff]">bins</code>, <code class="text-[#58a6ff]">cross</code>, <code class="text-[#58a6ff]">sample</code>, or <code class="text-[#58a6ff]">wildcard</code>.
+          </p>
+          <button
+            id="resetSearchBtn"
+            type="button"
+            class="mt-4 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#1c222b] border border-[#30363d] text-[#e6edf3] hover:border-[#58a6ff] transition"
+          >
+            Clear search filter
+          </button>
+        </div>
+
+      </div>
+
+      <!-- Footer -->
+      <footer class="shrink-0 mt-6 border-t border-[#30363d] bg-[#161b22]/80 px-4 py-3 text-center text-xs text-[#8b949e]">
+        DV-Gym &bull; SystemVerilog Functional Coverage Reference
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    /* =====================================================================
+       Data: All 7 Categories of SystemVerilog Functional Coverage Keywords
+       ===================================================================== */
+    var CATEGORIES = [
+      {
+        id: "cat-1",
+        num: "01",
+        title: "Covergroup Declaration & Instantiation",
+        accent: "#58a6ff",
+        badgeClass: "bg-[#58a6ff]/15 text-[#58a6ff] border-[#58a6ff]/35",
+        desc: "Defines the coverage container, optional arguments, and how it is instantiated (standalone or embedded).",
+        items: [
+          {
+            name: "covergroup ... endgroup",
+            syntax: "covergroup cg_name(input int a) @(posedge clk); ... endgroup",
+            desc: "Declares a reusable coverage model; accepts arguments and an optional sampling event."
+          },
+          {
+            name: "Embedded covergroup",
+            syntax: "class my_cov; covergroup cg; ... endgroup function new(); cg = new(); endfunction endclass",
+            desc: "Declares a covergroup directly inside a class; instance name is implicitly the covergroup name (cg)."
+          },
+          {
+            name: "new() (Instantiation)",
+            syntax: "cg_name cg_inst = new(8);",
+            desc: "Allocates and initializes a covergroup instance (must be called before sampling)."
+          },
+          {
+            name: "with function sample(...)",
+            syntax: "covergroup cg with function sample(bit [3:0] addr, bit wr);",
+            desc: "Lets you pass values directly into cg.sample(addr, wr) instead of referencing class/module variables."
+          }
+        ]
+      },
+      {
+        id: "cat-2",
+        num: "02",
+        title: "Sampling Triggers & Control",
+        accent: "#3fb950",
+        badgeClass: "bg-[#3fb950]/15 text-[#3fb950] border-[#3fb950]/35",
+        desc: "Controls when coverage is sampled and how sampling is gated during simulation.",
+        items: [
+          {
+            name: "@(event)",
+            syntax: "covergroup cg @(posedge clk);",
+            desc: "Automatically samples the covergroup whenever the specified clock edge or event fires."
+          },
+          {
+            name: "cg.sample()",
+            syntax: "cg_inst.sample();",
+            desc: "Manually triggers sampling at a specific point (standard in UVM uvm_subscriber::write())."
+          },
+          {
+            name: "cg.start() / cg.stop()",
+            syntax: "cg_inst.stop(); /* ... */ cg_inst.start();",
+            desc: "Temporarily pauses and resumes coverage collection for a covergroup instance."
+          },
+          {
+            name: "iff (condition)",
+            syntax: "cp_req: coverpoint req iff (rst_n && valid);",
+            desc: "Gates sampling so the coverpoint (or cross/option) is only sampled when the expression is true."
+          }
+        ]
+      },
+      {
+        id: "cat-3",
+        num: "03",
+        title: "Coverpoints",
+        accent: "#bc8cff",
+        badgeClass: "bg-[#bc8cff]/15 text-[#bc8cff] border-[#bc8cff]/35",
+        desc: "Defines the individual variables, concatenated signals, or expressions you want to track.",
+        items: [
+          {
+            name: "coverpoint (Basic)",
+            syntax: "cp_addr: coverpoint tx.addr;",
+            desc: "Tracks values of a variable/expression using automatic bins (up to auto_bin_max, default 64)."
+          },
+          {
+            name: "Expression coverpoint",
+            syntax: "cp_op: coverpoint {tx.wr_en, tx.rd_en} { ... }",
+            desc: "Tracks concatenated signals or expressions directly without needing a temporary variable."
+          },
+          {
+            name: "Named coverpoint with Bins",
+            syntax: "cp_len: coverpoint tx.len { bins short = {[1:4]}; bins long = {[5:16]}; }",
+            desc: "Replaces default auto-bins with explicit, meaningful bins."
+          },
+          {
+            name: "auto_bin_max",
+            syntax: "option.auto_bin_max = 16;",
+            desc: "Caps the number of automatically created bins for a coverpoint when no explicit bins are defined."
+          }
+        ]
+      },
+      {
+        id: "cat-4",
+        num: "04",
+        title: "Bins (Explicit, Range, Array & Wildcard)",
+        accent: "#f0883e",
+        badgeClass: "bg-[#f0883e]/15 text-[#f0883e] border-[#f0883e]/35",
+        desc: "Groups values into explicit buckets to measure whether specific states, ranges, or bitmasks were hit.",
+        items: [
+          {
+            name: "Single-value bins",
+            syntax: "bins zero = {0};",
+            desc: "Creates one bin that increments when the coverpoint equals 0."
+          },
+          {
+            name: "Multi-value bins",
+            syntax: "bins low = {0, 1, 2, 3};",
+            desc: "Creates one single bin that increments when any of the listed values occur."
+          },
+          {
+            name: "Range bins",
+            syntax: "bins mid = {[4:15]};",
+            desc: "Creates one bin covering the inclusive range 4 through 15."
+          },
+          {
+            name: "Open-ended range",
+            syntax: "bins high = {[16:$]}; / bins neg = {[$:-1]};",
+            desc: "Uses $ to represent the minimum or maximum value of the coverpoint's type."
+          },
+          {
+            name: "Dynamic array bins[]",
+            syntax: "bins all_ids[] = {[0:7]};",
+            desc: "Creates a separate bin for each individual value (0, 1, ..., 7 -> 8 bins)."
+          },
+          {
+            name: "Fixed-size array bins[N]",
+            syntax: "bins bucket[4] = {[0:15]};",
+            desc: "Splits the values evenly across exactly 4 bins ([0:3], [4:7], [8:11], [12:15])."
+          },
+          {
+            name: "wildcard bins",
+            syntax: "wildcard bins odd = {4'b???1};",
+            desc: "Treats ?, x, or z as don't-care bits when matching values (great for bitmasks/opcodes)."
+          }
+        ]
+      },
+      {
+        id: "cat-5",
+        num: "05",
+        title: "Transition, Default, Ignore & Illegal Bins",
+        accent: "#ff7b72",
+        badgeClass: "bg-[#ff7b72]/15 text-[#ff7b72] border-[#ff7b72]/35",
+        desc: "Handles state sequences, repetition operators, unmapped values, excluded bins, and illegal states.",
+        items: [
+          {
+            name: "Simple transition (=>)",
+            syntax: "bins rise = (0 => 1);",
+            desc: "Hits when the coverpoint transitions from 0 to 1 on consecutive samples."
+          },
+          {
+            name: "Multi-step transition",
+            syntax: "bins seq = (0 => 1 => 2 => 0);",
+            desc: "Tracks an exact sequence of values across consecutive samples."
+          },
+          {
+            name: "Consecutive repeat ([*N])",
+            syntax: "bins b2b_4 = (1[*4]);",
+            desc: "Hits when 1 is sampled 4 times in a row; also supports ranges like (1[*2:4])."
+          },
+          {
+            name: "Non-consecutive repeat ([=N])",
+            syntax: "bins hit_3 = (0 => 1[=3] => 2);",
+            desc: "Matches 3 occurrences of 1 (not necessarily back-to-back) before 2."
+          },
+          {
+            name: "Goto repeat ([->N])",
+            syntax: "bins goto_3 = (0 => 1[->3] => 2);",
+            desc: "Like [=N], except the final 1 must occur immediately before 2."
+          },
+          {
+            name: "default bin",
+            syntax: "bins other = default;",
+            desc: "Catches all remaining values not matched by any other bin (excluded from % calculation by default)."
+          },
+          {
+            name: "ignore_bins",
+            syntax: "ignore_bins reserved = {[12:15]};",
+            desc: "Excludes listed values/transitions from coverage tracking and % calculation."
+          },
+          {
+            name: "illegal_bins",
+            syntax: "illegal_bins bad_state = {2'b11};",
+            desc: "Flags a runtime simulator error if the value/transition is ever sampled."
+          }
+        ]
+      },
+      {
+        id: "cat-6",
+        num: "06",
+        title: "Cross Coverage & Filtering",
+        accent: "#d2a8ff",
+        badgeClass: "bg-[#d2a8ff]/15 text-[#d2a8ff] border-[#d2a8ff]/35",
+        desc: "Measures combinations of two or more coverpoints sampled together and filters unreachable pairs.",
+        items: [
+          {
+            name: "cross",
+            syntax: "cx_lvl_op: cross cp_level, cp_op;",
+            desc: "Creates the Cartesian product of all bins in cp_level and cp_op."
+          },
+          {
+            name: "binsof(...)",
+            syntax: "ignore_bins ig = binsof(cp_op.idle);",
+            desc: "Selects all cross bins containing the specified coverpoint bin(s)."
+          },
+          {
+            name: "intersect { ... }",
+            syntax: "bins corner = binsof(cp_level) intersect {0, 8} && binsof(cp_op.wr);",
+            desc: "Filters cross bins to specific coverpoint values combined with && / || / !."
+          },
+          {
+            name: "with (expr)",
+            syntax: "ignore_bins invalid = cx_a_b with (cp_a > cp_b);",
+            desc: "Filters cross bins using an arbitrary boolean expression (SV-2012+)."
+          },
+          {
+            name: "Cross ignore_bins / illegal_bins",
+            syntax: "illegal_bins ovf = binsof(cp_level.full) && binsof(cp_op.wr);",
+            desc: "Excludes or flags specific combinations inside a cross."
+          }
+        ]
+      },
+      {
+        id: "cat-7",
+        num: "07",
+        title: "Options & Built-in Coverage Methods",
+        accent: "#79c0ff",
+        badgeClass: "bg-[#79c0ff]/15 text-[#79c0ff] border-[#79c0ff]/35",
+        desc: "Tunes how coverage is reported, weighted, named, and queried programmatically at runtime.",
+        items: [
+          {
+            name: "option.per_instance",
+            syntax: "option.per_instance = 1;",
+            desc: "Reports coverage separately for each covergroup instance (otherwise merged by type)."
+          },
+          {
+            name: "option.at_least",
+            syntax: "option.at_least = 4;",
+            desc: "Minimum number of hits required before a bin is considered covered (default 1)."
+          },
+          {
+            name: "option.weight",
+            syntax: "option.weight = 0;",
+            desc: "Sets a coverpoint/cross's weight in the overall covergroup % (0 excludes it from the total)."
+          },
+          {
+            name: "option.goal",
+            syntax: "option.goal = 100;",
+            desc: "Target coverage percentage for the covergroup, coverpoint, or cross."
+          },
+          {
+            name: "option.name",
+            syntax: 'option.name = "fifo_cg";',
+            desc: "Assigns a readable instance name in coverage reports and GUI viewers."
+          },
+          {
+            name: "type_option.merge_instances",
+            syntax: "type_option.merge_instances = 1;",
+            desc: "Controls merging of instance coverage into the type-level summary."
+          },
+          {
+            name: "get_coverage()",
+            syntax: "real pct = cg_inst.get_coverage();",
+            desc: "Returns the overall coverage percentage (0.0 to 100.0) as a real."
+          },
+          {
+            name: "get_inst_coverage()",
+            syntax: "real pct = cg_inst.get_inst_coverage();",
+            desc: "Returns the coverage percentage for that specific instance only."
+          },
+          {
+            name: "set_inst_name()",
+            syntax: 'cg_inst.set_inst_name("apb_cg");',
+            desc: "Dynamically sets the instance name inside new() or build_phase()."
+          }
+        ]
+      }
+    ];
+
+    /* =====================================================================
+       Helpers: Safe HTML Escape & Lightweight SV Syntax Highlighter
+       ===================================================================== */
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function highlightSV(raw) {
+      var code = escapeHtml(raw);
+
+      // Comments
+      code = code.replace(/(\/\*[\s\S]*?\*\/)/g, '<span class="tok-cm">$1</span>');
+      // Strings
+      code = code.replace(/(&quot;[^&]*?&quot;)/g, '<span class="tok-st">$1</span>');
+      // Keywords
+      code = code.replace(
+        /\b(covergroup|endgroup|coverpoint|class|endclass|function|endfunction|new|input|int|bit|real|with|iff|bins|wildcard|ignore_bins|illegal_bins|default|cross|binsof|intersect|option|type_option|posedge|negedge)\b/g,
+        '<span class="tok-kw">$1</span>'
+      );
+      // Built-in methods
+      code = code.replace(
+        /\b(sample|start|stop|get_coverage|get_inst_coverage|set_inst_name)\b/g,
+        '<span class="tok-fn">$1</span>'
+      );
+      // Operators
+      code = code.replace(/(=&gt;|\[\*|\[\=|\[-&gt;|&&|\|\|)/g, '<span class="tok-op">$1</span>');
+      // Numbers / sized literals
+      code = code.replace(/\b(\d+'[bhd][0-9a-fA-F?xXzZ_]+|\d+)\b/g, '<span class="tok-num">$1</span>');
+
+      return code;
+    }
+
+    /* =====================================================================
+       Render Sidebar & Categories
+       ===================================================================== */
+    var activeCategoryId = CATEGORIES[0].id;
+
+    function getTotalItemCount() {
+      return CATEGORIES.reduce(function (sum, cat) {
+        return sum + cat.items.length;
+      }, 0);
+    }
+
+    function renderSidebar(query) {
+      var nav = document.getElementById("sidebarNav");
+      nav.innerHTML = "";
+      var q = (query || "").trim().toLowerCase();
+
+      CATEGORIES.forEach(function (cat) {
+        var matchedCount = cat.items.filter(function (item) {
+          if (!q) return true;
+          return (
+            item.name.toLowerCase().indexOf(q) !== -1 ||
+            item.syntax.toLowerCase().indexOf(q) !== -1 ||
+            item.desc.toLowerCase().indexOf(q) !== -1 ||
+            cat.title.toLowerCase().indexOf(q) !== -1
+          );
+        }).length;
+
+        var link = document.createElement("button");
+        link.type = "button";
+        link.dataset.catId = cat.id;
+        var isActive = cat.id === activeCategoryId;
+
+        link.className =
+          "w-full text-left px-2.5 py-2 rounded-lg text-xs flex items-center justify-between gap-2 transition-colors " +
+          (isActive
+            ? "bg-[#1c222b] text-[#e6edf3] border border-[#30363d]"
+            : "text-[#8b949e] hover:text-[#e6edf3] hover:bg-[#1c222b]/60 border border-transparent") +
+          (matchedCount === 0 ? " opacity-40" : "");
+
+        link.innerHTML =
+          '<span class="flex items-center gap-2 min-w-0">' +
+          '<span class="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded border ' +
+          cat.badgeClass +
+          ' shrink-0">' +
+          cat.num +
+          "</span>" +
+          '<span class="truncate font-medium">' +
+          escapeHtml(cat.title) +
+          "</span>" +
+          "</span>" +
+          '<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-[#0d1117] text-[#8b949e] shrink-0">' +
+          matchedCount +
+          "</span>";
+
+        link.addEventListener("click", function () {
+          activeCategoryId = cat.id;
+          var target = document.getElementById(cat.id);
+          if (target) {
+            target.scrollIntoView({ behavior: "smooth", block: "start" });
+          }
+          renderSidebar(document.getElementById("searchInput").value);
+          closeMobileSidebar();
+        });
+
+        nav.appendChild(link);
+      });
+    }
+
+    function renderCategories(query) {
+      var container = document.getElementById("categoriesContainer");
+      var emptyState = document.getElementById("emptyState");
+      var matchCounter = document.getElementById("matchCounter");
+      var totalCount = getTotalItemCount();
+      var q = (query || "").trim().toLowerCase();
+
+      container.innerHTML = "";
+      var visibleItemsTotal = 0;
+
+      CATEGORIES.forEach(function (cat) {
+        var filteredItems = cat.items.filter(function (item) {
+          if (!q) return true;
+          return (
+            item.name.toLowerCase().indexOf(q) !== -1 ||
+            item.syntax.toLowerCase().indexOf(q) !== -1 ||
+            item.desc.toLowerCase().indexOf(q) !== -1 ||
+            cat.title.toLowerCase().indexOf(q) !== -1
+          );
+        });
+
+        if (filteredItems.length === 0) return;
+        visibleItemsTotal += filteredItems.length;
+
+        var section = document.createElement("section");
+        section.id = cat.id;
+        section.className = "scroll-mt-4 rounded-xl bg-[#161b22] border border-[#30363d] overflow-hidden";
+
+        // Category Header
+        var headerHtml =
+          '<div class="px-4 py-3 bg-[#1c222b] border-b border-[#30363d] flex items-center justify-between gap-3">' +
+          '<div class="min-w-0">' +
+          '<div class="flex items-center gap-2.5">' +
+          '<span class="font-mono text-[11px] font-bold px-2 py-0.5 rounded border ' +
+          cat.badgeClass +
+          ' shrink-0">CAT ' +
+          cat.num +
+          "</span>" +
+          '<h3 class="text-sm sm:text-[15px] font-bold text-[#e6edf3] truncate">' +
+          escapeHtml(cat.title) +
+          "</h3>" +
+          "</div>" +
+          '<p class="text-xs text-[#8b949e] mt-1">' +
+          escapeHtml(cat.desc) +
+          "</p>" +
+          "</div>" +
+          '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#0d1117] border border-[#30363d] text-[#8b949e] shrink-0">' +
+          filteredItems.length +
+          (filteredItems.length === 1 ? " item" : " items") +
+          "</span>" +
+          "</div>";
+
+        // Cards Grid inside Category
+        var cardsHtml = '<div class="p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-2 gap-3">';
+        filteredItems.forEach(function (item) {
+          var safeSyntaxAttr = escapeHtml(item.syntax);
+          cardsHtml +=
+            '<article class="rounded-lg bg-[#0d1117] border border-[#30363d] hover:border-[#484f58] transition-colors flex flex-col justify-between overflow-hidden">' +
+            '<div class="p-3 flex flex-col gap-2">' +
+            '<div class="flex items-center justify-between gap-2">' +
+            '<h4 class="text-xs sm:text-[13px] font-semibold text-[#e6edf3]">' +
+            escapeHtml(item.name) +
+            "</h4>" +
+            '<button type="button" class="copy-btn shrink-0 text-[11px] font-semibold px-2.5 py-1 rounded-md bg-[#161b22] border border-[#30363d] text-[#8b949e] hover:text-[#e6edf3] hover:border-[#58a6ff] transition-all" data-copy="' +
+            safeSyntaxAttr +
+            '">Copy</button>' +
+            "</div>" +
+            '<div class="rounded-md bg-[#161b22] border border-[#30363d]/80 px-2.5 py-2 overflow-x-auto custom-scroll">' +
+            '<code class="sv-code">' +
+            highlightSV(item.syntax) +
+            "</code>" +
+            "</div>" +
+            '<p class="text-[12px] leading-relaxed text-[#8b949e]">' +
+            escapeHtml(item.desc) +
+            "</p>" +
+            "</div>" +
+            "</article>";
+        });
+        cardsHtml += "</div>";
+
+        section.innerHTML = headerHtml + cardsHtml;
+        container.appendChild(section);
+      });
+
+      matchCounter.textContent = "Showing " + visibleItemsTotal + " of " + totalCount;
+      document.getElementById("totalBadge").textContent = totalCount + " items";
+
+      if (visibleItemsTotal === 0) {
+        emptyState.classList.remove("hidden");
+      } else {
+        emptyState.classList.add("hidden");
+      }
+
+      bindCopyButtons();
+    }
+
+    /* =====================================================================
+       Copy to Clipboard (iFrame-safe using document.execCommand('copy'))
+       ===================================================================== */
+    function setCopiedState(btn, label) {
+      if (label === "Copied!") {
+        btn.classList.remove("text-[#8b949e]", "border-[#30363d]");
+        btn.classList.add("text-[#3fb950]", "border-[#3fb950]");
+      }
+      btn.textContent = label;
+      setTimeout(function () {
+        btn.classList.remove("text-[#3fb950]", "border-[#3fb950]");
+        btn.classList.add("text-[#8b949e]", "border-[#30363d]");
+        btn.textContent = "Copy";
+      }, 1200);
+    }
+
+    function copyText(text, btn) {
+      var temp = document.createElement("textarea");
+      temp.value = text;
+      temp.setAttribute("readonly", "");
+      temp.style.position = "absolute";
+      temp.style.left = "-9999px";
+      document.body.appendChild(temp);
+      temp.select();
+
+      try {
+        var ok = document.execCommand("copy");
+        setCopiedState(btn, ok ? "Copied!" : "Error");
+      } catch (err) {
+        setCopiedState(btn, "Error");
+      } finally {
+        document.body.removeChild(temp);
+      }
+    }
+
+    function bindCopyButtons() {
+      var buttons = document.querySelectorAll(".copy-btn");
+      buttons.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          copyText(btn.getAttribute("data-copy") || "", btn);
+        });
+      });
+    }
+
+    /* =====================================================================
+       Mobile Sidebar Controls
+       ===================================================================== */
+    function openMobileSidebar() {
+      document.getElementById("sidebar").classList.remove("-translate-x-full");
+      document.getElementById("sidebarBackdrop").classList.remove("hidden");
+    }
+
+    function closeMobileSidebar() {
+      document.getElementById("sidebar").classList.add("-translate-x-full");
+      document.getElementById("sidebarBackdrop").classList.add("hidden");
+    }
+
+    /* =====================================================================
+       Init & Event Wiring
+       ===================================================================== */
+    document.addEventListener("DOMContentLoaded", function () {
+      var searchInput = document.getElementById("searchInput");
+      var clearBtn = document.getElementById("clearSearchBtn");
+      var resetBtn = document.getElementById("resetSearchBtn");
+      var mobileMenuBtn = document.getElementById("mobileMenuBtn");
+      var sidebarBackdrop = document.getElementById("sidebarBackdrop");
+
+      function applyFilter() {
+        var q = searchInput.value;
+        if (q.length > 0) {
+          clearBtn.classList.remove("hidden");
+        } else {
+          clearBtn.classList.add("hidden");
+        }
+        renderSidebar(q);
+        renderCategories(q);
+      }
+
+      searchInput.addEventListener("input", applyFilter);
+      clearBtn.addEventListener("click", function () {
+        searchInput.value = "";
+        applyFilter();
+        searchInput.focus();
+      });
+      resetBtn.addEventListener("click", function () {
+        searchInput.value = "";
+        applyFilter();
+        searchInput.focus();
+      });
+
+      // Keyboard shortcut "/" to focus search
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "/" && document.activeElement !== searchInput) {
+          e.preventDefault();
+          searchInput.focus();
+        }
+      });
+
+      mobileMenuBtn.addEventListener("click", openMobileSidebar);
+      sidebarBackdrop.addEventListener("click", closeMobileSidebar);
+
+      // Initial render
+      renderSidebar("");
+      renderCategories("");
+    });
+  </script>
+</body>
+</html>
