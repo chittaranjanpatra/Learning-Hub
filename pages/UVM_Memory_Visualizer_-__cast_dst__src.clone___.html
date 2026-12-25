@@ -1,0 +1,1222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UVM Memory Visualizer: $cast(dst, src.clone())</title>
+  <style>
+    /* =====================================================================
+       Design Tokens: GitHub Dark Theme (DV-Gym)
+       Zero external dependencies
+       ===================================================================== */
+    :root {
+      --bg: #0d1117;
+      --panel: #161b22;
+      --elev: #1c222b;
+      --border: #30363d;
+      --border-hi: #484f58;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --blue: #58a6ff;
+      --green: #3fb950;
+      --orange: #f0883e;
+      --purple: #bc8cff;
+      --red: #ff7b72;
+      --cyan: #79c0ff;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    /* Strict single-viewport lock on desktop */
+    html, body {
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Thin dark custom scrollbars */
+    .scroll-area {
+      scrollbar-width: thin;
+      scrollbar-color: #30363d #0d1117;
+    }
+    .scroll-area::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .scroll-area::-webkit-scrollbar-track {
+      background: #0d1117;
+    }
+    .scroll-area::-webkit-scrollbar-thumb {
+      background: #30363d;
+      border-radius: 3px;
+    }
+
+    /* Header */
+    header {
+      height: 52px;
+      flex-shrink: 0;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 0 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .logo-box {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: rgba(240, 136, 62, 0.15);
+      border: 1px solid rgba(240, 136, 62, 0.45);
+      color: var(--orange);
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    header h1 {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    header h1 code {
+      font-family: var(--mono);
+      color: var(--cyan);
+      background: rgba(88, 166, 255, 0.12);
+      border: 1px solid rgba(88, 166, 255, 0.25);
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--elev);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .badge span {
+      color: var(--orange);
+    }
+
+    /* Main Split Layout */
+    main {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(340px, 43%) 1fr;
+      overflow: hidden;
+    }
+
+    /* Left Pane: Code & Step Controls */
+    .left-pane {
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .pane-title {
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--elev);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .step-progress-pill {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--blue);
+      background: rgba(88, 166, 255, 0.12);
+      border: 1px solid rgba(88, 166, 255, 0.3);
+      padding: 2px 8px;
+      border-radius: 999px;
+      text-transform: none;
+      letter-spacing: 0;
+    }
+
+    .steps-list {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .step-btn {
+      width: 100%;
+      text-align: left;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      color: var(--text);
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .step-btn:hover {
+      border-color: var(--border-hi);
+      background: #121720;
+    }
+
+    .step-btn.active {
+      border-color: var(--blue);
+      background: rgba(88, 166, 255, 0.08);
+      box-shadow: inset 3px 0 0 var(--blue);
+    }
+
+    .step-btn.active.color-green {
+      border-color: var(--green);
+      background: rgba(63, 185, 80, 0.08);
+      box-shadow: inset 3px 0 0 var(--green);
+    }
+
+    .step-btn.active.color-orange {
+      border-color: var(--orange);
+      background: rgba(240, 136, 62, 0.08);
+      box-shadow: inset 3px 0 0 var(--orange);
+    }
+
+    .step-btn.active.color-purple {
+      border-color: var(--purple);
+      background: rgba(188, 140, 255, 0.08);
+      box-shadow: inset 3px 0 0 var(--purple);
+    }
+
+    .step-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .step-tag {
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 4px;
+      letter-spacing: 0.03em;
+    }
+
+    .tag-blue   { background: rgba(88, 166, 255, 0.16); color: var(--blue); }
+    .tag-green  { background: rgba(63, 185, 80, 0.16);  color: var(--green); }
+    .tag-orange { background: rgba(240, 136, 62, 0.16); color: var(--orange); }
+    .tag-purple { background: rgba(188, 140, 255, 0.16); color: var(--purple); }
+
+    .step-code {
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.45;
+      color: #c9d1d9;
+      word-break: break-word;
+    }
+
+    .step-note {
+      font-size: 11.5px;
+      color: var(--muted);
+      line-height: 1.38;
+    }
+
+    /* Sub-steps container inside Step 3 */
+    .substeps-group {
+      margin-left: 14px;
+      padding-left: 12px;
+      border-left: 2px dashed var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .substep-btn {
+      padding: 8px 10px;
+    }
+
+    .substep-btn .step-code {
+      font-size: 11.5px;
+    }
+
+    /* Syntax colors */
+    .kw { color: var(--red); }
+    .ty { color: var(--purple); }
+    .st { color: #a5d6ff; }
+    .fn { color: var(--blue); }
+
+    /* Final state callout in left footer */
+    .final-callout {
+      margin: 0 14px 12px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      background: rgba(63, 185, 80, 0.08);
+      border: 1px solid rgba(63, 185, 80, 0.35);
+      font-size: 11.5px;
+      line-height: 1.42;
+      color: var(--text);
+      flex-shrink: 0;
+    }
+
+    .final-callout strong {
+      color: var(--green);
+    }
+
+    .final-callout code {
+      font-family: var(--mono);
+      color: var(--cyan);
+      font-size: 11px;
+    }
+
+    /* Right Pane: Interactive Visual Memory Diagram */
+    .right-pane {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      padding: 14px 18px;
+      gap: 12px;
+      overflow-y: auto;
+    }
+
+    /* Diagram Canvas Card */
+    .diagram-card {
+      flex: 1;
+      min-height: 290px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .diagram-header {
+      padding: 8px 14px;
+      background: var(--elev);
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .diagram-stage {
+      flex: 1;
+      position: relative;
+      padding: 20px 24px;
+      display: grid;
+      grid-template-columns: 210px 1fr 250px;
+      align-items: center;
+      gap: 10px;
+      min-height: 250px;
+    }
+
+    /* SVG overlay for animated pointer arrows */
+    .arrow-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .mem-arrow {
+      fill: none;
+      stroke-width: 2.5;
+      stroke-linecap: round;
+      stroke-dasharray: 400;
+      stroke-dashoffset: 400;
+      opacity: 0;
+      transition: stroke-dashoffset 0.55s ease, opacity 0.25s ease;
+    }
+
+    .mem-arrow.visible {
+      stroke-dashoffset: 0;
+      opacity: 1;
+    }
+
+    .mem-arrow.dashed {
+      stroke-dasharray: 6 5;
+      stroke-dashoffset: 0;
+    }
+
+    .mem-column {
+      position: relative;
+      z-index: 3;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .col-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Handle Box (src / dst) */
+    .handle-box {
+      background: var(--panel);
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .handle-box.highlight-blue {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.2);
+    }
+
+    .handle-box.highlight-green {
+      border-color: var(--green);
+      box-shadow: 0 0 0 2px rgba(63, 185, 80, 0.2);
+    }
+
+    .handle-box.highlight-purple {
+      border-color: var(--purple);
+      box-shadow: 0 0 0 2px rgba(188, 140, 255, 0.2);
+    }
+
+    .handle-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+
+    .handle-name {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .handle-type {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--purple);
+      background: rgba(188, 140, 255, 0.14);
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    .handle-val {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+      transition: color 0.25s ease;
+    }
+
+    .handle-val.is-addr {
+      color: var(--green);
+    }
+
+    /* Middle transient badge for return uvm_object / $cast */
+    .mid-zone {
+      position: relative;
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 120px;
+    }
+
+    .transit-pill {
+      opacity: 0;
+      transform: scale(0.92);
+      transition: opacity 0.3s ease, transform 0.3s ease;
+      background: var(--elev);
+      border: 1.5px solid var(--purple);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-family: var(--mono);
+      font-size: 11px;
+      text-align: center;
+      line-height: 1.4;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    }
+
+    .transit-pill.visible {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .transit-pill.cast-ok {
+      border-color: var(--green);
+    }
+
+    .transit-pill.copy-pill {
+      border-color: var(--orange);
+    }
+
+    /* Heap Object Cards */
+    .heap-obj {
+      background: var(--panel);
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      opacity: 0.22;
+      transform: translateY(6px);
+      transition: opacity 0.35s ease, transform 0.35s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .heap-obj.allocated {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .heap-obj.highlight-blue {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.2);
+    }
+
+    .heap-obj.highlight-orange {
+      border-color: var(--orange);
+      box-shadow: 0 0 0 2px rgba(240, 136, 62, 0.22);
+    }
+
+    .heap-obj.highlight-green {
+      border-color: var(--green);
+      box-shadow: 0 0 0 2px rgba(63, 185, 80, 0.22);
+    }
+
+    .obj-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .obj-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .obj-addr {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--cyan);
+      background: rgba(88, 166, 255, 0.12);
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    .obj-fields {
+      font-family: var(--mono);
+      font-size: 11px;
+      line-height: 1.5;
+      color: var(--muted);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      transition: color 0.3s ease, border-color 0.3s ease;
+    }
+
+    .obj-fields.copied {
+      color: var(--green);
+      border-color: rgba(63, 185, 80, 0.45);
+    }
+
+    .obj-fields.has-data {
+      color: var(--text);
+    }
+
+    /* Explanation Card */
+    .explain-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .explain-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .explain-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .explain-body {
+      font-size: 12.8px;
+      line-height: 1.52;
+      color: #c9d1d9;
+    }
+
+    .explain-body code {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--cyan);
+      background: rgba(88, 166, 255, 0.1);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    /* Controls Bar */
+    .controls-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .btn-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ctrl-btn {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease, opacity 0.15s ease;
+    }
+
+    .ctrl-btn:hover:not(:disabled) {
+      border-color: var(--blue);
+      background: var(--elev);
+    }
+
+    .ctrl-btn.primary {
+      background: rgba(88, 166, 255, 0.16);
+      border-color: rgba(88, 166, 255, 0.45);
+      color: var(--blue);
+    }
+
+    .ctrl-btn.primary:hover:not(:disabled) {
+      background: rgba(88, 166, 255, 0.24);
+    }
+
+    .ctrl-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .kbd-hint {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .kbd-hint kbd {
+      font-family: var(--mono);
+      font-size: 10px;
+      background: var(--elev);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 5px;
+      color: var(--text);
+    }
+
+    /* Responsive fallback for narrow/mobile viewports */
+    @media (max-width: 920px) {
+      html, body {
+        height: auto;
+        min-height: 100vh;
+        overflow-y: auto;
+      }
+      main {
+        grid-template-columns: 1fr;
+        overflow: visible;
+      }
+      .left-pane {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+      .diagram-stage {
+        grid-template-columns: 1fr;
+        gap: 14px;
+      }
+      .arrow-layer {
+        display: none;
+      }
+      .kbd-hint {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header>
+    <div class="header-left">
+      <div class="logo-box">SV</div>
+      <h1>UVM Memory Visualizer: <code>$cast(dst, src.clone())</code></h1>
+    </div>
+    <div class="badge"><span>DV-Gym</span> &bull; Handles &amp; Objects</div>
+  </header>
+
+  <!-- Main Split Viewport -->
+  <main>
+    <!-- Left Side: Clickable Steps -->
+    <section class="left-pane">
+      <div class="pane-title">
+        <span>SystemVerilog Execution Steps</span>
+        <span class="step-progress-pill" id="progressPill">Step 1 / 6</span>
+      </div>
+
+      <div class="steps-list scroll-area">
+        <!-- Step 1 -->
+        <button type="button" class="step-btn" data-index="0">
+          <div class="step-head">
+            <span class="step-tag tag-blue">STEP 1</span>
+          </div>
+          <div class="step-code"><span class="ty">my_tx</span> src, dst;</div>
+          <div class="step-note">Two empty handles (<code>src == null</code>, <code>dst == null</code>).</div>
+        </button>
+
+        <!-- Step 2 -->
+        <button type="button" class="step-btn" data-index="1">
+          <div class="step-head">
+            <span class="step-tag tag-blue">STEP 2</span>
+          </div>
+          <div class="step-code">src = my_tx::type_id::<span class="fn">create</span>(<span class="st">"src"</span>);</div>
+          <div class="step-note">Object #1 created in memory; <code>src</code> points to it.</div>
+        </button>
+
+        <!-- Step 3 Header (selects 3.1) -->
+        <button type="button" class="step-btn" data-index="2">
+          <div class="step-head">
+            <span class="step-tag tag-orange">STEP 3</span>
+          </div>
+          <div class="step-code"><span class="fn">$cast</span>(dst, src.<span class="fn">clone</span>());</div>
+          <div class="step-note">4-part internal breakdown below:</div>
+        </button>
+
+        <!-- 4 Sub-steps inside Step 3 -->
+        <div class="substeps-group">
+          <button type="button" class="step-btn substep-btn" data-index="2">
+            <div class="step-head">
+              <span class="step-tag tag-orange">3.1 create()</span>
+            </div>
+            <div class="step-code">src.clone() &rarr; <span class="fn">create</span>() allocates Object #2</div>
+          </button>
+
+          <button type="button" class="step-btn substep-btn" data-index="3">
+            <div class="step-head">
+              <span class="step-tag tag-orange">3.2 copy()</span>
+            </div>
+            <div class="step-code">Object #2.<span class="fn">copy</span>(src) copies fields</div>
+          </button>
+
+          <button type="button" class="step-btn substep-btn" data-index="4">
+            <div class="step-head">
+              <span class="step-tag tag-purple">3.3 return uvm_object</span>
+            </div>
+            <div class="step-code">Returns Object #2 addr as <span class="ty">uvm_object</span></div>
+          </button>
+
+          <button type="button" class="step-btn substep-btn" data-index="5">
+            <div class="step-head">
+              <span class="step-tag tag-green">3.4 $cast()</span>
+            </div>
+            <div class="step-code"><span class="fn">$cast</span>(dst, ...) checks &amp; assigns handle</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Final State Callout -->
+      <div class="final-callout">
+        <strong>Final State:</strong> <code>src</code> points to Object #1; <code>dst</code> points to Object #2 (separate memory, identical field values).
+      </div>
+    </section>
+
+    <!-- Right Side: Interactive Memory Diagram -->
+    <section class="right-pane scroll-area">
+      <div class="diagram-card">
+        <div class="diagram-header">
+          <span>Interactive Memory Diagram</span>
+          <span id="stageLabel" style="color: var(--blue);">STEP 1 &bull; Handle Declaration</span>
+        </div>
+
+        <div class="diagram-stage" id="diagramStage">
+          <!-- SVG Arrow Layer -->
+          <svg class="arrow-layer" id="arrowSvg" aria-hidden="true">
+            <defs>
+              <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#58a6ff"></path>
+              </marker>
+              <marker id="arr-orange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#f0883e"></path>
+              </marker>
+              <marker id="arr-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#bc8cff"></path>
+              </marker>
+              <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#3fb950"></path>
+              </marker>
+            </defs>
+            <!-- src -> Object #1 -->
+            <path id="arrowSrc" class="mem-arrow" stroke="#58a6ff" marker-end="url(#arr-blue)"></path>
+            <!-- Object #1 -> Object #2 (copy fields) -->
+            <path id="arrowCopy" class="mem-arrow" stroke="#f0883e" marker-end="url(#arr-orange)"></path>
+            <!-- Object #2 -> return uvm_object -->
+            <path id="arrowReturn" class="mem-arrow" stroke="#bc8cff" marker-end="url(#arr-purple)"></path>
+            <!-- dst -> Object #2 -->
+            <path id="arrowDst" class="mem-arrow" stroke="#3fb950" marker-end="url(#arr-green)"></path>
+          </svg>
+
+          <!-- Column 1: Handles -->
+          <div class="mem-column">
+            <div class="col-label">
+              <span>Handles (Stack)</span>
+              <span>2 vars</span>
+            </div>
+
+            <div class="handle-box" id="boxSrc">
+              <div class="handle-top">
+                <span class="handle-name">src</span>
+                <span class="handle-type">my_tx</span>
+              </div>
+              <div class="handle-val" id="valSrc">null</div>
+            </div>
+
+            <div class="handle-box" id="boxDst">
+              <div class="handle-top">
+                <span class="handle-name">dst</span>
+                <span class="handle-type">my_tx</span>
+              </div>
+              <div class="handle-val" id="valDst">null</div>
+            </div>
+          </div>
+
+          <!-- Column 2: Transient Action Pill -->
+          <div class="mid-zone">
+            <div class="transit-pill copy-pill" id="pillCopy">
+              copy(src)<br />
+              <span style="color: var(--muted); font-size: 10px;">Obj #1 &rarr; Obj #2</span>
+            </div>
+            <div class="transit-pill" id="pillReturn">
+              return <span style="color: var(--cyan);">0x2000</span><br />
+              <span style="color: var(--purple); font-size: 10px;">type: uvm_object</span>
+            </div>
+            <div class="transit-pill cast-ok" id="pillCast">
+              $cast(dst, 0x2000)<br />
+              <span style="color: var(--green); font-size: 10px;">Compatible with my_tx &#10003;</span>
+            </div>
+          </div>
+
+          <!-- Column 3: Heap Memory -->
+          <div class="mem-column">
+            <div class="col-label">
+              <span>Heap Memory</span>
+              <span id="heapCount">0 objects</span>
+            </div>
+
+            <div class="heap-obj" id="obj1">
+              <div class="obj-head">
+                <span class="obj-title">Object #1 (my_tx)</span>
+                <span class="obj-addr">0x1000</span>
+              </div>
+              <div class="obj-fields has-data" id="obj1Fields">
+                addr = 32'hA000_0004<br />
+                data = 32'hDEAD_BEEF
+              </div>
+            </div>
+
+            <div class="heap-obj" id="obj2">
+              <div class="obj-head">
+                <span class="obj-title">Object #2 (my_tx)</span>
+                <span class="obj-addr">0x2000</span>
+              </div>
+              <div class="obj-fields" id="obj2Fields">
+                addr = 32'h0000_0000<br />
+                data = 32'h0000_0000
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Active Step Explanation -->
+      <div class="explain-card">
+        <div class="explain-top">
+          <div class="explain-title" id="explainTitle">Step 1: Declare Two Empty Handles</div>
+          <span class="step-tag tag-blue" id="explainTag">STEP 1</span>
+        </div>
+        <div class="explain-body" id="explainBody"></div>
+      </div>
+
+      <!-- Controls -->
+      <div class="controls-bar">
+        <div class="btn-group">
+          <button type="button" class="ctrl-btn" id="prevBtn">&larr; Prev</button>
+          <button type="button" class="ctrl-btn primary" id="nextBtn">Next &rarr;</button>
+          <button type="button" class="ctrl-btn" id="resetBtn">Reset</button>
+        </div>
+        <div class="kbd-hint">Use <kbd>&larr;</kbd> / <kbd>&rarr;</kbd> keys to step</div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      var STEPS = [
+        {
+          pill: "Step 1 / 6",
+          stageLabel: "STEP 1 • Handle Declaration",
+          tag: "STEP 1",
+          tagClass: "tag-blue",
+          title: "Step 1: Declare Two Empty Handles",
+          body: "<code>my_tx src, dst;</code> reserves space for two handles on the stack—no object is allocated on the heap yet. Both <code>src</code> and <code>dst</code> start as <code>null</code>."
+        },
+        {
+          pill: "Step 2 / 6",
+          stageLabel: "STEP 2 • Factory create()",
+          tag: "STEP 2",
+          tagClass: "tag-blue",
+          title: "Step 2: Allocate Object #1 for src",
+          body: "<code>src = my_tx::type_id::create(\"src\");</code> allocates <strong>Object #1</strong> (<code>my_tx</code>) on the heap at <code>0x1000</code> and stores its address in <code>src</code>. <code>dst</code> is still <code>null</code>."
+        },
+        {
+          pill: "Step 3.1 / 6",
+          stageLabel: "STEP 3.1 • Internal create()",
+          tag: "3.1 create()",
+          tagClass: "tag-orange",
+          title: "Step 3.1: src.clone() Calls create() Internally",
+          body: "<code>src.clone()</code> runs first and calls <code>create()</code> on <code>src</code>'s runtime type, allocating a brand-new <strong>Object #2</strong> (<code>my_tx</code>) in separate heap memory at <code>0x2000</code> with default field values."
+        },
+        {
+          pill: "Step 3.2 / 6",
+          stageLabel: "STEP 3.2 • Internal copy(src)",
+          tag: "3.2 copy()",
+          tagClass: "tag-orange",
+          title: "Step 3.2: src.clone() Calls copy(src) on Object #2",
+          body: "<code>clone()</code> copies all fields from <strong>Object #1</strong> (<code>0x1000</code>) into <strong>Object #2</strong> (<code>0x2000</code>) using registered <code>`uvm_field_*</code> macros and/or <code>do_copy()</code>."
+        },
+        {
+          pill: "Step 3.3 / 6",
+          stageLabel: "STEP 3.3 • Return uvm_object",
+          tag: "3.3 return",
+          tagClass: "tag-purple",
+          title: "Step 3.3: Returns Object #2 Address as uvm_object",
+          body: "Because <code>uvm_object::clone()</code> has a fixed return type of <code>uvm_object</code>, it returns <code>0x2000</code> typed as a generic <code>uvm_object</code> handle—even though the object in memory is a full <code>my_tx</code>."
+        },
+        {
+          pill: "Step 3.4 / 6",
+          stageLabel: "STEP 3.4 • $cast() Assignment",
+          tag: "3.4 $cast()",
+          tagClass: "tag-green",
+          title: "Step 3.4: $cast(dst, ...) Verifies & Assigns dst",
+          body: "<code>$cast(dst, ...)</code> checks at runtime that <code>0x2000</code> is compatible with <code>my_tx</code>, then stores <code>0x2000</code> inside <code>dst</code>. Now <code>src</code> points to <strong>Object #1</strong> and <code>dst</code> points to <strong>Object #2</strong>."
+        }
+      ];
+
+      var currentStep = 0;
+
+      var stepButtons = document.querySelectorAll(".step-btn");
+      var progressPill = document.getElementById("progressPill");
+      var stageLabel = document.getElementById("stageLabel");
+      var explainTitle = document.getElementById("explainTitle");
+      var explainTag = document.getElementById("explainTag");
+      var explainBody = document.getElementById("explainBody");
+
+      var boxSrc = document.getElementById("boxSrc");
+      var boxDst = document.getElementById("boxDst");
+      var valSrc = document.getElementById("valSrc");
+      var valDst = document.getElementById("valDst");
+
+      var obj1 = document.getElementById("obj1");
+      var obj2 = document.getElementById("obj2");
+      var obj2Fields = document.getElementById("obj2Fields");
+      var heapCount = document.getElementById("heapCount");
+
+      var pillCopy = document.getElementById("pillCopy");
+      var pillReturn = document.getElementById("pillReturn");
+      var pillCast = document.getElementById("pillCast");
+
+      var arrowSrc = document.getElementById("arrowSrc");
+      var arrowCopy = document.getElementById("arrowCopy");
+      var arrowReturn = document.getElementById("arrowReturn");
+      var arrowDst = document.getElementById("arrowDst");
+
+      var prevBtn = document.getElementById("prevBtn");
+      var nextBtn = document.getElementById("nextBtn");
+      var resetBtn = document.getElementById("resetBtn");
+
+      function updateArrowGeometry() {
+        var stage = document.getElementById("diagramStage");
+        var sRect = stage.getBoundingClientRect();
+        if (sRect.width === 0 || sRect.height === 0) return;
+
+        function rel(el) {
+          var r = el.getBoundingClientRect();
+          return {
+            left: r.left - sRect.left,
+            right: r.right - sRect.left,
+            top: r.top - sRect.top,
+            bottom: r.bottom - sRect.top,
+            midX: (r.left + r.right) / 2 - sRect.left,
+            midY: (r.top + r.bottom) / 2 - sRect.top
+          };
+        }
+
+        var rSrc = rel(boxSrc);
+        var rDst = rel(boxDst);
+        var rObj1 = rel(obj1);
+        var rObj2 = rel(obj2);
+        var rRet = rel(pillReturn);
+
+        // src -> Object #1
+        var dSrc = "M " + (rSrc.right + 2) + " " + rSrc.midY +
+                   " C " + (rSrc.right + 90) + " " + rSrc.midY + ", " +
+                           (rObj1.left - 90) + " " + rObj1.midY + ", " +
+                           (rObj1.left - 6) + " " + rObj1.midY;
+        arrowSrc.setAttribute("d", dSrc);
+
+        // Object #1 -> Object #2 (copy curve on right side inside margin or bottom-to-top)
+        var cx = rObj1.midX;
+        var dCopy = "M " + cx + " " + (rObj1.bottom + 2) +
+                    " L " + cx + " " + (rObj2.top - 6);
+        arrowCopy.setAttribute("d", dCopy);
+
+        // Object #2 -> return pill
+        var dRet = "M " + (rObj2.left - 2) + " " + (rObj2.midY - 8) +
+                   " C " + (rObj2.left - 40) + " " + (rObj2.midY - 8) + ", " +
+                           (rRet.right + 30) + " " + rRet.midY + ", " +
+                           (rRet.right + 6) + " " + rRet.midY;
+        arrowReturn.setAttribute("d", dRet);
+
+        // dst -> Object #2
+        var dDst = "M " + (rDst.right + 2) + " " + rDst.midY +
+                   " C " + (rDst.right + 90) + " " + rDst.midY + ", " +
+                           (rObj2.left - 90) + " " + rObj2.midY + ", " +
+                           (rObj2.left - 6) + " " + rObj2.midY;
+        arrowDst.setAttribute("d", dDst);
+      }
+
+      function renderStep(idx) {
+        currentStep = idx;
+        var st = STEPS[idx];
+
+        // Update header/explanation
+        progressPill.textContent = st.pill;
+        stageLabel.textContent = st.stageLabel;
+        explainTitle.textContent = st.title;
+        explainTag.textContent = st.tag;
+        explainTag.className = "step-tag " + st.tagClass;
+        explainBody.innerHTML = st.body;
+
+        // Highlight active step button on left
+        stepButtons.forEach(function (btn) {
+          var bIdx = parseInt(btn.getAttribute("data-index"), 10);
+          btn.classList.remove("active", "color-green", "color-orange", "color-purple");
+          if (bIdx === idx) {
+            btn.classList.add("active");
+            if (idx === 2 || idx === 3) btn.classList.add("color-orange");
+            if (idx === 4) btn.classList.add("color-purple");
+            if (idx === 5) btn.classList.add("color-green");
+          }
+        });
+
+        // Reset dynamic visual classes
+        boxSrc.classList.remove("highlight-blue", "highlight-green", "highlight-purple");
+        boxDst.classList.remove("highlight-blue", "highlight-green", "highlight-purple");
+        obj1.classList.remove("allocated", "highlight-blue", "highlight-orange", "highlight-green");
+        obj2.classList.remove("allocated", "highlight-blue", "highlight-orange", "highlight-green");
+        obj2Fields.classList.remove("copied");
+        pillCopy.classList.remove("visible");
+        pillReturn.classList.remove("visible");
+        pillCast.classList.remove("visible");
+        arrowSrc.classList.remove("visible");
+        arrowCopy.classList.remove("visible");
+        arrowReturn.classList.remove("visible");
+        arrowDst.classList.remove("visible");
+
+        // src state
+        if (idx >= 1) {
+          valSrc.textContent = "0x1000";
+          valSrc.classList.add("is-addr");
+          obj1.classList.add("allocated");
+          arrowSrc.classList.add("visible");
+        } else {
+          valSrc.textContent = "null";
+          valSrc.classList.remove("is-addr");
+        }
+
+        // Object #2 state
+        if (idx >= 2) {
+          obj2.classList.add("allocated");
+          heapCount.textContent = "2 objects";
+        } else if (idx >= 1) {
+          heapCount.textContent = "1 object";
+        } else {
+          heapCount.textContent = "0 objects";
+        }
+
+        // Object #2 fields (default vs copied)
+        if (idx >= 3) {
+          obj2Fields.innerHTML = "addr = 32'hA000_0004<br />data = 32'hDEAD_BEEF";
+          obj2Fields.classList.add("copied");
+        } else {
+          obj2Fields.innerHTML = "addr = 32'h0000_0000<br />data = 32'h0000_0000";
+        }
+
+        // dst state
+        if (idx >= 5) {
+          valDst.textContent = "0x2000";
+          valDst.classList.add("is-addr");
+          arrowDst.classList.add("visible");
+        } else {
+          valDst.textContent = "null";
+          valDst.classList.remove("is-addr");
+        }
+
+        // Step-specific accents
+        if (idx === 0) {
+          boxSrc.classList.add("highlight-blue");
+          boxDst.classList.add("highlight-blue");
+        } else if (idx === 1) {
+          boxSrc.classList.add("highlight-blue");
+          obj1.classList.add("highlight-blue");
+        } else if (idx === 2) {
+          obj2.classList.add("highlight-orange");
+        } else if (idx === 3) {
+          obj1.classList.add("highlight-orange");
+          obj2.classList.add("highlight-orange");
+          pillCopy.classList.add("visible");
+          arrowCopy.classList.add("visible");
+        } else if (idx === 4) {
+          obj2.classList.add("highlight-purple");
+          pillReturn.classList.add("visible");
+          arrowReturn.classList.add("visible");
+        } else if (idx === 5) {
+          boxDst.classList.add("highlight-green");
+          obj2.classList.add("highlight-green");
+          pillCast.classList.add("visible");
+        }
+
+        // Button enable/disable
+        prevBtn.disabled = idx === 0;
+        nextBtn.disabled = idx === STEPS.length - 1;
+
+        updateArrowGeometry();
+      }
+
+      // Wire step buttons
+      stepButtons.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          renderStep(parseInt(btn.getAttribute("data-index"), 10));
+        });
+      });
+
+      prevBtn.addEventListener("click", function () {
+        if (currentStep > 0) renderStep(currentStep - 1);
+      });
+
+      nextBtn.addEventListener("click", function () {
+        if (currentStep < STEPS.length - 1) renderStep(currentStep + 1);
+      });
+
+      resetBtn.addEventListener("click", function () {
+        renderStep(0);
+      });
+
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "ArrowRight" && currentStep < STEPS.length - 1) {
+          renderStep(currentStep + 1);
+        } else if (e.key === "ArrowLeft" && currentStep > 0) {
+          renderStep(currentStep - 1);
+        }
+      });
+
+      window.addEventListener("resize", updateArrowGeometry);
+      window.addEventListener("load", function () {
+        renderStep(0);
+        setTimeout(updateArrowGeometry, 60);
+      });
+    })();
+  </script>
+</body>
+</html>
