@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UVM pack() &amp; unpack() Notebook Cheat Sheet</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --panel: #161b22;
+      --elev: #1c222b;
+      --border: #30363d;
+      --border-hi: #484f58;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --blue: #58a6ff;
+      --orange: #f0883e;
+      --green: #3fb950;
+      --red: #f85149;
+      --purple: #bc8cff;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Header */
+    header {
+      height: 50px;
+      flex-shrink: 0;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 0 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .badge {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--blue);
+      background: rgba(88, 166, 255, 0.14);
+      border: 1px solid rgba(88, 166, 255, 0.45);
+      padding: 3px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    .brand h1 {
+      font-size: 13.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .tab-btn {
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      background: transparent;
+      border: 1px solid transparent;
+      padding: 6px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--text);
+      background: var(--elev);
+    }
+
+    .tab-btn.active {
+      color: var(--text);
+      background: rgba(88, 166, 255, 0.15);
+      border-color: rgba(88, 166, 255, 0.55);
+    }
+
+    /* Main Workspace */
+    main {
+      flex: 1;
+      min-height: 0;
+      padding: 12px 18px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .tab-pane {
+      flex: 1;
+      min-height: 0;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      overflow: hidden;
+    }
+
+    .tab-pane.active {
+      display: flex;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .card.grow {
+      flex: 1;
+      min-height: 0;
+      justify-content: center;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+
+    .card-head code {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text);
+      text-transform: none;
+      letter-spacing: 0;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    .top-split {
+      display: grid;
+      grid-template-columns: 1.05fr 1fr;
+      gap: 12px;
+      align-items: stretch;
+    }
+
+    .sv-code {
+      font-family: var(--mono);
+      font-size: 11px;
+      line-height: 1.45;
+      color: #c9d1d9;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 11px;
+      white-space: pre;
+      overflow-x: auto;
+    }
+
+    .sv-kw { color: #ff7b72; }
+    .sv-ty { color: #bc8cff; }
+    .sv-fn { color: #58a6ff; }
+    .sv-st { color: #a5d6ff; }
+    .sv-num { color: #79c0ff; }
+    .sv-cm { color: #8b949e; }
+
+    /* Segmented Toggles & Buttons */
+    .controls-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .seg {
+      display: inline-flex;
+      align-items: center;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .seg-label {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--muted);
+      padding: 0 7px;
+    }
+
+    .seg-btn {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid transparent;
+      padding: 4px 10px;
+      border-radius: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.12s ease;
+    }
+
+    .seg-btn:hover { color: var(--text); }
+
+    .seg-btn.active-green {
+      color: var(--green);
+      background: rgba(63, 185, 80, 0.16);
+      border-color: rgba(63, 185, 80, 0.55);
+    }
+
+    .seg-btn.active-orange {
+      color: var(--orange);
+      background: rgba(240, 136, 62, 0.16);
+      border-color: rgba(240, 136, 62, 0.55);
+    }
+
+    .trap-btn {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text);
+      background: var(--elev);
+      border: 1px solid var(--border-hi);
+      padding: 5px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .trap-btn:hover {
+      border-color: var(--blue);
+      background: #222933;
+    }
+
+    /* Aligned 64-bit Grid: value (32) | addr (8) | pad (24) */
+    .grid-64 {
+      display: grid;
+      grid-template-columns: 32fr 8fr 24fr;
+      gap: 6px;
+      width: 100%;
+    }
+
+    .grid-ints {
+      display: grid;
+      grid-template-columns: 32fr 32fr;
+      gap: 6px;
+      width: 100%;
+    }
+
+    .bytes-5 {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 4px;
+    }
+
+    .block {
+      border-radius: 7px;
+      border: 1.5px solid var(--border);
+      background: var(--bg);
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 3px;
+      min-width: 0;
+      cursor: pointer;
+      transition: opacity 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+    }
+
+    .b-value { border-color: rgba(88, 166, 255, 0.6); background: rgba(88, 166, 255, 0.09); }
+    .b-addr  { border-color: rgba(240, 136, 62, 0.65); background: rgba(240, 136, 62, 0.10); }
+    .b-pad   { border-style: dashed; border-color: var(--border-hi); background: rgba(139, 148, 158, 0.05); }
+    .b-ok    { border-color: rgba(63, 185, 80, 0.65); background: rgba(63, 185, 80, 0.10); }
+    .b-err   { border-color: rgba(248, 81, 73, 0.75); background: rgba(248, 81, 73, 0.12); }
+
+    .slice-dim { opacity: 0.25; }
+    .slice-hi {
+      opacity: 1 !important;
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.45);
+      transform: translateY(-1px);
+    }
+
+    .b-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      gap: 6px;
+    }
+
+    .b-val {
+      font-family: var(--mono);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .b-sub {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .c-blue { color: var(--blue); }
+    .c-orange { color: var(--orange); }
+    .c-green { color: var(--green); }
+    .c-red { color: var(--red); }
+    .c-purple { color: var(--purple); }
+
+    .arrow-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--elev);
+      border: 1px solid var(--border-hi);
+      border-radius: 999px;
+      padding: 4px 14px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .arrow-badge .down {
+      color: var(--blue);
+      font-size: 13px;
+    }
+
+    /* Ruler Track Row */
+    .track-row {
+      display: grid;
+      grid-template-columns: 92px 1fr;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .track-label {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text);
+      text-align: right;
+      line-height: 1.25;
+    }
+
+    .track-label span {
+      display: block;
+      font-size: 9.5px;
+      font-weight: 400;
+      color: var(--muted);
+    }
+
+    .ruler {
+      display: grid;
+      grid-template-columns: 32fr 8fr 24fr;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .ruler-seg {
+      display: flex;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border-hi);
+      padding-bottom: 2px;
+    }
+
+    .byte-pill {
+      font-family: var(--mono);
+      border-radius: 6px;
+      border: 1.5px solid rgba(88, 166, 255, 0.55);
+      background: rgba(88, 166, 255, 0.12);
+      padding: 6px 4px;
+      text-align: center;
+      cursor: pointer;
+      transition: opacity 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+    }
+
+    .byte-pill.addr {
+      border-color: rgba(240, 136, 62, 0.65);
+      background: rgba(240, 136, 62, 0.14);
+    }
+
+    .byte-pill .idx { font-size: 9px; color: var(--muted); display: block; }
+    .byte-pill .hex { font-size: 13px; font-weight: 700; color: var(--text); }
+
+    /* Status Pill */
+    .status-pill {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .pill-match {
+      color: var(--green);
+      background: rgba(63, 185, 80, 0.15);
+      border: 1px solid rgba(63, 185, 80, 0.55);
+    }
+
+    .pill-swap {
+      color: #ff948d;
+      background: rgba(248, 81, 73, 0.16);
+      border: 1px solid rgba(248, 81, 73, 0.6);
+    }
+
+    /* Tab 3 Side-by-Side Comparison */
+    .compare-cols {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .col-card {
+      background: var(--panel);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 15px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .col-card.big { border-color: rgba(63, 185, 80, 0.45); }
+    .col-card.lit { border-color: rgba(240, 136, 62, 0.45); }
+
+    .byte-row-5 {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+
+    .cmp-byte {
+      font-family: var(--mono);
+      background: var(--bg);
+      border: 1.5px solid rgba(88, 166, 255, 0.5);
+      border-radius: 7px;
+      padding: 9px 4px;
+      text-align: center;
+    }
+
+    .cmp-byte.hi-78 {
+      border-color: var(--purple);
+      background: rgba(188, 140, 255, 0.14);
+    }
+
+    .cmp-byte.hi-addr {
+      border-color: rgba(240, 136, 62, 0.65);
+      background: rgba(240, 136, 62, 0.12);
+    }
+
+    .cmp-byte .lbl { font-size: 9.5px; color: var(--muted); display: block; margin-bottom: 2px; }
+    .cmp-byte .val { font-size: 15px; font-weight: 700; color: var(--text); }
+
+    /* Byte 0x78 Bit-Reversal Zoom */
+    .bit-zoom-card {
+      background: var(--panel);
+      border: 1.5px solid rgba(188, 140, 255, 0.45);
+      border-radius: 10px;
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .bit-row {
+      display: grid;
+      grid-template-columns: 230px 1fr;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .bit-row-label {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      text-align: right;
+      line-height: 1.3;
+    }
+
+    .bit-row-label span {
+      display: block;
+      font-size: 10px;
+      font-weight: 400;
+      color: var(--muted);
+    }
+
+    .bit-strip {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 8px;
+    }
+
+    .bit-box {
+      height: 44px;
+      border-radius: 7px;
+      border: 1.5px solid var(--border-hi);
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--mono);
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, opacity 0.12s ease;
+    }
+
+    .bit-box.one-big {
+      border-color: rgba(63, 185, 80, 0.65);
+      background: rgba(63, 185, 80, 0.14);
+      color: var(--green);
+    }
+
+    .bit-box.one-lit {
+      border-color: rgba(240, 136, 62, 0.65);
+      background: rgba(240, 136, 62, 0.14);
+      color: var(--orange);
+    }
+
+    .bit-box.mirror-hi {
+      box-shadow: 0 0 0 2px var(--purple);
+      transform: scale(1.06);
+      z-index: 2;
+    }
+
+    .bit-box.mirror-dim {
+      opacity: 0.28;
+    }
+
+    .bit-box .bi { font-size: 9px; color: var(--muted); }
+    .bit-box .bv { font-size: 16px; font-weight: 700; }
+
+    /* Footer 1-Line Status Bar */
+    footer {
+      height: 36px;
+      flex-shrink: 0;
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      padding: 0 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--blue);
+      margin-right: 8px;
+    }
+
+    .muted-note { color: var(--muted); font-size: 10.5px; white-space: nowrap; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      <span class="badge">my_tx</span>
+      <h1>UVM pack() &amp; unpack() Notebook Cheat Sheet</h1>
+    </div>
+
+    <nav class="tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="tab1">1. Big Picture: pack()</button>
+      <button type="button" class="tab-btn" data-tab="tab2">2. Full Picture: unpack()</button>
+      <button type="button" class="tab-btn" data-tab="tab3">3. big_endian &amp; Swapped Values</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ================================================================
+         TAB 1: BIG PICTURE: pack()
+         ================================================================ -->
+    <section id="tab1" class="tab-pane active">
+      <div class="top-split">
+        <div class="card">
+          <div class="card-head">
+            <span>Class Definition: <code>my_tx</code> (Macro Order Rules!)</span>
+            <span class="c-blue" style="font-family:var(--mono);">40 bits = 5 bytes</span>
+          </div>
+          <pre class="sv-code"><span class="sv-kw">class</span> <span class="sv-ty">my_tx</span> <span class="sv-kw">extends</span> <span class="sv-ty">uvm_object</span>;
+  <span class="sv-kw">rand bit</span> [<span class="sv-num">7</span>:<span class="sv-num">0</span>]  addr;   <span class="sv-cm">// declared 1st, packed 2nd</span>
+  <span class="sv-kw">rand bit</span> [<span class="sv-num">31</span>:<span class="sv-num">0</span>] value;  <span class="sv-cm">// declared 2nd, packed 1st</span>
+
+  <span class="sv-fn">`uvm_object_utils_begin</span>(<span class="sv-ty">my_tx</span>)
+    <span class="sv-fn">`uvm_field_int</span>(value, UVM_ALL_ON) <span class="sv-cm">// 1st -&gt; [0..31]</span>
+    <span class="sv-fn">`uvm_field_int</span>(addr,  UVM_ALL_ON) <span class="sv-cm">// 2nd -&gt; [32..39]</span>
+  <span class="sv-fn">`uvm_object_utils_end</span>
+<span class="sv-kw">endclass</span></pre>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span>Pack Calls (Intact Syntax)</span>
+            <span id="t1EndianTag" class="c-green" style="font-family:var(--mono);">big_endian = 1 (MSB first)</span>
+          </div>
+          <pre class="sv-code" id="t1SvCode"></pre>
+        </div>
+      </div>
+
+      <div class="controls-row">
+        <div class="arrow-badge"><span class="down">&#8595;</span> tx.pack(packed_bits, packer) &nbsp;|&nbsp; tx.pack_bytes(packed_bytes, packer) &nbsp;|&nbsp; tx.pack_ints(packed_ints, packer)</div>
+        <div class="seg" role="group" aria-label="Pack big_endian toggle">
+          <button type="button" class="seg-btn active-green" id="t1BigBtn">packer.big_endian = 1 (MSB first, default)</button>
+          <button type="button" class="seg-btn" id="t1LitBtn">packer.big_endian = 0 (LSB first)</button>
+        </div>
+      </div>
+
+      <div class="card grow">
+        <div class="card-head">
+          <span>Aligned Horizontal Ruler (Index 0 &rarr; 63)</span>
+          <span style="font-family:var(--mono); color:var(--muted);">Hover or click any block or byte to highlight its vertical slice</span>
+        </div>
+
+        <div class="track-row">
+          <div class="track-label"><span>Bit Index</span></div>
+          <div class="ruler">
+            <div class="ruler-seg"><span>0</span><span>15</span><span>31</span></div>
+            <div class="ruler-seg"><span>32</span><span>39</span></div>
+            <div class="ruler-seg"><span>40</span><span>55</span><span>63</span></div>
+          </div>
+        </div>
+
+        <div class="track-row">
+          <div class="track-label">bits[]<span>40 bits</span></div>
+          <div class="grid-64">
+            <div class="block b-value" data-slice="value">
+              <div class="b-top"><span class="c-blue">value [0..31]</span><span class="b-sub" id="t1BitsOrder">MSB 31 &rarr; LSB 0</span></div>
+              <div class="b-sub" id="t1BitsHex" style="color:var(--text); font-size:11px;">12 &nbsp; 34 &nbsp; 56 &nbsp; 78</div>
+            </div>
+            <div class="block b-addr" data-slice="addr">
+              <div class="b-top"><span class="c-orange">addr</span><span class="b-sub">[32..39]</span></div>
+              <div class="b-sub" style="color:var(--text); font-size:11px;">A5</div>
+            </div>
+            <div class="block b-pad" data-slice="pad">
+              <div class="b-sub">Not allocated in <code>bits[]</code></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="track-row">
+          <div class="track-label">bytes[]<span>5 bytes</span></div>
+          <div class="grid-64" style="grid-template-columns: 40fr 24fr;">
+            <div class="bytes-5" id="t1BytesGrid"></div>
+            <div class="block b-pad" data-slice="pad">
+              <div class="b-sub"><strong>40 / 8 = 5 bytes</strong> (not 15 bytes)</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="track-row">
+          <div class="track-label">ints[]<span>2 ints = 64b</span></div>
+          <div class="grid-ints">
+            <div class="block b-value" data-slice="value">
+              <div class="b-top"><span class="c-blue">ints[0] (32 bits)</span><span class="b-sub">value</span></div>
+              <div class="b-val" id="t1Int0">32'h12345678</div>
+            </div>
+            <div class="block b-pad" data-slice="pad" style="border-color:rgba(240,136,62,0.55);">
+              <div class="b-top"><span class="c-orange">ints[1] (32 bits)</span><span class="b-sub">8b addr + 24b zero pad</span></div>
+              <div class="b-val" id="t1Int1">32'hA5000000</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         TAB 2: FULL PICTURE: unpack()
+         ================================================================ -->
+    <section id="tab2" class="tab-pane">
+      <div class="top-split">
+        <div class="card">
+          <div class="card-head">
+            <span>Input: <code>packed_bytes[0..4]</code></span>
+            <span id="t2PackMeta" class="c-green" style="font-family:var(--mono);">packed with big_endian = 1</span>
+          </div>
+          <div class="bytes-5" id="t2BytesGrid"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span>Unpack Calls (Intact Syntax)</span>
+            <span id="t2UnpMeta" class="c-green" style="font-family:var(--mono);">unpacked with big_endian = 1</span>
+          </div>
+          <pre class="sv-code" id="t2SvCode"></pre>
+        </div>
+      </div>
+
+      <div class="controls-row">
+        <div class="arrow-badge"><span class="down">&#8595;</span> Reverse Flow: packed_bytes[] &rarr; unpack_obj.value &amp; unpack_obj.addr</div>
+        <div class="seg" role="group" aria-label="Pack big_endian">
+          <span class="seg-label">Pack big_endian:</span>
+          <button type="button" class="seg-btn active-green" id="t2PackBig">1 (MSB)</button>
+          <button type="button" class="seg-btn" id="t2PackLit">0 (LSB)</button>
+        </div>
+        <div class="seg" role="group" aria-label="Unpack big_endian">
+          <span class="seg-label">Unpack big_endian:</span>
+          <button type="button" class="seg-btn active-green" id="t2UnpBig">1 (MSB)</button>
+          <button type="button" class="seg-btn" id="t2UnpLit">0 (LSB)</button>
+        </div>
+        <button type="button" class="trap-btn" id="t2TrapBtn">Simulate Mismatch Trap</button>
+        <span id="t2ResultPill" class="status-pill pill-match">MATCH &bull; Exact Restore</span>
+      </div>
+
+      <div class="card grow">
+        <div class="card-head">
+          <span>Output: Reconstructed <code>unpack_obj</code> (read in macro order: <code>value</code> &rarr; <code>addr</code>)</span>
+          <span id="t2CmpTag" style="font-family:var(--mono); color:var(--green);">1 == 1</span>
+        </div>
+        <div class="grid-64">
+          <div class="block b-ok" id="t2ValBlock">
+            <div class="b-top"><span id="t2ValTitle" class="c-green">unpack_obj.value</span><span class="b-sub">bits [31:0]</span></div>
+            <div class="b-val" id="t2ValText" style="font-size:18px;">32'h12345678</div>
+            <div class="b-sub" id="t2ValNote">Expected: 32'h12345678 &mdash; exact match!</div>
+          </div>
+
+          <div class="block b-ok" id="t2AddrBlock">
+            <div class="b-top"><span class="c-green">unpack_obj.addr</span><span class="b-sub">[7:0]</span></div>
+            <div class="b-val" style="font-size:18px;">8'hA5</div>
+            <div class="b-sub">Single byte stays A5</div>
+          </div>
+
+          <div class="block" id="t2SummaryBlock">
+            <div class="b-top"><span>Result Summary</span><span class="b-sub" id="t2SummaryBadge">SAFE</span></div>
+            <div class="b-sub" id="t2SummaryText" style="color:var(--green); font-size:11px; line-height:1.4;">Both pack and unpack use the same endianness. Original my_tx restored cleanly.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         TAB 3: big_endian & SWAPPED VALUES
+         ================================================================ -->
+    <section id="tab3" class="tab-pane">
+      <div class="compare-cols">
+        <div class="col-card big">
+          <div class="card-head">
+            <span class="c-green">packer.big_endian = 1 (MSB first &mdash; Default)</span>
+            <span class="b-sub">Same order as seq_item</span>
+          </div>
+          <div>
+            <div class="b-sub" style="margin-bottom:6px;"><code>value = 32'h12345678, addr = 8'hA5</code> &rarr; packed bytes:</div>
+            <div class="byte-row-5">
+              <div class="cmp-byte"><span class="lbl">bytes[0]</span><span class="val">12</span></div>
+              <div class="cmp-byte"><span class="lbl">bytes[1]</span><span class="val">34</span></div>
+              <div class="cmp-byte"><span class="lbl">bytes[2]</span><span class="val">56</span></div>
+              <div class="cmp-byte hi-78"><span class="lbl">bytes[3]</span><span class="val">78</span></div>
+              <div class="cmp-byte hi-addr"><span class="lbl">bytes[4]</span><span class="val">A5</span></div>
+            </div>
+          </div>
+          <div class="b-sub" style="color:var(--text);">MSB byte <code>12</code> goes first into <code>bytes[0]</code>. Single-byte <code>addr</code> stays <code>A5</code>.</div>
+        </div>
+
+        <div class="col-card lit">
+          <div class="card-head">
+            <span class="c-orange">packer.big_endian = 0 (LSB first)</span>
+            <span class="b-sub">Reversed inside each field</span>
+          </div>
+          <div>
+            <div class="b-sub" style="margin-bottom:6px;"><code>value = 32'h12345678, addr = 8'hA5</code> &rarr; packed bytes:</div>
+            <div class="byte-row-5">
+              <div class="cmp-byte hi-78"><span class="lbl">bytes[0]</span><span class="val">78</span></div>
+              <div class="cmp-byte"><span class="lbl">bytes[1]</span><span class="val">56</span></div>
+              <div class="cmp-byte"><span class="lbl">bytes[2]</span><span class="val">34</span></div>
+              <div class="cmp-byte"><span class="lbl">bytes[3]</span><span class="val">12</span></div>
+              <div class="cmp-byte hi-addr"><span class="lbl">bytes[4]</span><span class="val">A5</span></div>
+            </div>
+          </div>
+          <div class="b-sub" style="color:var(--text);">LSB byte <code>78</code> goes first into <code>bytes[0]</code>. Single-byte <code>addr</code> stays <code>A5</code>.</div>
+        </div>
+      </div>
+
+      <div class="bit-zoom-card">
+        <div class="card-head">
+          <span class="c-purple">Interactive Byte 0x78 Bit-Reversal Zoom</span>
+          <span style="font-family:var(--mono); color:var(--muted);">Hover any bit to highlight its mirrored counterpart</span>
+        </div>
+
+        <div class="bit-row">
+          <div class="bit-row-label c-green">
+            Normal (MSB &rarr; LSB)
+            <span>bit 7 down to bit 0 &bull; 8'b0111_1000</span>
+          </div>
+          <div class="bit-strip" id="zoomBigStrip"></div>
+        </div>
+
+        <div class="bit-row">
+          <div class="bit-row-label c-orange">
+            Packed big_endian = 0 (LSB &rarr; MSB)
+            <span>idx 0 up to idx 7 &bull; 8'b0001_1110</span>
+          </div>
+          <div class="bit-strip" id="zoomLitStrip"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div>
+      <span class="status-dot" id="statusDot"></span>
+      <span id="statusText">Hover or click any block or byte to inspect its vertical slice across bits[], bytes[], and ints[].</span>
+    </div>
+    <span class="muted-note">40 bits = 5 bytes = 2 ints (64 bits)</span>
+  </footer>
+
+  <script>
+    (function () {
+      var statusDot = document.getElementById("statusDot");
+      var statusText = document.getElementById("statusText");
+
+      function setStatus(color, msg) {
+        statusDot.style.background = color;
+        statusText.textContent = msg;
+      }
+
+      /* Tab Switching */
+      var tabBtns = document.querySelectorAll(".tab-btn");
+      var tabPanes = document.querySelectorAll(".tab-pane");
+
+      tabBtns.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var target = btn.getAttribute("data-tab");
+          tabBtns.forEach(function (b) { b.classList.toggle("active", b === btn); });
+          tabPanes.forEach(function (p) { p.classList.toggle("active", p.id === target); });
+          if (target === "tab1") {
+            setStatus("#58a6ff", "Hover or click any block or byte to inspect its vertical slice across bits[], bytes[], and ints[].");
+          } else if (target === "tab2") {
+            setStatus("#3fb950", "Toggle pack vs unpack big_endian (or click Simulate Mismatch Trap) to see MATCH vs byte-swap.");
+          } else {
+            setStatus("#bc8cff", "Hover or click any bit in Byte 0x78 to highlight its mirrored position.");
+          }
+        });
+      });
+
+      /* Tab 1: pack() */
+      var t1Big = true;
+      var pinnedSlice = null;
+
+      var BYTE_INFO = {
+        "12": "0001_0010",
+        "34": "0011_0100",
+        "56": "0101_0110",
+        "78": "0111_1000",
+        "A5": "1010_0101"
+      };
+
+      var SLICE_INFO = {
+        value: { color: "#58a6ff", text: "value = 32'h12345678  |  bits [0..31]  |  bytes [0..3]  |  ints[0]" },
+        addr:  { color: "#f0883e", text: "addr = 8'hA5 (8'b1010_0101)  |  bits [32..39]  |  byte [4]  |  ints[1] byte 0" },
+        pad:   { color: "#8b949e", text: "24-bit zero padding  |  bits [40..63]  |  only allocated in ints[1] to complete 64 bits" }
+      };
+
+      function applySlice(slice, customMsg) {
+        var els = document.querySelectorAll("#tab1 [data-slice]");
+        els.forEach(function (el) {
+          var s = el.getAttribute("data-slice");
+          if (!slice) {
+            el.classList.remove("slice-dim", "slice-hi");
+          } else if (s === slice) {
+            el.classList.add("slice-hi");
+            el.classList.remove("slice-dim");
+          } else {
+            el.classList.add("slice-dim");
+            el.classList.remove("slice-hi");
+          }
+        });
+        if (customMsg && slice && SLICE_INFO[slice]) {
+          setStatus(SLICE_INFO[slice].color, customMsg);
+        } else if (slice && SLICE_INFO[slice]) {
+          setStatus(SLICE_INFO[slice].color, SLICE_INFO[slice].text);
+        } else {
+          setStatus("#58a6ff", "Hover or click any block or byte to inspect its vertical slice across bits[], bytes[], and ints[].");
+        }
+      }
+
+      function bindSliceEvents(el, customMsg) {
+        var s = el.getAttribute("data-slice");
+        el.addEventListener("mouseenter", function () { if (!pinnedSlice) applySlice(s, customMsg); });
+        el.addEventListener("mouseleave", function () { if (!pinnedSlice) applySlice(null); });
+        el.addEventListener("click", function () {
+          pinnedSlice = (pinnedSlice === s) ? null : s;
+          applySlice(pinnedSlice, pinnedSlice ? customMsg : null);
+        });
+      }
+
+      document.querySelectorAll("#tab1 [data-slice]").forEach(function (el) {
+        bindSliceEvents(el, null);
+      });
+
+      function renderTab1() {
+        document.getElementById("t1BigBtn").className = "seg-btn" + (t1Big ? " active-green" : "");
+        document.getElementById("t1LitBtn").className = "seg-btn" + (!t1Big ? " active-orange" : "");
+
+        var tag = document.getElementById("t1EndianTag");
+        tag.textContent = t1Big ? "big_endian = 1 (MSB first)" : "big_endian = 0 (LSB first)";
+        tag.style.color = t1Big ? "var(--green)" : "var(--orange)";
+
+        document.getElementById("t1BitsOrder").textContent = t1Big ? "MSB 31 -> LSB 0" : "LSB 0 -> MSB 31 (reversed)";
+        document.getElementById("t1BitsHex").textContent = t1Big ? "12   34   56   78" : "78   56   34   12";
+        document.getElementById("t1Int0").textContent = t1Big ? "32'h12345678" : "32'h78563412";
+        document.getElementById("t1Int1").textContent = t1Big ? "32'hA5000000" : "32'h000000A5";
+
+        var eVal = t1Big ? "1" : "0";
+        document.getElementById("t1SvCode").innerHTML =
+          '<span class="sv-ty">uvm_packer</span> packer = <span class="sv-kw">new</span>();\n' +
+          'packer.big_endian = <span class="sv-num">' + eVal + '</span>;\n' +
+          'tx.<span class="sv-fn">pack</span>(packed_bits, packer);       <span class="sv-cm">// 40 bits</span>\n' +
+          'tx.<span class="sv-fn">pack_bytes</span>(packed_bytes, packer); <span class="sv-cm">// 5 bytes</span>\n' +
+          'tx.<span class="sv-fn">pack_ints</span>(packed_ints, packer);   <span class="sv-cm">// 2 ints (64 bits)</span>';
+
+        var bytes = (t1Big ? ["12", "34", "56", "78"] : ["78", "56", "34", "12"]).concat(["A5"]);
+        var grid = document.getElementById("t1BytesGrid");
+        grid.innerHTML = "";
+        bytes.forEach(function (hex, i) {
+          var isAddr = (i === 4);
+          var d = document.createElement("div");
+          d.className = "byte-pill" + (isAddr ? " addr" : "");
+          d.setAttribute("data-slice", isAddr ? "addr" : "value");
+          d.innerHTML = '<span class="idx">[' + i + ']</span><span class="hex">' + hex + '</span>';
+          var msg = "packed_bytes[" + i + "] = 8'h" + hex + " (8'b" + BYTE_INFO[hex] + ")  |  field: " + (isAddr ? "addr" : "value");
+          bindSliceEvents(d, msg);
+          grid.appendChild(d);
+        });
+
+        applySlice(pinnedSlice, null);
+      }
+
+      document.getElementById("t1BigBtn").addEventListener("click", function () { t1Big = true; renderTab1(); });
+      document.getElementById("t1LitBtn").addEventListener("click", function () { t1Big = false; renderTab1(); });
+
+      /* Tab 2: unpack() */
+      var t2PackBig = true;
+      var t2UnpBig = true;
+
+      function renderTab2() {
+        document.getElementById("t2PackBig").className = "seg-btn" + (t2PackBig ? " active-green" : "");
+        document.getElementById("t2PackLit").className = "seg-btn" + (!t2PackBig ? " active-orange" : "");
+        document.getElementById("t2UnpBig").className = "seg-btn" + (t2UnpBig ? " active-green" : "");
+        document.getElementById("t2UnpLit").className = "seg-btn" + (!t2UnpBig ? " active-orange" : "");
+
+        document.getElementById("t2PackMeta").textContent = "packed with big_endian = " + (t2PackBig ? "1" : "0");
+        document.getElementById("t2PackMeta").style.color = t2PackBig ? "var(--green)" : "var(--orange)";
+        document.getElementById("t2UnpMeta").textContent = "unpacked with big_endian = " + (t2UnpBig ? "1" : "0");
+        document.getElementById("t2UnpMeta").style.color = t2UnpBig ? "var(--green)" : "var(--orange)";
+
+        document.getElementById("t2SvCode").innerHTML =
+          '<span class="sv-ty">my_tx</span> unpack_obj = my_tx::type_id::<span class="sv-fn">create</span>(<span class="sv-st">"unpack_obj"</span>);\n' +
+          '<span class="sv-ty">uvm_packer</span> unpack_packer = <span class="sv-kw">new</span>();\n' +
+          'unpack_packer.big_endian = <span class="sv-num">' + (t2UnpBig ? "1" : "0") + '</span>;\n' +
+          'unpack_obj.<span class="sv-fn">unpack_bytes</span>(packed_bytes, unpack_packer);';
+
+        var bytes = (t2PackBig ? ["12", "34", "56", "78"] : ["78", "56", "34", "12"]).concat(["A5"]);
+        var grid = document.getElementById("t2BytesGrid");
+        grid.innerHTML = "";
+        bytes.forEach(function (hex, i) {
+          var d = document.createElement("div");
+          d.className = "byte-pill" + (i === 4 ? " addr" : "");
+          d.innerHTML = '<span class="idx">[' + i + ']</span><span class="hex">' + hex + '</span>';
+          grid.appendChild(d);
+        });
+
+        var match = (t2PackBig === t2UnpBig);
+        var pill = document.getElementById("t2ResultPill");
+        var trapBtn = document.getElementById("t2TrapBtn");
+        var valBlock = document.getElementById("t2ValBlock");
+        var valTitle = document.getElementById("t2ValTitle");
+        var valText = document.getElementById("t2ValText");
+        var valNote = document.getElementById("t2ValNote");
+        var cmpTag = document.getElementById("t2CmpTag");
+        var sumBadge = document.getElementById("t2SummaryBadge");
+        var sumText = document.getElementById("t2SummaryText");
+
+        cmpTag.textContent = (t2PackBig ? "1" : "0") + (match ? " == " : " != ") + (t2UnpBig ? "1" : "0");
+        cmpTag.style.color = match ? "var(--green)" : "#ff948d";
+
+        if (match) {
+          pill.className = "status-pill pill-match";
+          pill.textContent = "MATCH • Exact Restore";
+          trapBtn.textContent = "Simulate Mismatch Trap";
+          valBlock.className = "block b-ok";
+          valTitle.className = "c-green";
+          valText.textContent = "32'h12345678";
+          valNote.textContent = "Expected: 32'h12345678 — exact match!";
+          sumBadge.textContent = "SAFE";
+          sumText.textContent = "Both pack and unpack use the same endianness. Original my_tx restored cleanly.";
+          sumText.style.color = "var(--green)";
+        } else {
+          pill.className = "status-pill pill-swap";
+          pill.textContent = "MISMATCH TRAP • Byte-Swapped!";
+          trapBtn.textContent = "Match Endianness";
+          valBlock.className = "block b-err";
+          valTitle.className = "c-red";
+          valText.textContent = "32'h78563412";
+          valNote.textContent = "Expected 32'h12345678 — silently byte-swapped!";
+          sumBadge.textContent = "BUG";
+          sumText.textContent = "Different big_endian settings caused value to byte-swap from 32'h12345678 to 32'h78563412.";
+          sumText.style.color = "#ff948d";
+        }
+      }
+
+      document.getElementById("t2PackBig").addEventListener("click", function () { t2PackBig = true; renderTab2(); });
+      document.getElementById("t2PackLit").addEventListener("click", function () { t2PackBig = false; renderTab2(); });
+      document.getElementById("t2UnpBig").addEventListener("click", function () { t2UnpBig = true; renderTab2(); });
+      document.getElementById("t2UnpLit").addEventListener("click", function () { t2UnpBig = false; renderTab2(); });
+      document.getElementById("t2TrapBtn").addEventListener("click", function () {
+        if (t2PackBig === t2UnpBig) {
+          t2UnpBig = !t2PackBig;
+        } else {
+          t2UnpBig = t2PackBig;
+        }
+        renderTab2();
+      });
+
+      /* Tab 3: Byte 0x78 Bit-Reversal Zoom */
+      var bitsBig = [0, 1, 1, 1, 1, 0, 0, 0];
+      var bitsLit = [0, 0, 0, 1, 1, 1, 1, 0];
+      var pinnedBit = null;
+
+      function highlightMirrorBit(origBitNum) {
+        var all = document.querySelectorAll("#tab3 .bit-box");
+        all.forEach(function (el) {
+          var b = parseInt(el.getAttribute("data-orig-bit"), 10);
+          if (origBitNum === null) {
+            el.classList.remove("mirror-hi", "mirror-dim");
+          } else if (b === origBitNum) {
+            el.classList.add("mirror-hi");
+            el.classList.remove("mirror-dim");
+          } else {
+            el.classList.add("mirror-dim");
+            el.classList.remove("mirror-hi");
+          }
+        });
+        if (origBitNum !== null) {
+          var bigIdx = 7 - origBitNum;
+          var bitVal = bitsBig[bigIdx];
+          setStatus("#bc8cff", "Bit " + origBitNum + " (val=" + bitVal + ")  |  Normal MSB->LSB slot [" + bigIdx + "]  <--->  Packed big_endian=0 idx [" + origBitNum + "]");
+        } else {
+          setStatus("#bc8cff", "Hover or click any bit in Byte 0x78 to highlight its mirrored position.");
+        }
+      }
+
+      function renderTab3Zoom() {
+        var bigStrip = document.getElementById("zoomBigStrip");
+        var litStrip = document.getElementById("zoomLitStrip");
+        bigStrip.innerHTML = "";
+        litStrip.innerHTML = "";
+
+        bitsBig.forEach(function (val, i) {
+          var origBit = 7 - i;
+          var box = document.createElement("div");
+          box.className = "bit-box" + (val ? " one-big" : "");
+          box.setAttribute("data-orig-bit", String(origBit));
+          box.innerHTML = '<span class="bi">b' + origBit + '</span><span class="bv">' + val + '</span>';
+          box.addEventListener("mouseenter", function () { if (pinnedBit === null) highlightMirrorBit(origBit); });
+          box.addEventListener("mouseleave", function () { if (pinnedBit === null) highlightMirrorBit(null); });
+          box.addEventListener("click", function () {
+            pinnedBit = (pinnedBit === origBit) ? null : origBit;
+            highlightMirrorBit(pinnedBit);
+          });
+          bigStrip.appendChild(box);
+        });
+
+        bitsLit.forEach(function (val, i) {
+          var origBit = i;
+          var box = document.createElement("div");
+          box.className = "bit-box" + (val ? " one-lit" : "");
+          box.setAttribute("data-orig-bit", String(origBit));
+          box.innerHTML = '<span class="bi">idx ' + i + '</span><span class="bv">' + val + '</span>';
+          box.addEventListener("mouseenter", function () { if (pinnedBit === null) highlightMirrorBit(origBit); });
+          box.addEventListener("mouseleave", function () { if (pinnedBit === null) highlightMirrorBit(null); });
+          box.addEventListener("click", function () {
+            pinnedBit = (pinnedBit === origBit) ? null : origBit;
+            highlightMirrorBit(pinnedBit);
+          });
+          litStrip.appendChild(box);
+        });
+      }
+
+      renderTab1();
+      renderTab2();
+      renderTab3Zoom();
+    })();
+  </script>
+</body>
+</html>
