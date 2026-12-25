@@ -1,5 +1,13 @@
 [
   {
+    "title": "$cast and clone",
+    "category": "SV",
+    "date": "2026-12-25",
+    "text": "how clone really works..\n$cast(dst, src.clone()) \nFor this statement how the this end up in casting required and how cloning is being done",
+    "image": "",
+    "link": "pages/UVM_Memory_Visualizer_-__cast_dst__src.clone___.html"
+  },
+  {
     "title": "Coverage Cheat sheet",
     "category": "UVM",
     "date": "2026-12-25",
