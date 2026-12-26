@@ -1,5 +1,13 @@
 [
   {
+    "title": "SEQ_SEQR_DRIVER_HANDSHAKE",
+    "category": "UVM",
+    "date": "2026-12-26",
+    "text": "Handshake and arbitration of seqr",
+    "image": "",
+    "link": "pages/seq_seqr_drv-handshake.html"
+  },
+  {
     "title": "UVM Pack and unpack visualization",
     "category": "UVM",
     "date": "2026-12-25",
