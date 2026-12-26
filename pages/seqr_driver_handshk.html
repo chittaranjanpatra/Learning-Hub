@@ -1,0 +1,1152 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UVM Sequence – Sequencer – Driver Handshake & Arbitration Visualizer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            stage: '#0b1120',
+            panel: '#111827',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    html, body {
+      height: 100vh;
+      width: 100vw;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: #0b1120;
+      color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+    }
+
+    /* Compact SystemVerilog code lines */
+    .sv-code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: clamp(0.64rem, 0.78vw, 0.75rem);
+      line-height: 1.42;
+    }
+    .code-line {
+      padding: 1px 6px;
+      border-left: 2.5px solid transparent;
+      border-radius: 3px;
+      transition: all 0.25s ease;
+      white-space: pre;
+      color: #94a3b8;
+    }
+    .code-line.active-exec {
+      background: rgba(16, 185, 129, 0.18);
+      border-left-color: #10b981;
+      color: #ecfdf5;
+      font-weight: 600;
+      box-shadow: 0 0 10px rgba(16, 185, 129, 0.2);
+    }
+    .code-line.active-blocked {
+      background: rgba(244, 63, 94, 0.18);
+      border-left-color: #f43f5e;
+      color: #ffe4e6;
+      font-weight: 600;
+      box-shadow: 0 0 10px rgba(244, 63, 94, 0.2);
+    }
+
+    /* Syntax tokens */
+    .kw { color: #c084fc; font-weight: 500; }
+    .tp { color: #38bdf8; }
+    .fn { color: #60a5fa; }
+    .cm { color: #64748b; font-style: italic; }
+    .num { color: #fb923c; }
+
+    /* Animated SVG Connectors */
+    @keyframes flowFwd { to { stroke-dashoffset: -24; } }
+    @keyframes flowBack { to { stroke-dashoffset: 24; } }
+
+    .pipe-base {
+      stroke: #1e293b;
+      stroke-width: 3;
+      fill: none;
+      stroke-linecap: round;
+    }
+    .pipe-overlay {
+      stroke: transparent;
+      stroke-width: 3;
+      fill: none;
+      stroke-linecap: round;
+      transition: stroke 0.25s ease;
+    }
+    .pipe-req {
+      stroke: #f59e0b;
+      stroke-dasharray: 6 6;
+      animation: flowFwd 0.7s linear infinite;
+    }
+    .pipe-fwd-cyan {
+      stroke: #38bdf8;
+      stroke-dasharray: 6 6;
+      animation: flowFwd 0.65s linear infinite;
+    }
+    .pipe-fwd-violet {
+      stroke: #a855f7;
+      stroke-dasharray: 6 6;
+      animation: flowFwd 0.65s linear infinite;
+    }
+    .pipe-fwd-emerald {
+      stroke: #10b981;
+      stroke-dasharray: 6 6;
+      animation: flowFwd 0.65s linear infinite;
+    }
+    .pipe-ack {
+      stroke: #f43f5e;
+      stroke-dasharray: 5 5;
+      animation: flowBack 0.65s linear infinite;
+    }
+
+    /* Card Glow States */
+    .glow-cyan { box-shadow: 0 0 22px -4px rgba(56, 189, 248, 0.35); border-color: rgba(56, 189, 248, 0.65) !important; }
+    .glow-violet { box-shadow: 0 0 22px -4px rgba(168, 85, 247, 0.35); border-color: rgba(168, 85, 247, 0.65) !important; }
+    .glow-amber { box-shadow: 0 0 22px -4px rgba(245, 158, 11, 0.35); border-color: rgba(245, 158, 11, 0.65) !important; }
+    .glow-emerald { box-shadow: 0 0 22px -4px rgba(16, 185, 129, 0.35); border-color: rgba(16, 185, 129, 0.65) !important; }
+    .glow-rose { box-shadow: 0 0 22px -4px rgba(244, 63, 94, 0.3); border-color: rgba(244, 63, 94, 0.55) !important; }
+
+    /* Flying Packet Badge */
+    #flyingPacket {
+      position: absolute;
+      z-index: 40;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      transition: left 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+                  top 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+                  opacity 0.25s ease,
+                  transform 0.35s ease;
+    }
+
+    /* Waveform pulse animation */
+    @keyframes pulsePin {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.72; }
+    }
+    .pin-pulsing {
+      animation: pulsePin 1.1s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- =========================================================================
+       1. TOP COMPACT CONTROL BAR (~56px height)
+       ========================================================================= -->
+  <header class="h-[56px] shrink-0 bg-slate-950/95 border-b border-slate-800/90 px-4 flex items-center justify-between gap-3 z-30">
+    <!-- Left: Title & Step Pill -->
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-500/20 via-purple-500/20 to-emerald-500/20 border border-cyan-500/40 flex items-center justify-center shrink-0">
+        <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+        </svg>
+      </div>
+      <h1 class="text-sm lg:text-base font-bold tracking-tight text-white truncate">
+        UVM Sequence – Sequencer – Driver Handshake
+      </h1>
+      <span id="stepIndicator" class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-mono text-xs font-bold shrink-0">
+        Step 1 / 11
+      </span>
+    </div>
+
+    <!-- Center: Compact Clickable Step Dots -->
+    <div id="stepDots" class="hidden xl:flex items-center gap-1.5"></div>
+
+    <!-- Right: Arbitration Selector & Playback Controls -->
+    <div class="flex items-center gap-2 shrink-0">
+      <div class="flex items-center gap-1.5 bg-slate-900 border border-slate-700/80 rounded-lg px-2.5 py-1">
+        <span class="text-[11px] font-medium text-slate-400 hidden sm:inline">Arbitration:</span>
+        <select id="arbModeSelect" class="bg-transparent text-xs font-mono font-semibold text-amber-300 focus:outline-none cursor-pointer">
+          <option value="UVM_SEQ_ARB_FIFO" class="bg-slate-900 text-slate-200">UVM_SEQ_ARB_FIFO</option>
+          <option value="UVM_SEQ_ARB_STRICT_FIFO" class="bg-slate-900 text-slate-200" selected>UVM_SEQ_ARB_STRICT_FIFO</option>
+          <option value="UVM_SEQ_ARB_RANDOM" class="bg-slate-900 text-slate-200">UVM_SEQ_ARB_RANDOM</option>
+        </select>
+      </div>
+
+      <div class="flex items-center gap-1 bg-slate-900 border border-slate-700/80 rounded-lg p-1">
+        <button id="btnPrev" title="Previous Step (Left Arrow)" class="px-2.5 py-1 rounded text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-white disabled:opacity-35 disabled:pointer-events-none transition flex items-center gap-1">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+          <span>Prev</span>
+        </button>
+
+        <button id="btnNext" title="Next Step (Right Arrow / Space)" class="px-3.5 py-1 rounded text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm shadow-emerald-950 disabled:opacity-35 disabled:pointer-events-none transition flex items-center gap-1">
+          <span>Next Step</span>
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+        </button>
+
+        <button id="btnAuto" title="Auto Play" class="px-2.5 py-1 rounded text-xs font-medium bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 transition flex items-center gap-1">
+          <span id="autoIcon">▶</span>
+          <span id="autoText">Auto Play</span>
+        </button>
+
+        <button id="btnReset" title="Reset" class="px-2 py-1 rounded text-xs font-medium text-slate-400 hover:bg-slate-800 hover:text-white transition">
+          Reset
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- =========================================================================
+       2. COMPACT NARRATIVE BANNER (~42px height)
+       ========================================================================= -->
+  <div class="h-[42px] shrink-0 bg-slate-900/95 border-b border-slate-800/80 px-4 flex items-center justify-between gap-4 z-20">
+    <div class="flex items-center gap-2.5 min-w-0 flex-1">
+      <span id="bannerTag" class="px-2 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 font-mono text-[11px] font-bold uppercase shrink-0">
+        INIT
+      </span>
+      <p id="narrativeText" class="text-xs sm:text-[13px] text-slate-200 truncate">
+        Initializing UVM environment...
+      </p>
+    </div>
+    <div class="hidden md:flex items-center gap-3 text-[11px] font-mono text-slate-400 shrink-0">
+      <span>Sim Time: <strong id="simTimeVal" class="text-cyan-300">0 ns</strong></span>
+      <span class="text-slate-700">|</span>
+      <span>Keys: <kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-slate-300">←</kbd> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-slate-300">→</kbd> / <kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-slate-300">Space</kbd></span>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       3. MAIN LANDSCAPE STAGE (calc(100vh - 98px), 4-Column Pipeline + SVG Layer)
+       ========================================================================= -->
+  <main id="stageContainer" class="relative flex-1 w-full h-[calc(100vh-98px)] overflow-hidden px-4 py-3">
+
+    <!-- Background SVG Animated Connector Layer -->
+    <svg id="connectorSvg" class="absolute inset-0 w-full h-full pointer-events-none z-10">
+      <defs>
+        <marker id="arrowCyan" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+        </marker>
+        <marker id="arrowViolet" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#a855f7" />
+        </marker>
+        <marker id="arrowEmerald" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981" />
+        </marker>
+      </defs>
+      <!-- Base Pipes -->
+      <path id="basePipeSeq0" class="pipe-base" />
+      <path id="basePipeSeq1" class="pipe-base" />
+      <path id="basePipeTlm" class="pipe-base" />
+      <path id="basePipeVif" class="pipe-base" />
+      <!-- Animated Overlays -->
+      <path id="animPipeSeq0" class="pipe-overlay" />
+      <path id="animPipeSeq1" class="pipe-overlay" />
+      <path id="animPipeTlm" class="pipe-overlay" />
+      <path id="animPipeVif" class="pipe-overlay" />
+    </svg>
+
+    <!-- Flying Glowing Transaction Packet -->
+    <div id="flyingPacket" class="opacity-0 px-3 py-1 rounded-full font-mono text-xs font-extrabold tracking-wide shadow-lg border flex items-center gap-1.5">
+      <span class="w-2 h-2 rounded-full bg-current animate-ping"></span>
+      <span id="flyingPacketLabel">req_0</span>
+    </div>
+
+    <!-- 4-Column Landscape Grid -->
+    <div class="relative z-20 w-full h-full grid grid-cols-12 gap-6 items-stretch">
+
+      <!-- =====================================================================
+           COLUMN 1 (Cols 1-4): SEQUENCES (seq_0 Top, seq_1 Bottom)
+           ===================================================================== -->
+      <section class="col-span-4 h-full flex flex-col justify-between gap-3 min-h-0">
+        
+        <!-- SEQUENCE 0 (Cyan/Blue, Priority 100) -->
+        <div id="cardSeq0" class="relative flex-1 min-h-0 bg-slate-900/95 border border-cyan-500/30 rounded-xl p-3 flex flex-col justify-between transition-all duration-300">
+          <!-- Right Anchor Port for SVG -->
+          <div id="portSeq0Out" class="absolute -right-2 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-slate-950 border-2 border-cyan-400 shadow-sm shadow-cyan-500/50"></div>
+
+          <!-- Header -->
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>
+              <span class="font-mono font-bold text-sm text-white">seq_0</span>
+              <span class="px-1.5 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 font-mono text-[10px] font-semibold">
+                Priority: 100
+              </span>
+            </div>
+            <span id="badgeSeq0" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-800 text-slate-300 border border-slate-700">
+              IDLE
+            </span>
+          </div>
+
+          <!-- Compact 6-line SV Code -->
+          <div class="bg-slate-950/95 border border-slate-800/90 rounded-lg px-2 py-1.5 sv-code overflow-hidden">
+            <div id="s0_l0" class="code-line"><span class="kw">task</span> <span class="fn">body</span>();</div>
+            <div id="s0_l1" class="code-line">  req = txn::<span class="fn">type_id</span>::<span class="fn">create</span>(<span class="num">"req_0"</span>);</div>
+            <div id="s0_l2" class="code-line">  <span class="fn">start_item</span>(req); <span class="cm">// Request grant</span></div>
+            <div id="s0_l3" class="code-line">  <span class="kw">assert</span>(req.<span class="fn">randomize</span>() <span class="kw">with</span> {addr==<span class="num">'h10</span>;});</div>
+            <div id="s0_l4" class="code-line">  <span class="fn">finish_item</span>(req); <span class="cm">// Wait item_done</span></div>
+            <div id="s0_l5" class="code-line"><span class="kw">endtask</span></div>
+          </div>
+
+          <!-- Compact Payload Pill -->
+          <div id="pillSeq0" class="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 flex items-center justify-between text-[11px] font-mono">
+            <span class="px-1.5 py-0.2 rounded bg-cyan-500/20 text-cyan-300 font-bold">req_0</span>
+            <span id="payloadSeq0" class="text-slate-400">addr: -- | data: -- | wr: -</span>
+          </div>
+        </div>
+
+        <!-- SEQUENCE 1 (Violet/Purple, Priority 200) -->
+        <div id="cardSeq1" class="relative flex-1 min-h-0 bg-slate-900/95 border border-purple-500/30 rounded-xl p-3 flex flex-col justify-between transition-all duration-300">
+          <!-- Right Anchor Port for SVG -->
+          <div id="portSeq1Out" class="absolute -right-2 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-slate-950 border-2 border-purple-400 shadow-sm shadow-purple-500/50"></div>
+
+          <!-- Header -->
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-purple-400"></span>
+              <span class="font-mono font-bold text-sm text-white">seq_1</span>
+              <span class="px-1.5 py-0.5 rounded bg-purple-500/15 border border-purple-500/30 text-purple-300 font-mono text-[10px] font-semibold">
+                Priority: 200
+              </span>
+            </div>
+            <span id="badgeSeq1" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-800 text-slate-300 border border-slate-700">
+              IDLE
+            </span>
+          </div>
+
+          <!-- Compact 6-line SV Code -->
+          <div class="bg-slate-950/95 border border-slate-800/90 rounded-lg px-2 py-1.5 sv-code overflow-hidden">
+            <div id="s1_l0" class="code-line"><span class="kw">task</span> <span class="fn">body</span>();</div>
+            <div id="s1_l1" class="code-line">  req = txn::<span class="fn">type_id</span>::<span class="fn">create</span>(<span class="num">"req_1"</span>);</div>
+            <div id="s1_l2" class="code-line">  <span class="fn">start_item</span>(req); <span class="cm">// Request grant</span></div>
+            <div id="s1_l3" class="code-line">  <span class="kw">assert</span>(req.<span class="fn">randomize</span>() <span class="kw">with</span> {addr==<span class="num">'hFF</span>;});</div>
+            <div id="s1_l4" class="code-line">  <span class="fn">finish_item</span>(req); <span class="cm">// Wait item_done</span></div>
+            <div id="s1_l5" class="code-line"><span class="kw">endtask</span></div>
+          </div>
+
+          <!-- Compact Payload Pill -->
+          <div id="pillSeq1" class="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 flex items-center justify-between text-[11px] font-mono">
+            <span class="px-1.5 py-0.2 rounded bg-purple-500/20 text-purple-300 font-bold">req_1</span>
+            <span id="payloadSeq1" class="text-slate-400">addr: -- | data: -- | wr: -</span>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- =====================================================================
+           COLUMN 2 (Cols 5-7): SEQUENCER (uvm_sequencer)
+           ===================================================================== -->
+      <section id="cardSequencer" class="col-span-3 relative h-full min-h-0 bg-slate-900/95 border border-amber-500/30 rounded-xl p-3.5 flex flex-col justify-between transition-all duration-300">
+        
+        <!-- Left Input Anchor & Right TLM Export Port -->
+        <div id="portSeqrIn" class="absolute -left-2 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-slate-950 border-2 border-amber-400"></div>
+        <div id="portSeqItemExport" title="seq_item_export" class="absolute -right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-amber-400 border-2 border-slate-950 shadow-md shadow-amber-500/50 flex items-center justify-center">
+          <div class="w-1.5 h-1.5 rounded-full bg-slate-950"></div>
+        </div>
+
+        <!-- Sequencer Title -->
+        <div>
+          <div class="flex items-center justify-between gap-1">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+              <h2 class="font-mono font-bold text-sm text-white">uvm_sequencer</h2>
+            </div>
+            <span class="text-[10px] font-mono text-amber-300/80">m_seqr</span>
+          </div>
+
+          <!-- Policy & Lock Holder Badges -->
+          <div class="mt-2.5 space-y-1.5">
+            <div class="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 flex items-center justify-between text-[11px] font-mono">
+              <span class="text-slate-400">Policy:</span>
+              <span id="seqrPolicyBadge" class="text-amber-300 font-bold">STRICT_FIFO</span>
+            </div>
+            <div class="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 flex items-center justify-between text-[11px] font-mono">
+              <span class="text-slate-400">Active Lock:</span>
+              <span id="seqrLockBadge" class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-bold">NONE</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Arbitration Queue Box -->
+        <div class="my-2 flex-1 min-h-0 bg-slate-950/95 border border-slate-800 rounded-xl p-2.5 flex flex-col">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Arbitration Queue</span>
+            <span id="queueCountPill" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">0</span>
+          </div>
+          <div id="arbQueueList" class="flex-1 flex flex-col justify-center gap-2">
+            <div class="text-center text-[11px] font-mono text-slate-500 border border-dashed border-slate-800 rounded-lg py-3">
+              No pending start_item()
+            </div>
+          </div>
+        </div>
+
+        <!-- TLM Export Callout -->
+        <div class="bg-slate-950 border border-amber-500/25 rounded-lg px-2.5 py-1.5 flex items-center justify-between text-[11px] font-mono">
+          <span class="text-slate-400">TLM Port:</span>
+          <span class="text-amber-300 font-semibold">seq_item_export →</span>
+        </div>
+      </section>
+
+      <!-- =====================================================================
+           COLUMN 3 (Cols 8-10): DRIVER (uvm_driver)
+           ===================================================================== -->
+      <section id="cardDriver" class="col-span-3 relative h-full min-h-0 bg-slate-900/95 border border-emerald-500/30 rounded-xl p-3.5 flex flex-col justify-between transition-all duration-300">
+        
+        <!-- Left TLM Port & Right VIF Output Port -->
+        <div id="portSeqItemPort" title="seq_item_port" class="absolute -left-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-emerald-400 border-2 border-slate-950 shadow-md shadow-emerald-500/50 flex items-center justify-center">
+          <div class="w-1.5 h-1.5 rounded-full bg-slate-950"></div>
+        </div>
+        <div id="portDrvOut" class="absolute -right-2 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-slate-950 border-2 border-emerald-400"></div>
+
+        <!-- Driver Title & State -->
+        <div>
+          <div class="flex items-center justify-between gap-1">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+              <h2 class="font-mono font-bold text-sm text-white">uvm_driver</h2>
+            </div>
+            <span id="badgeDriver" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-800 text-slate-300 border border-slate-700">
+              IDLE
+            </span>
+          </div>
+
+          <!-- Current req Handle Slot -->
+          <div class="mt-2.5 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 flex items-center justify-between text-[11px] font-mono">
+            <span class="text-slate-400">req handle:</span>
+            <span id="drvReqSlot" class="text-slate-400 font-bold">null</span>
+          </div>
+        </div>
+
+        <!-- Compact 6-line run_phase() SV Snippet -->
+        <div class="my-2 bg-slate-950/95 border border-slate-800/90 rounded-lg px-2 py-2 sv-code overflow-hidden">
+          <div id="d_l0" class="code-line"><span class="kw">task</span> <span class="fn">run_phase</span>(<span class="tp">uvm_phase</span> phase);</div>
+          <div id="d_l1" class="code-line">  <span class="kw">forever begin</span></div>
+          <div id="d_l2" class="code-line">    seq_item_port.<span class="fn">get_next_item</span>(req);</div>
+          <div id="d_l3" class="code-line">    <span class="fn">drive_vif</span>(req); <span class="cm">// Toggle pins</span></div>
+          <div id="d_l4" class="code-line">    seq_item_port.<span class="fn">item_done</span>();</div>
+          <div id="d_l5" class="code-line">  <span class="kw">end endtask</span></div>
+        </div>
+
+        <!-- TLM Port Callout -->
+        <div class="bg-slate-950 border border-emerald-500/25 rounded-lg px-2.5 py-1.5 flex items-center justify-between text-[11px] font-mono">
+          <span class="text-emerald-300 font-semibold">← seq_item_port</span>
+          <span class="text-slate-400">TLM Pull</span>
+        </div>
+      </section>
+
+      <!-- =====================================================================
+           COLUMN 4 (Cols 11-12): VIRTUAL INTERFACE (vif) / DUT PINS
+           ===================================================================== -->
+      <section id="cardVif" class="col-span-2 relative h-full min-h-0 bg-slate-900/95 border border-slate-700/80 rounded-xl p-3 flex flex-col justify-between transition-all duration-300">
+        
+        <!-- Left Input Anchor -->
+        <div id="portVifIn" class="absolute -left-2 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-slate-950 border-2 border-emerald-400"></div>
+
+        <!-- Header -->
+        <div>
+          <div class="flex items-center justify-between">
+            <h2 class="font-mono font-bold text-xs text-emerald-300">virtual if vif</h2>
+            <span id="vifStatusPill" class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-mono text-[9px] font-bold">
+              IDLE
+            </span>
+          </div>
+          <p class="text-[10px] text-slate-400 mt-0.5">DUT Pin-Level Bus</p>
+        </div>
+
+        <!-- Live Animated Pin Waveforms -->
+        <div class="my-1 flex-1 flex flex-col justify-around gap-1.5 font-mono text-[11px]">
+          
+          <!-- PSEL -->
+          <div id="rowPsel" class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 flex flex-col gap-1 transition-all">
+            <div class="flex items-center justify-between">
+              <span class="text-slate-400 text-[10px]">PSEL</span>
+              <span id="valPsel" class="text-slate-300 font-bold">1'b0</span>
+            </div>
+            <svg viewBox="0 0 100 14" class="w-full h-3">
+              <path id="wavePsel" d="M 0 11 L 100 11" stroke="#475569" stroke-width="2" fill="none" />
+            </svg>
+          </div>
+
+          <!-- PENABLE -->
+          <div id="rowPenable" class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 flex flex-col gap-1 transition-all">
+            <div class="flex items-center justify-between">
+              <span class="text-slate-400 text-[10px]">PENABLE</span>
+              <span id="valPenable" class="text-slate-300 font-bold">1'b0</span>
+            </div>
+            <svg viewBox="0 0 100 14" class="w-full h-3">
+              <path id="wavePenable" d="M 0 11 L 100 11" stroke="#475569" stroke-width="2" fill="none" />
+            </svg>
+          </div>
+
+          <!-- PWRITE -->
+          <div id="rowPwrite" class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 flex flex-col gap-1 transition-all">
+            <div class="flex items-center justify-between">
+              <span class="text-slate-400 text-[10px]">PWRITE</span>
+              <span id="valPwrite" class="text-slate-300 font-bold">1'b0</span>
+            </div>
+            <svg viewBox="0 0 100 14" class="w-full h-3">
+              <path id="wavePwrite" d="M 0 11 L 100 11" stroke="#475569" stroke-width="2" fill="none" />
+            </svg>
+          </div>
+
+          <!-- PADDR -->
+          <div id="rowPaddr" class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 flex items-center justify-between transition-all">
+            <span class="text-slate-400 text-[10px]">PADDR</span>
+            <span id="valPaddr" class="text-slate-300 font-bold">8'h00</span>
+          </div>
+
+          <!-- PWDATA -->
+          <div id="rowPwdata" class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 flex items-center justify-between transition-all">
+            <span class="text-slate-400 text-[10px]">PWDATA</span>
+            <span id="valPwdata" class="text-slate-300 font-bold">32'h0</span>
+          </div>
+
+        </div>
+
+        <!-- DUT Target Footer -->
+        <div class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-center font-mono text-[10px] text-slate-400">
+          DUT APB Slave Interface
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <script>
+    /**
+     * Zero-Scroll Landscape UVM Handshake & Arbitration Visualizer
+     * Dynamically draws SVG pipes between component ports, animates a glowing
+     * transaction packet along the active path, and steps through all 11 UVM stages.
+     */
+    (function () {
+      let currentStep = 0; // 0-indexed (0..10 -> displayed as Step 1 / 11 .. Step 11 / 11)
+      const totalSteps = 11;
+      let autoPlayTimer = null;
+      let randomFirstWinner = 'seq_1';
+
+      // Controls
+      const arbModeSelect = document.getElementById('arbModeSelect');
+      const btnPrev = document.getElementById('btnPrev');
+      const btnNext = document.getElementById('btnNext');
+      const btnAuto = document.getElementById('btnAuto');
+      const btnReset = document.getElementById('btnReset');
+      const autoIcon = document.getElementById('autoIcon');
+      const autoText = document.getElementById('autoText');
+      const stageContainer = document.getElementById('stageContainer');
+      const flyingPacket = document.getElementById('flyingPacket');
+      const flyingPacketLabel = document.getElementById('flyingPacketLabel');
+
+      // Anchor coordinates cache for packet animation
+      let anchors = {};
+
+      // Compute exact port centers relative to #stageContainer
+      function updateSvgConnectors() {
+        const stageRect = stageContainer.getBoundingClientRect();
+        const getCenter = (id) => {
+          const el = document.getElementById(id);
+          const r = el.getBoundingClientRect();
+          return {
+            x: r.left - stageRect.left + r.width / 2,
+            y: r.top - stageRect.top + r.height / 2
+          };
+        };
+
+        const pSeq0 = getCenter('portSeq0Out');
+        const pSeq1 = getCenter('portSeq1Out');
+        const pSeqrIn = getCenter('portSeqrIn');
+        const pExport = getCenter('portSeqItemExport');
+        const pPort = getCenter('portSeqItemPort');
+        const pDrvOut = getCenter('portDrvOut');
+        const pVifIn = getCenter('portVifIn');
+
+        // Store key waypoints for flying packet
+        const seq0Card = document.getElementById('cardSeq0').getBoundingClientRect();
+        const seq1Card = document.getElementById('cardSeq1').getBoundingClientRect();
+        const seqrCard = document.getElementById('cardSequencer').getBoundingClientRect();
+        const drvCard = document.getElementById('cardDriver').getBoundingClientRect();
+        const vifCard = document.getElementById('cardVif').getBoundingClientRect();
+
+        anchors = {
+          seq_0: { x: seq0Card.left - stageRect.left + seq0Card.width * 0.55, y: pSeq0.y },
+          seq_1: { x: seq1Card.left - stageRect.left + seq1Card.width * 0.55, y: pSeq1.y },
+          sequencer: { x: seqrCard.left - stageRect.left + seqrCard.width * 0.5, y: pSeqrIn.y },
+          tlmMid: { x: (pExport.x + pPort.x) / 2, y: pExport.y },
+          driver: { x: drvCard.left - stageRect.left + drvCard.width * 0.5, y: pPort.y },
+          vif: { x: vifCard.left - stageRect.left + vifCard.width * 0.5, y: pVifIn.y }
+        };
+
+        // Smooth cubic bezier curves
+        const dSeq0 = `M ${pSeq0.x} ${pSeq0.y} C ${pSeq0.x + 28} ${pSeq0.y}, ${pSeqrIn.x - 28} ${pSeqrIn.y - 10}, ${pSeqrIn.x} ${pSeqrIn.y - 6}`;
+        const dSeq1 = `M ${pSeq1.x} ${pSeq1.y} C ${pSeq1.x + 28} ${pSeq1.y}, ${pSeqrIn.x - 28} ${pSeqrIn.y + 10}, ${pSeqrIn.x} ${pSeqrIn.y + 6}`;
+        const dTlm = `M ${pExport.x} ${pExport.y} L ${pPort.x} ${pPort.y}`;
+        const dVif = `M ${pDrvOut.x} ${pDrvOut.y} L ${pVifIn.x} ${pVifIn.y}`;
+
+        ['basePipeSeq0', 'animPipeSeq0'].forEach(id => document.getElementById(id).setAttribute('d', dSeq0));
+        ['basePipeSeq1', 'animPipeSeq1'].forEach(id => document.getElementById(id).setAttribute('d', dSeq1));
+        ['basePipeTlm', 'animPipeTlm'].forEach(id => document.getElementById(id).setAttribute('d', dTlm));
+        ['basePipeVif', 'animPipeVif'].forEach(id => document.getElementById(id).setAttribute('d', dVif));
+      }
+
+      // Position & Style the Flying Transaction Packet
+      function positionPacket(visible, pointKey, label, colorTheme) {
+        if (!visible || !anchors[pointKey]) {
+          flyingPacket.style.opacity = '0';
+          return;
+        }
+        const pt = anchors[pointKey];
+        flyingPacket.style.left = `${pt.x}px`;
+        flyingPacket.style.top = `${pt.y}px`;
+        flyingPacket.style.opacity = '1';
+        flyingPacketLabel.textContent = label;
+
+        const themes = {
+          cyan: 'bg-cyan-950/95 text-cyan-200 border-cyan-400 shadow-cyan-500/40',
+          violet: 'bg-purple-950/95 text-purple-200 border-purple-400 shadow-purple-500/40',
+          emerald: 'bg-emerald-950/95 text-emerald-200 border-emerald-400 shadow-emerald-500/40',
+          amber: 'bg-amber-950/95 text-amber-200 border-amber-400 shadow-amber-500/40'
+        };
+        flyingPacket.className = `px-3 py-1 rounded-full font-mono text-xs font-extrabold tracking-wide shadow-lg border flex items-center gap-1.5 ${themes[colorTheme] || themes.cyan}`;
+      }
+
+      // Determine Arbitration Order
+      function getArbitrationOrder() {
+        const policy = arbModeSelect.value;
+        if (policy === 'UVM_SEQ_ARB_FIFO') {
+          return {
+            shortName: 'FIFO',
+            first: 'seq_0',
+            second: 'seq_1',
+            reason: 'seq_0 arrived 1st in FIFO queue'
+          };
+        } else if (policy === 'UVM_SEQ_ARB_STRICT_FIFO') {
+          return {
+            shortName: 'STRICT_FIFO',
+            first: 'seq_1',
+            second: 'seq_0',
+            reason: 'seq_1 has higher priority (200 > 100)'
+          };
+        } else {
+          const second = randomFirstWinner === 'seq_0' ? 'seq_1' : 'seq_0';
+          return {
+            shortName: 'RANDOM',
+            first: randomFirstWinner,
+            second,
+            reason: `randomly picked ${randomFirstWinner}`
+          };
+        }
+      }
+
+      function setBadge(el, text, variant) {
+        el.textContent = text;
+        const base = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border transition-all ';
+        const styles = {
+          idle: 'bg-slate-800 text-slate-300 border-slate-700',
+          blocked: 'bg-rose-500/20 text-rose-300 border-rose-500/50',
+          granted: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50',
+          driving: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/50',
+          done: 'bg-purple-500/20 text-purple-300 border-purple-500/50'
+        };
+        el.className = base + (styles[variant] || styles.idle);
+      }
+
+      function clearHighlights() {
+        document.querySelectorAll('.code-line').forEach(l => l.classList.remove('active-exec', 'active-blocked'));
+        ['cardSeq0', 'cardSeq1', 'cardSequencer', 'cardDriver', 'cardVif'].forEach(id => {
+          document.getElementById(id).classList.remove('glow-cyan', 'glow-violet', 'glow-amber', 'glow-emerald', 'glow-rose');
+        });
+        ['animPipeSeq0', 'animPipeSeq1', 'animPipeTlm', 'animPipeVif'].forEach(id => {
+          const p = document.getElementById(id);
+          p.setAttribute('class', 'pipe-overlay');
+          p.removeAttribute('marker-end');
+        });
+      }
+
+      function hl(id, type = 'exec') {
+        const el = document.getElementById(id);
+        if (el) el.classList.add(type === 'blocked' ? 'active-blocked' : 'active-exec');
+      }
+
+      function renderDots() {
+        const dots = document.getElementById('stepDots');
+        dots.innerHTML = '';
+        for (let i = 0; i < totalSteps; i++) {
+          const b = document.createElement('button');
+          b.title = `Step ${i + 1}`;
+          b.className = `h-2 rounded-full transition-all cursor-pointer ${
+            i === currentStep
+              ? 'w-6 bg-emerald-400 shadow-sm shadow-emerald-400/50'
+              : i < currentStep
+              ? 'w-2 bg-emerald-700 hover:bg-emerald-500'
+              : 'w-2 bg-slate-800 hover:bg-slate-600'
+          }`;
+          b.addEventListener('click', () => {
+            stopAutoPlay();
+            currentStep = i;
+            render();
+          });
+          dots.appendChild(b);
+        }
+      }
+
+      function renderQueue(items) {
+        const list = document.getElementById('arbQueueList');
+        const pill = document.getElementById('queueCountPill');
+        pill.textContent = items.length;
+        if (items.length === 0) {
+          list.innerHTML = `<div class="text-center text-[11px] font-mono text-slate-500 border border-dashed border-slate-800 rounded-lg py-3">No pending start_item()</div>`;
+          return;
+        }
+        list.innerHTML = items.map((it, idx) => {
+          const isCyan = it.name === 'seq_0';
+          return `
+            <div class="px-2.5 py-1.5 rounded-lg border flex items-center justify-between text-[11px] font-mono transition-all ${
+              it.granted
+                ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-200'
+                : 'bg-slate-900 border-slate-700/80 text-slate-300'
+            }">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] text-slate-500">#${idx + 1}</span>
+                <span class="w-2 h-2 rounded-full ${isCyan ? 'bg-cyan-400' : 'bg-purple-400'}"></span>
+                <span class="font-bold">${it.name}</span>
+                <span class="text-[10px] text-slate-400">(P${it.prio})</span>
+              </div>
+              <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${
+                it.granted ? 'bg-emerald-400 text-slate-950' : 'bg-rose-500/20 text-rose-300'
+              }">
+                ${it.granted ? 'GRANTED' : 'WAITING'}
+              </span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function updatePins(active, addr = "8'h00", data = "32'h0", write = "1'b0") {
+        const status = document.getElementById('vifStatusPill');
+        const card = document.getElementById('cardVif');
+        const rows = ['rowPsel', 'rowPenable', 'rowPwrite', 'rowPaddr', 'rowPwdata'];
+
+        if (active) {
+          status.textContent = 'DRIVING';
+          status.className = 'px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-mono text-[9px] font-bold pin-pulsing';
+          card.classList.add('glow-emerald');
+          rows.forEach(r => document.getElementById(r).classList.add('border-emerald-500/40'));
+
+          document.getElementById('valPsel').textContent = "1'b1";
+          document.getElementById('valPsel').className = 'text-emerald-300 font-bold';
+          document.getElementById('wavePsel').setAttribute('d', 'M 0 11 L 15 11 L 15 3 L 85 3 L 85 11 L 100 11');
+          document.getElementById('wavePsel').setAttribute('stroke', '#10b981');
+
+          document.getElementById('valPenable').textContent = "1'b1";
+          document.getElementById('valPenable').className = 'text-emerald-300 font-bold';
+          document.getElementById('wavePenable').setAttribute('d', 'M 0 11 L 45 11 L 45 3 L 85 3 L 85 11 L 100 11');
+          document.getElementById('wavePenable').setAttribute('stroke', '#38bdf8');
+
+          document.getElementById('valPwrite').textContent = write;
+          document.getElementById('valPwrite').className = 'text-amber-300 font-bold';
+          document.getElementById('wavePwrite').setAttribute('d', 'M 0 11 L 15 11 L 15 3 L 85 3 L 85 11 L 100 11');
+          document.getElementById('wavePwrite').setAttribute('stroke', '#f59e0b');
+
+          document.getElementById('valPaddr').textContent = addr;
+          document.getElementById('valPaddr').className = 'text-cyan-300 font-bold';
+          document.getElementById('valPwdata').textContent = data;
+          document.getElementById('valPwdata').className = 'text-purple-300 font-bold';
+        } else {
+          status.textContent = 'IDLE';
+          status.className = 'px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-mono text-[9px] font-bold';
+          rows.forEach(r => document.getElementById(r).classList.remove('border-emerald-500/40'));
+
+          ['valPsel', 'valPenable', 'valPwrite'].forEach(id => {
+            const el = document.getElementById(id);
+            el.textContent = "1'b0";
+            el.className = 'text-slate-400 font-bold';
+          });
+          ['wavePsel', 'wavePenable', 'wavePwrite'].forEach(id => {
+            const w = document.getElementById(id);
+            w.setAttribute('d', 'M 0 11 L 100 11');
+            w.setAttribute('stroke', '#475569');
+          });
+          document.getElementById('valPaddr').textContent = "8'h00";
+          document.getElementById('valPaddr').className = 'text-slate-400 font-bold';
+          document.getElementById('valPwdata').textContent = "32'h0";
+          document.getElementById('valPwdata').className = 'text-slate-400 font-bold';
+        }
+      }
+
+      function render() {
+        updateSvgConnectors();
+        clearHighlights();
+        renderDots();
+
+        const order = getArbitrationOrder();
+        const seqMeta = {
+          seq_0: { name: 'seq_0', req: 'req_0', prio: 100, addr: "8'h10", data: "32'hA501", wr: "1'b1", prefix: 's0', color: 'cyan', card: 'cardSeq0', pipe: 'animPipeSeq0', badge: 'badgeSeq0' },
+          seq_1: { name: 'seq_1', req: 'req_1', prio: 200, addr: "8'hFF", data: "32'hBEEF", wr: "1'b1", prefix: 's1', color: 'violet', card: 'cardSeq1', pipe: 'animPipeSeq1', badge: 'badgeSeq1' }
+        };
+
+        const first = seqMeta[order.first];
+        const second = seqMeta[order.second];
+
+        // Update Top Bar & Sequencer Policy
+        document.getElementById('stepIndicator').textContent = `Step ${currentStep + 1} / ${totalSteps}`;
+        document.getElementById('seqrPolicyBadge').textContent = order.shortName;
+        btnPrev.disabled = currentStep === 0;
+        btnNext.disabled = currentStep === totalSteps - 1;
+
+        const bannerTag = document.getElementById('bannerTag');
+        const narrative = document.getElementById('narrativeText');
+        const simTime = document.getElementById('simTimeVal');
+        const lockBadge = document.getElementById('seqrLockBadge');
+        const drvSlot = document.getElementById('drvReqSlot');
+        const badgeDrv = document.getElementById('badgeDriver');
+
+        // Default Payloads
+        let p0Text = 'addr: -- | data: -- | wr: -';
+        let p1Text = 'addr: -- | data: -- | wr: -';
+        let pinsActive = false;
+        let activePinMeta = first;
+
+        switch (currentStep) {
+          case 0: // Step 1/11: Fork sequences & create items
+            simTime.textContent = '0 ns';
+            bannerTag.textContent = 'STEP 1 • FORK';
+            narrative.innerHTML = `Testbench forks <strong class="text-cyan-300">seq_0</strong> (Prio 100) and <strong class="text-purple-300">seq_1</strong> (Prio 200) concurrently; both create their transaction handles (<code class="text-slate-200">req_0</code>, <code class="text-slate-200">req_1</code>).`;
+            setBadge(document.getElementById('badgeSeq0'), 'CREATED', 'granted');
+            setBadge(document.getElementById('badgeSeq1'), 'CREATED', 'granted');
+            setBadge(badgeDrv, 'RUN_PHASE', 'granted');
+            lockBadge.textContent = 'NONE';
+            drvSlot.textContent = 'null';
+            hl('s0_l1', 'exec');
+            hl('s1_l1', 'exec');
+            hl('d_l1', 'exec');
+            renderQueue([]);
+            positionPacket(false);
+            break;
+
+          case 1: // Step 2/11: Driver calls get_next_item(req)
+            simTime.textContent = '0 ns';
+            bannerTag.textContent = 'STEP 2 • PULL';
+            narrative.innerHTML = `<strong class="text-emerald-300">uvm_driver</strong> calls <code class="text-emerald-300">seq_item_port.get_next_item(req)</code> and <strong>blocks</strong>, waiting for the Sequencer to deliver an item.`;
+            setBadge(document.getElementById('badgeSeq0'), 'RUNNING', 'idle');
+            setBadge(document.getElementById('badgeSeq1'), 'RUNNING', 'idle');
+            setBadge(badgeDrv, 'BLOCKED: get_next_item', 'blocked');
+            document.getElementById('cardDriver').classList.add('glow-rose');
+            document.getElementById('animPipeTlm').setAttribute('class', 'pipe-overlay pipe-ack');
+            lockBadge.textContent = 'NONE';
+            drvSlot.textContent = 'waiting...';
+            hl('d_l2', 'blocked');
+            renderQueue([]);
+            positionPacket(false);
+            break;
+
+          case 2: // Step 3/11: Both sequences call start_item(req)
+            simTime.textContent = '0 ns';
+            bannerTag.textContent = 'STEP 3 • REQUEST';
+            narrative.innerHTML = `Both <strong class="text-cyan-300">seq_0</strong> and <strong class="text-purple-300">seq_1</strong> call <code class="text-amber-300">start_item(req)</code> and block in <strong class="text-amber-300">m_seqr</strong>'s arbitration queue.`;
+            setBadge(document.getElementById('badgeSeq0'), 'BLOCKED: start_item', 'blocked');
+            setBadge(document.getElementById('badgeSeq1'), 'BLOCKED: start_item', 'blocked');
+            setBadge(badgeDrv, 'BLOCKED: get_next_item', 'blocked');
+            document.getElementById('cardSeq0').classList.add('glow-rose');
+            document.getElementById('cardSeq1').classList.add('glow-rose');
+            document.getElementById('cardSequencer').classList.add('glow-amber');
+            document.getElementById('animPipeSeq0').setAttribute('class', 'pipe-overlay pipe-req');
+            document.getElementById('animPipeSeq1').setAttribute('class', 'pipe-overlay pipe-req');
+            lockBadge.textContent = 'ARBITRATING';
+            drvSlot.textContent = 'waiting...';
+            hl('s0_l2', 'blocked');
+            hl('s1_l2', 'blocked');
+            hl('d_l2', 'blocked');
+            renderQueue([
+              { name: 'seq_0', prio: 100, granted: false },
+              { name: 'seq_1', prio: 200, granted: false }
+            ]);
+            positionPacket(false);
+            break;
+
+          case 3: // Step 4/11: Sequencer arbitrates & grants winner
+            simTime.textContent = '0 ns';
+            bannerTag.textContent = 'STEP 4 • GRANT';
+            narrative.innerHTML = `Under <strong class="text-amber-300">${arbModeSelect.value}</strong> (${order.reason}), Sequencer grants lock to <strong class="text-emerald-300">${first.name}</strong>! <strong class="text-rose-300">${second.name}</strong> stays blocked.`;
+            setBadge(document.getElementById(first.badge), 'GRANTED / RANDOMIZING', 'granted');
+            setBadge(document.getElementById(second.badge), 'BLOCKED: start_item', 'blocked');
+            setBadge(badgeDrv, 'BLOCKED: get_next_item', 'blocked');
+            document.getElementById(first.card).classList.add(first.color === 'cyan' ? 'glow-cyan' : 'glow-violet');
+            document.getElementById('cardSequencer').classList.add('glow-amber');
+            document.getElementById(first.pipe).setAttribute('class', `pipe-overlay pipe-fwd-${first.color}`);
+            lockBadge.textContent = first.name;
+            drvSlot.textContent = 'waiting...';
+            hl(`${first.prefix}_l2`, 'exec');
+            hl(`${second.prefix}_l2`, 'blocked');
+            hl('d_l2', 'blocked');
+            renderQueue([
+              { name: first.name, prio: first.prio, granted: true },
+              { name: second.name, prio: second.prio, granted: false }
+            ]);
+            positionPacket(true, 'sequencer', `${first.name} GRANTED`, 'amber');
+            break;
+
+          case 4: // Step 5/11: Winner performs late randomization
+            simTime.textContent = '0 ns';
+            bannerTag.textContent = 'STEP 5 • RANDOMIZE';
+            narrative.innerHTML = `<strong class="text-emerald-300">${first.name}</strong> executes late <code class="text-emerald-300">${first.req}.randomize()</code> after grant, binding <code class="text-slate-200">addr=${first.addr}, data=${first.data}</code>.`;
+            if (first.name === 'seq_0') p0Text = `addr: 8'h10 | data: 32'hA501 | wr: 1`;
+            else p1Text = `addr: 8'hFF | data: 32'hBEEF | wr: 1`;
+            setBadge(document.getElementById(first.badge), 'GRANTED / RANDOMIZING', 'granted');
+            setBadge(document.getElementById(second.badge), 'BLOCKED: start_item', 'blocked');
+            setBadge(badgeDrv, 'BLOCKED: get_next_item', 'blocked');
+            document.getElementById(first.card).classList.add(first.color === 'cyan' ? 'glow-cyan' : 'glow-violet');
+            lockBadge.textContent = first.name;
+            drvSlot.textContent = 'waiting...';
+            hl(`${first.prefix}_l3`, 'exec');
+            hl(`${second.prefix}_l2`, 'blocked');
+            hl('d_l2', 'blocked');
+            renderQueue([
+              { name: first.name, prio: first.prio, granted: true },
+              { name: second.name, prio: second.prio, granted: false }
+            ]);
+            positionPacket(true, first.name, first.req, first.color);
+            break;
+
+          case 5: // Step 6/11: Winner calls finish_item(req) -> TLM pipe to Driver
+            simTime.textContent = '0 ns';
+            bannerTag.textContent = 'STEP 6 • TLM SEND';
+            narrative.innerHTML = `<strong class="text-emerald-300">${first.name}</strong> calls <code class="text-rose-300">finish_item(${first.req})</code> & blocks; <code class="text-cyan-300">${first.req}</code> flies across <code class="text-amber-300">seq_item_export</code> ↔ <code class="text-emerald-300">seq_item_port</code> into Driver!`;
+            if (first.name === 'seq_0') p0Text = `addr: 8'h10 | data: 32'hA501 | wr: 1`;
+            else p1Text = `addr: 8'hFF | data: 32'hBEEF | wr: 1`;
+            setBadge(document.getElementById(first.badge), 'BLOCKED: finish_item', 'blocked');
+            setBadge(document.getElementById(second.badge), 'BLOCKED: start_item', 'blocked');
+            setBadge(badgeDrv, 'ITEM RECEIVED', 'driving');
+            document.getElementById('cardDriver').classList.add('glow-emerald');
+            document.getElementById(first.pipe).setAttribute('class', `pipe-overlay pipe-fwd-${first.color}`);
+            document.getElementById('animPipeTlm').setAttribute('class', `pipe-overlay pipe-fwd-${first.color}`);
+            lockBadge.textContent = first.name;
+            drvSlot.textContent = `${first.req} (${first.addr})`;
+            hl(`${first.prefix}_l4`, 'blocked');
+            hl(`${second.prefix}_l2`, 'blocked');
+            hl('d_l2', 'exec');
+            renderQueue([
+              { name: first.name, prio: first.prio, granted: true },
+              { name: second.name, prio: second.prio, granted: false }
+            ]);
+            positionPacket(true, 'driver', first.req, first.color);
+            break;
+
+          case 6: // Step 7/11: Driver toggles virtual interface pins
+            simTime.textContent = '10 ns';
+            bannerTag.textContent = 'STEP 7 • DRIVE VIF';
+            narrative.innerHTML = `Driver executes <code class="text-emerald-300">drive_vif(${first.req})</code>, wiggling <code class="text-emerald-300">PSEL</code>, <code class="text-emerald-300">PENABLE</code>, <code class="text-cyan-300">PADDR=${first.addr}</code>, and <code class="text-purple-300">PWDATA=${first.data}</code> on the DUT bus.`;
+            if (first.name === 'seq_0') p0Text = `addr: 8'h10 | data: 32'hA501 | wr: 1`;
+            else p1Text = `addr: 8'hFF | data: 32'hBEEF | wr: 1`;
+            pinsActive = true;
+            activePinMeta = first;
+            setBadge(document.getElementById(first.badge), 'BLOCKED: finish_item', 'blocked');
+            setBadge(document.getElementById(second.badge), 'BLOCKED: start_item', 'blocked');
+            setBadge(badgeDrv, 'DRIVING VIF PINS', 'driving');
+            document.getElementById('cardDriver').classList.add('glow-emerald');
+            document.getElementById('animPipeVif').setAttribute('class', 'pipe-overlay pipe-fwd-emerald');
+            lockBadge.textContent = first.name;
+            drvSlot.textContent = `${first.req} (${first.addr})`;
+            hl(`${first.prefix}_l4`, 'blocked');
+            hl(`${second.prefix}_l2`, 'blocked');
+            hl('d_l3', 'exec');
+            renderQueue([
+              { name: first.name, prio: first.prio, granted: true },
+              { name: second.name, prio: second.prio, granted: false }
+            ]);
+            positionPacket(true, 'vif', `${first.addr} → DUT`, 'emerald');
+            break;
+
+          case 7: // Step 8/11: Driver calls item_done() -> unblocks first sequence
+            simTime.textContent = '20 ns';
+            bannerTag.textContent = 'STEP 8 • ITEM_DONE';
+            narrative.innerHTML = `Driver calls <code class="text-emerald-300">item_done()</code>, sending handshake ACK back through Sequencer to unblock <strong class="text-purple-300">${first.name}</strong>'s <code class="text-purple-300">finish_item()</code> and release the lock!`;
+            if (first.name === 'seq_0') p0Text = `addr: 8'h10 | data: 32'hA501 | wr: 1 ✓`;
+            else p1Text = `addr: 8'hFF | data: 32'hBEEF | wr: 1 ✓`;
+            setBadge(document.getElementById(first.badge), 'DONE', 'done');
+            setBadge(document.getElementById(second.badge), 'BLOCKED: start_item', 'blocked');
+            setBadge(badgeDrv, 'CALLING item_done()', 'driving');
+            document.getElementById('animPipeTlm').setAttribute('class', 'pipe-overlay pipe-ack');
+            document.getElementById(first.pipe).setAttribute('class', 'pipe-overlay pipe-ack');
+            lockBadge.textContent = 'RELEASED';
+            drvSlot.textContent = 'item_done()';
+            hl(`${first.prefix}_l5`, 'exec');
+            hl(`${second.prefix}_l2`, 'blocked');
+            hl('d_l4', 'exec');
+            renderQueue([
+              { name: second.name, prio: second.prio, granted: false }
+            ]);
+            positionPacket(true, 'tlmMid', 'item_done() ACK', 'amber');
+            break;
+
+          case 8: // Step 9/11: Sequencer grants waiting second sequence
+            simTime.textContent = '20 ns';
+            bannerTag.textContent = 'STEP 9 • NEXT GRANT';
+            narrative.innerHTML = `Driver loops back to <code class="text-rose-300">get_next_item(req)</code>; Sequencer immediately grants the lock to waiting <strong class="text-emerald-300">${second.name}</strong> and unblocks its <code class="text-emerald-300">start_item()</code>!`;
+            if (first.name === 'seq_0') p0Text = `addr: 8'h10 | data: 32'hA501 | wr: 1 ✓`;
+            else p1Text = `addr: 8'hFF | data: 32'hBEEF | wr: 1 ✓`;
+            setBadge(document.getElementById(first.badge), 'DONE', 'done');
+            setBadge(document.getElementById(second.badge), 'GRANTED / RANDOMIZING', 'granted');
+            setBadge(badgeDrv, 'BLOCKED: get_next_item', 'blocked');
+            document.getElementById(second.card).classList.add(second.color === 'cyan' ? 'glow-cyan' : 'glow-violet');
+            document.getElementById('cardSequencer').classList.add('glow-amber');
+            document.getElementById(second.pipe).setAttribute('class', `pipe-overlay pipe-fwd-${second.color}`);
+            lockBadge.textContent = second.name;
+            drvSlot.textContent = 'waiting...';
+            hl(`${second.prefix}_l2`, 'exec');
+            hl('d_l2', 'blocked');
+            renderQueue([
+              { name: second.name, prio: second.prio, granted: true }
+            ]);
+            positionPacket(true, 'sequencer', `${second.name} GRANTED`, 'amber');
+            break;
+
+          case 9: // Step 10/11: Second sequence randomizes & sends via finish_item
+            simTime.textContent = '20 ns';
+            bannerTag.textContent = 'STEP 10 • 2ND SEND';
+            narrative.innerHTML = `<strong class="text-emerald-300">${second.name}</strong> randomizes <code class="text-cyan-300">${second.req}</code> (<code class="text-slate-200">${second.addr}</code>) and sends it via <code class="text-rose-300">finish_item(${second.req})</code> to the Driver.`;
+            p0Text = `addr: 8'h10 | data: 32'hA501 | wr: 1${first.name === 'seq_0' ? ' ✓' : ''}`;
+            p1Text = `addr: 8'hFF | data: 32'hBEEF | wr: 1${first.name === 'seq_1' ? ' ✓' : ''}`;
+            setBadge(document.getElementById(first.badge), 'DONE', 'done');
+            setBadge(document.getElementById(second.badge), 'BLOCKED: finish_item', 'blocked');
+            setBadge(badgeDrv, 'ITEM RECEIVED', 'driving');
+            document.getElementById('cardDriver').classList.add('glow-emerald');
+            document.getElementById(second.pipe).setAttribute('class', `pipe-overlay pipe-fwd-${second.color}`);
+            document.getElementById('animPipeTlm').setAttribute('class', `pipe-overlay pipe-fwd-${second.color}`);
+            lockBadge.textContent = second.name;
+            drvSlot.textContent = `${second.req} (${second.addr})`;
+            hl(`${second.prefix}_l3`, 'exec');
+            hl(`${second.prefix}_l4`, 'blocked');
+            hl('d_l2', 'exec');
+            renderQueue([
+              { name: second.name, prio: second.prio, granted: true }
+            ]);
+            positionPacket(true, 'driver', second.req, second.color);
+            break;
+
+          case 10: // Step 11/11: Driver drives second transaction & calls item_done()
+            simTime.textContent = '40 ns';
+            bannerTag.textContent = 'STEP 11 • COMPLETE';
+            narrative.innerHTML = `Driver drives <code class="text-emerald-300">${second.req}</code> (<code class="text-slate-200">${second.addr}</code>) onto <code class="text-emerald-300">vif</code> and calls <code class="text-emerald-300">item_done()</code> — both sequences complete cleanly!`;
+            p0Text = `addr: 8'h10 | data: 32'hA501 | wr: 1 ✓`;
+            p1Text = `addr: 8'hFF | data: 32'hBEEF | wr: 1 ✓`;
+            pinsActive = true;
+            activePinMeta = second;
+            setBadge(document.getElementById('badgeSeq0'), 'DONE', 'done');
+            setBadge(document.getElementById('badgeSeq1'), 'DONE', 'done');
+            setBadge(badgeDrv, 'item_done() • ALL DONE', 'driving');
+            document.getElementById('animPipeVif').setAttribute('class', 'pipe-overlay pipe-fwd-emerald');
+            document.getElementById('animPipeTlm').setAttribute('class', 'pipe-overlay pipe-ack');
+            lockBadge.textContent = 'NONE (DONE)';
+            drvSlot.textContent = `${second.req} → done`;
+            hl('s0_l5', 'exec');
+            hl('s1_l5', 'exec');
+            hl('d_l3', 'exec');
+            hl('d_l4', 'exec');
+            renderQueue([]);
+            positionPacket(true, 'vif', `${second.addr} → DUT ✓`, 'emerald');
+            break;
+        }
+
+        document.getElementById('payloadSeq0').textContent = p0Text;
+        document.getElementById('payloadSeq1').textContent = p1Text;
+        updatePins(pinsActive, activePinMeta.addr, activePinMeta.data, activePinMeta.wr);
+      }
+
+      // Auto-Play Controls
+      function stopAutoPlay() {
+        if (autoPlayTimer) {
+          clearInterval(autoPlayTimer);
+          autoPlayTimer = null;
+        }
+        autoIcon.textContent = '▶';
+        autoText.textContent = 'Auto Play';
+      }
+
+      function toggleAutoPlay() {
+        if (autoPlayTimer) {
+          stopAutoPlay();
+        } else {
+          if (currentStep >= totalSteps - 1) currentStep = 0;
+          autoIcon.textContent = '⏸';
+          autoText.textContent = 'Pause';
+          render();
+          autoPlayTimer = setInterval(() => {
+            if (currentStep < totalSteps - 1) {
+              currentStep++;
+              render();
+            } else {
+              stopAutoPlay();
+            }
+          }, 2100);
+        }
+      }
+
+      // Event Bindings
+      btnNext.addEventListener('click', () => {
+        stopAutoPlay();
+        if (currentStep < totalSteps - 1) { currentStep++; render(); }
+      });
+
+      btnPrev.addEventListener('click', () => {
+        stopAutoPlay();
+        if (currentStep > 0) { currentStep--; render(); }
+      });
+
+      btnAuto.addEventListener('click', toggleAutoPlay);
+
+      btnReset.addEventListener('click', () => {
+        stopAutoPlay();
+        randomFirstWinner = Math.random() < 0.5 ? 'seq_0' : 'seq_1';
+        currentStep = 0;
+        render();
+      });
+
+      arbModeSelect.addEventListener('change', () => {
+        if (arbModeSelect.value === 'UVM_SEQ_ARB_RANDOM') {
+          randomFirstWinner = Math.random() < 0.5 ? 'seq_0' : 'seq_1';
+        }
+        render();
+      });
+
+      // Keyboard Shortcuts: Right Arrow / Space -> Next Step, Left Arrow -> Prev Step
+      document.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+        if (e.key === 'ArrowRight' || e.key === ' ') {
+          e.preventDefault();
+          stopAutoPlay();
+          if (currentStep < totalSteps - 1) { currentStep++; render(); }
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          stopAutoPlay();
+          if (currentStep > 0) { currentStep--; render(); }
+        }
+      });
+
+      // Recalculate SVG connector anchor positions on window resize
+      window.addEventListener('resize', () => {
+        updateSvgConnectors();
+        render();
+      });
+
+      // Initial render after fonts/layout settle
+      window.addEventListener('load', () => {
+        updateSvgConnectors();
+        render();
+      });
+      setTimeout(() => {
+        updateSvgConnectors();
+        render();
+      }, 60);
+    })();
+  </script>
+</body>
+</html>
