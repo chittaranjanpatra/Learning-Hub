@@ -1,0 +1,1680 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UVM TLM &amp; Analysis Architecture Comparator</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg-app: #090d16;
+      --bg-panel: #0f172a;
+      --bg-header: #060a12;
+      --bg-elevated: #1e293b;
+      --border-subtle: #1e293b;
+      --border-strong: #334155;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent-indigo: #4f46e5;
+      --accent-indigo-hover: #4338ca;
+      --accent-cyan: #22d3ee;
+      --accent-emerald: #10b981;
+      --accent-amber: #f59e0b;
+      --accent-purple: #c084fc;
+      --accent-fuchsia: #e879f9;
+      --accent-rose: #fb7185;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.6);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.45);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.7);
+    }
+
+    /* Top Header & 4 Main Comparison Tabs */
+    .top-bar {
+      background-color: var(--bg-header);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 8px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-badge {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #06b6d4, #4f46e5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 12px;
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(79, 70, 229, 0.35);
+    }
+
+    .brand-title {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .main-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      background-color: var(--bg-panel);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--text-primary);
+      background-color: rgba(30, 41, 59, 0.65);
+    }
+
+    .tab-btn.active {
+      background-color: var(--bg-elevated);
+      color: #ffffff;
+      border-color: var(--border-strong);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* Main Workspace */
+    .workspace {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 8px 12px 10px;
+      min-height: 0;
+      overflow: hidden;
+      max-width: 1920px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    /* Compact Control + SVG Strip */
+    .control-strip {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 8px 12px;
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 12px;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    @media (max-width: 1024px) {
+      .control-strip {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .controls-left {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .controls-top-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .sub-switch-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .view-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+    }
+
+    .segmented-switch {
+      display: inline-flex;
+      background-color: var(--bg-header);
+      border: 1px solid var(--border-strong);
+      border-radius: 9px;
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .sub-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .sub-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .sub-btn.active {
+      background-color: var(--accent-indigo);
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(79, 70, 229, 0.4);
+    }
+
+    .right-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .legend-pills {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+    }
+
+    .pill {
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-weight: 600;
+    }
+    .pill-add {
+      background: rgba(16, 185, 129, 0.14);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+    .pill-mod {
+      background: rgba(245, 158, 11, 0.14);
+      color: #fcd34d;
+      border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+    .pill-sim {
+      background: rgba(34, 211, 238, 0.14);
+      color: #67e8f9;
+      border: 1px solid rgba(34, 211, 238, 0.35);
+    }
+
+    .toggle-btn {
+      background-color: var(--bg-header);
+      border: 1px solid var(--border-strong);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .toggle-btn.on {
+      background-color: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #a7f3d0;
+    }
+
+    .copy-all-btn {
+      background-color: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.15s ease;
+    }
+
+    .copy-all-btn:hover {
+      background-color: #334155;
+    }
+
+    .summary-bar {
+      background-color: rgba(6, 10, 18, 0.8);
+      border: 1px solid var(--border-subtle);
+      border-radius: 7px;
+      padding: 5px 9px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .summary-badge {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background-color: rgba(34, 211, 238, 0.14);
+      color: #67e8f9;
+      border: 1px solid rgba(34, 211, 238, 0.3);
+      flex-shrink: 0;
+    }
+
+    .summary-text {
+      font-size: 11.5px;
+      color: #cbd5e1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Live Topology Box */
+    .topo-box {
+      background-color: var(--bg-header);
+      border: 1px solid var(--border-subtle);
+      border-radius: 9px;
+      padding: 4px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 60px;
+    }
+
+    .topo-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding-right: 10px;
+      border-right: 1px solid var(--border-subtle);
+      flex-shrink: 0;
+    }
+
+    .topo-kicker {
+      font-size: 9.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .topo-name {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent-cyan);
+    }
+
+    .topo-legend {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: var(--text-secondary);
+    }
+
+    .topo-svg-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    /* 3-Column Single-Viewport Code Grid */
+    .code-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    @media (max-width: 900px) {
+      html, body {
+        overflow: auto;
+        height: auto;
+      }
+      .workspace {
+        overflow: visible;
+        height: auto;
+      }
+      .code-grid {
+        grid-template-columns: 1fr;
+        overflow: visible;
+      }
+      .code-card {
+        max-height: 420px;
+      }
+    }
+
+    .middle-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .code-card {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 11px;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+    }
+
+    .middle-stack .code-card {
+      flex: 1 1 0%;
+      min-height: 0;
+    }
+
+    .card-header {
+      background-color: var(--bg-header);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .card-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .card-filename {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .card-role {
+      font-family: var(--font-sans);
+      font-size: 10.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .copy-btn {
+      background-color: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      color: #e2e8f0;
+      font-family: var(--font-sans);
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+      transition: background 0.15s ease;
+    }
+
+    .copy-btn:hover {
+      background-color: #334155;
+    }
+
+    .code-body {
+      flex: 1;
+      overflow: auto;
+      padding: 6px 0;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1.45;
+    }
+
+    /* Code Lines & Diff Highlights */
+    .code-row {
+      display: flex;
+      align-items: flex-start;
+      padding: 1px 10px 1px 8px;
+      white-space: pre;
+      border-left: 3px solid transparent;
+    }
+
+    .code-row:hover {
+      background-color: rgba(30, 41, 59, 0.45);
+    }
+
+    .code-row.diff-add {
+      background: linear-gradient(90deg, rgba(16, 185, 129, 0.22) 0%, rgba(16, 185, 129, 0.05) 100%);
+      border-left-color: #10b981;
+    }
+
+    .code-row.diff-mod {
+      background: linear-gradient(90deg, rgba(245, 158, 11, 0.24) 0%, rgba(245, 158, 11, 0.05) 100%);
+      border-left-color: #f59e0b;
+    }
+
+    .code-row.diff-sim {
+      background: linear-gradient(90deg, rgba(34, 211, 238, 0.22) 0%, rgba(34, 211, 238, 0.05) 100%);
+      border-left-color: #22d3ee;
+    }
+
+    .line-num {
+      color: #475569;
+      user-select: none;
+      font-size: 10px;
+      min-width: 20px;
+      text-align: right;
+      margin-right: 4px;
+    }
+
+    .line-sym {
+      width: 14px;
+      text-align: center;
+      user-select: none;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .sym-add { color: #34d399; }
+    .sym-mod { color: #fbbf24; }
+    .sym-sim { color: #22d3ee; }
+    .sym-norm { color: transparent; }
+
+    .line-code {
+      color: #e2e8f0;
+    }
+
+    /* Syntax Token Colors */
+    .tok-comment { color: #64748b; font-style: italic; }
+    .tok-string  { color: #fcd34d; }
+    .tok-macro   { color: #c084fc; }
+    .tok-type    { color: #67e8f9; font-weight: 600; }
+    .tok-kw      { color: #fb7185; font-weight: 600; }
+
+    /* Toast Notification */
+    .toast {
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      background-color: #0f172a;
+      border: 1px solid #10b981;
+      color: #ecfdf5;
+      padding: 8px 14px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transform: translateY(80px);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.22s ease;
+      z-index: 50;
+    }
+
+    .toast.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Header Bar with 4 Main Comparison Tabs -->
+  <header class="top-bar">
+    <div class="brand">
+      <div class="brand-badge">UVM</div>
+      <div>
+        <div class="brand-title">TLM &amp; Analysis Architecture Comparator</div>
+        <div class="brand-sub">1 Sender (Monitor) &rarr; 2 Receivers (Scoreboard + Coverage)</div>
+      </div>
+    </div>
+
+    <nav class="main-tabs" role="tablist" aria-label="UVM Comparison Modes">
+      <button id="tab-0" class="tab-btn active" role="tab" onclick="selectTab(0)">
+        <span class="dot" style="background:#22d3ee;"></span>
+        <span>1. TLM vs Analysis</span>
+      </button>
+      <button id="tab-1" class="tab-btn" role="tab" onclick="selectTab(1)">
+        <span class="dot" style="background:#f59e0b;"></span>
+        <span>2. TLM &rarr; TLM FIFO</span>
+      </button>
+      <button id="tab-2" class="tab-btn" role="tab" onclick="selectTab(2)">
+        <span class="dot" style="background:#c084fc;"></span>
+        <span>3. TLM FIFO &rarr; Analysis FIFO</span>
+      </button>
+      <button id="tab-3" class="tab-btn" role="tab" onclick="selectTab(3)">
+        <span class="dot" style="background:#10b981;"></span>
+        <span>4. Analysis &rarr; Analysis FIFO</span>
+      </button>
+    </nav>
+  </header>
+
+  <!-- Main Single-Viewport Workspace -->
+  <main class="workspace">
+
+    <!-- Compact Control + Topology Strip -->
+    <section class="control-strip">
+      <div class="controls-left">
+        <div class="controls-top-row">
+          <div class="sub-switch-group">
+            <span class="view-label">Switch Mode:</span>
+            <div class="segmented-switch">
+              <button id="subSwitch-0" class="sub-btn" onclick="selectSubOption(0)">
+                <span id="subDot-0" class="dot"></span>
+                <span id="subLabel-0">Pure TLM</span>
+              </button>
+              <button id="subSwitch-1" class="sub-btn active" onclick="selectSubOption(1)">
+                <span id="subDot-1" class="dot"></span>
+                <span id="subLabel-1">Analysis (imp)</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="right-actions">
+            <div class="legend-pills">
+              <span class="pill pill-add">+ Added</span>
+              <span class="pill pill-mod">~ Modified</span>
+              <span class="pill pill-sim">* Simplified</span>
+            </div>
+
+            <button id="diffToggleBtn" class="toggle-btn on" onclick="toggleDiffHighlights()">
+              <span id="diffToggleDot" class="dot" style="background:#10b981;"></span>
+              <span>Show Diff Highlights: <strong id="diffToggleText">ON</strong></span>
+            </button>
+
+            <button class="copy-all-btn" onclick="copyAllCode()">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
+              <span>Copy All</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="summary-bar">
+          <span id="compBadge" class="summary-badge">1-to-1 vs 1-to-Many</span>
+          <span id="compSummary" class="summary-text"></span>
+        </div>
+      </div>
+
+      <!-- Live SVG Topology Box -->
+      <div class="topo-box">
+        <div class="topo-meta">
+          <span class="topo-kicker">Active Topology</span>
+          <span id="topoActiveName" class="topo-name">Analysis (imp)</span>
+          <span class="topo-legend">[] Port () Exp (&bull;) Imp</span>
+        </div>
+        <div id="liveSvgBox" class="topo-svg-wrap"></div>
+      </div>
+    </section>
+
+    <!-- 3-Column Code Comparison Grid -->
+    <section class="code-grid">
+
+      <!-- COLUMN 1: MONITOR (SENDER) -->
+      <div class="code-card">
+        <div class="card-header">
+          <div class="card-title-wrap">
+            <span class="dot" style="background:#22d3ee;"></span>
+            <span class="card-filename">my_monitor.sv <span class="card-role">(Sender)</span></span>
+          </div>
+          <button class="copy-btn" onclick="copyColumnCode('mon')">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2">
+              <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+            <span>Copy</span>
+          </button>
+        </div>
+        <div id="col-mon" class="code-body"></div>
+      </div>
+
+      <!-- COLUMN 2: SCOREBOARD & COVERAGE (2 INDEPENDENTLY SCROLLABLE CARDS) -->
+      <div class="middle-stack">
+        <!-- Receiver 1: my_scoreboard.sv -->
+        <div class="code-card">
+          <div class="card-header">
+            <div class="card-title-wrap">
+              <span class="dot" style="background:#c084fc;"></span>
+              <span class="card-filename">my_scoreboard.sv <span class="card-role">(Receiver 1)</span></span>
+            </div>
+            <button class="copy-btn" onclick="copyColumnCode('sb')">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#c084fc" stroke-width="2">
+                <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
+              <span>Copy SB</span>
+            </button>
+          </div>
+          <div id="col-sb" class="code-body"></div>
+        </div>
+
+        <!-- Receiver 2: my_coverage.sv -->
+        <div class="code-card">
+          <div class="card-header">
+            <div class="card-title-wrap">
+              <span class="dot" style="background:#e879f9;"></span>
+              <span class="card-filename">my_coverage.sv <span class="card-role">(Receiver 2)</span></span>
+            </div>
+            <button class="copy-btn" onclick="copyColumnCode('cov')">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#e879f9" stroke-width="2">
+                <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
+              <span>Copy Cov</span>
+            </button>
+          </div>
+          <div id="col-cov" class="code-body"></div>
+        </div>
+      </div>
+
+      <!-- COLUMN 3: ENVIRONMENT (WIRING) -->
+      <div class="code-card">
+        <div class="card-header">
+          <div class="card-title-wrap">
+            <span class="dot" style="background:#10b981;"></span>
+            <span class="card-filename">my_env.sv <span class="card-role">(Wiring / connect_phase)</span></span>
+          </div>
+          <button class="copy-btn" onclick="copyColumnCode('env')">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2">
+              <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+            <span>Copy</span>
+          </button>
+        </div>
+        <div id="col-env" class="code-body"></div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- Toast Banner -->
+  <div id="toast" class="toast">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5">
+      <polyline points="20 6 9 17 4 12"></polyline>
+    </svg>
+    <span id="toastMsg">Copied to clipboard</span>
+  </div>
+
+  <script>
+    // =========================================================================
+    // COMPLETE SYSTEMVERILOG / UVM ARCHITECTURES (NO ABBREVIATIONS)
+    // =========================================================================
+    const CODE_TEMPLATES = {
+      pure_tlm: {
+        shortName: "Pure TLM",
+        fullName: "Pure TLM (2x nonblocking put_port -> put_imp)",
+        cols: {
+          mon: [
+            "class my_monitor extends uvm_monitor;",
+            "  `uvm_component_utils(my_monitor)",
+            "  // Requires 2 separate 1-to-1 put_ports",
+            "  uvm_nonblocking_put_port #(my_txn) sb_put_port;",
+            "  uvm_nonblocking_put_port #(my_txn) cov_put_port;",
+            "",
+            "  function new(string name, uvm_component parent);",
+            "    super.new(name, parent);",
+            "    sb_put_port  = new(\"sb_put_port\", this);",
+            "    cov_put_port = new(\"cov_put_port\", this);",
+            "  endfunction",
+            "",
+            "  virtual task run_phase(uvm_phase phase);",
+            "    my_txn tr;",
+            "    forever begin",
+            "      sample_bus(tr);",
+            "      // Must push manually to each receiver",
+            "      void'(sb_put_port.try_put(tr));",
+            "      void'(cov_put_port.try_put(tr));",
+            "    end",
+            "  endtask",
+            "endclass"
+          ],
+          sb: [
+            "class my_scoreboard extends uvm_scoreboard;",
+            "  `uvm_component_utils(my_scoreboard)",
+            "  uvm_nonblocking_put_imp #(my_txn, my_scoreboard) put_imp;",
+            "",
+            "  function new(string name, uvm_component parent);",
+            "    super.new(name, parent);",
+            "  endfunction",
+            "",
+            "  virtual function void build_phase(uvm_phase phase);",
+            "    super.build_phase(phase);",
+            "    put_imp = new(\"put_imp\", this);",
+            "  endfunction",
+            "",
+            "  // 1-to-1 TLM target implementation",
+            "  virtual function bit try_put(my_txn tr);",
+            "    `uvm_info(\"SB\", $sformatf(\"Checking addr=0x%0h\", tr.addr), UVM_LOW)",
+            "    check_transaction(tr);",
+            "    return 1;",
+            "  endfunction",
+            "endclass"
+          ],
+          cov: [
+            "class my_coverage extends uvm_component;",
+            "  `uvm_component_utils(my_coverage)",
+            "  uvm_nonblocking_put_imp #(my_txn, my_coverage) put_imp;",
+            "  my_txn tr;",
+            "",
+            "  covergroup cg_bus;",
+            "    cp_addr  : coverpoint tr.addr { bins low = {[0:127]}; bins high = {[128:255]}; }",
+            "    cp_wr_en : coverpoint tr.wr_en;",
+            "    cx_all   : cross cp_addr, cp_wr_en;",
+            "  endgroup",
+            "",
+            "  function new(string name, uvm_component parent);",
+            "    super.new(name, parent);",
+            "    cg_bus = new();",
+            "  endfunction",
+            "",
+            "  virtual function void build_phase(uvm_phase phase);",
+            "    super.build_phase(phase);",
+            "    put_imp = new(\"put_imp\", this);",
+            "  endfunction",
+            "",
+            "  virtual function bit try_put(my_txn t);",
+            "    tr = t;",
+            "    cg_bus.sample();",
+            "    return 1;",
+            "  endfunction",
+            "endclass"
+          ],
+          env: [
+            "class my_env extends uvm_env;",
+            "  `uvm_component_utils(my_env)",
+            "  my_monitor    mon;",
+            "  my_scoreboard sb;",
+            "  my_coverage   cov;",
+            "",
+            "  function new(string name, uvm_component parent);",
+            "    super.new(name, parent);",
+            "  endfunction",
+            "",
+            "  virtual function void build_phase(uvm_phase phase);",
+            "    super.build_phase(phase);",
+            "    mon = my_monitor::type_id::create(\"mon\", this);",
+            "    sb  = my_scoreboard::type_id::create(\"sb\", this);",
+            "    cov = my_coverage::type_id::create(\"cov\", this);",
+            "  endfunction",
+            "",
+            "  virtual function void connect_phase(uvm_phase phase);",
+            "    // Direct 1-to-1 put_port -> put_imp wiring",
+            "    mon.sb_put_port.connect(sb.put_imp);",
+            "    mon.cov_put_port.connect(cov.put_imp);",
+            "  endfunction",
+            "endclass"
+          ]
+        }
+      },
+
+      direct_analysis: {
+        shortName: "Analysis (imp)",
+        fullName: "Analysis (1x analysis_port -> analysis_imp write())",
+        cols: {
+          mon: [
+            "class my_monitor extends uvm_monitor;",
+            "  `uvm_component_utils(my_monitor)",
+            "  // Single 1-to-N broadcast analysis port",
+            "  uvm_analysis_port #(my_txn) ap;",
+            "",
+            "  function new(string name, uvm_component parent);",
+            "    super.new(name, parent);",
+            "    ap = new(\"ap\", this);",
+            "  endfunction",
+            "",
+            "  virtual task run_phase(uvm_phase phase);",
+            "    my_txn tr;",
+            "    forever begin",
+            "      sample_bus(tr);",
+            "      // Broadcasts to all connected imps in 0 time",
+            "      ap.write(tr);",
+            "    end",
+            "  endtask",
+            "endclass"
+          ],
+          sb: [
+            "class my_scoreboard extends uvm_scoreboard;",
+            "  `uvm_component_utils(my_scoreboard)",
+            "  uvm_analysis_imp #(my_txn, my_scoreboard) sb_imp;",
+            "",
+            "  function new(string name, uvm_component parent);",
+            "    super.new(name, parent);",
+            "  endfunction",
+            "",
+            "  virtual function void build_phase(uvm_phase phase);",
+            "    super.build_phase(phase);",
+            "    sb_imp = new(\"sb_imp\", this);",
+            "  endfunction",
+            "",
+            "  // YOU define write(): runs in 0 simulation time",
+            "  virtual function void write(my_txn tr);",
+            "    `uvm_info(\"SB\", $sformatf(\"Checking addr=0x%0h\", tr.addr), UVM_LOW)",
+            "    check_transaction(tr);",
+            "  endfunction",
+            "endclass"
+          ],
+          cov: [
+            "class my_coverage extends uvm_subscriber #(my_txn);",
+            "  `uvm_component_utils(my_coverage)",
+            "  // uvm_subscriber provides built-in analysis_export",
+            "  my_txn tr;",
+            "",
+            "  covergroup cg_bus;",
+            "    cp_addr  : coverpoint tr.addr { bins low = {[0:127]}; bins high = {[128:255]}; }",
+            "    cp_wr_en : coverpoint tr.wr_en;",
+            "    cx_all   : cross cp_addr, cp_wr_en;",
+            "  endgroup",
+            "",
+            "  function new(string name, uvm_component parent);",
+            "    super.new(name, parent);",
+            "    cg_bus = new();",
+            "  endfunction",
+            "",
+            "  // YOU override pure virtual write() from uvm_subscriber",
+            "  virtual function void write(my_txn t);",
+            "    tr = t;",
+            "    cg_bus.sample();",
+            "  endfunction",
+            "endclass"
+          ],
+          env: [
+            "class my_env extends uvm_env;",
+            "  `uvm_component_utils(my_env)",
+            "  my_monitor    mon;",
+            "  my_scoreboard sb;",
+            "  my_coverage   cov;",
+            "",
+            "  function new(string name, uvm_component parent);",
+            "    super.new(name, parent);",
+            "  endfunction",
+            "",
+            "  virtual function void build_phase(uvm_phase phase);",
+            "    super.build_phase(phase);",
+            "    mon = my_monitor::type_id::create(\"mon\", this);",
+            "    sb  = my_scoreboard::type_id::create(\"sb\", this);",
+            "    cov = my_coverage::type_id::create(\"cov\", this);",
+            "  endfunction",
+            "",
+            "  virtual function void connect_phase(uvm_phase phase);",
+            "    // 1-to-Many broadcast fan-out directly to imps",
+            "    mon.ap.connect(sb.sb_imp);",
+            "    mon.ap.connect(cov.analysis_export);",
+            "  endfunction",
+            "endclass"
+          ]
+        }
+      },
+
+      tlm_fifo: {
+        shortName: "TLM FIFO",
+        fullName: "TLM FIFO (2x put_port -> uvm_tlm_fifo -> get_port)",
+        cols: {
+          mon: [
+            "class my_monitor extends uvm_monitor;",
+            "  `uvm_component_utils(my_monitor)",
+            "  // Still needs 2 separate 1-to-1 put_ports",
+            "  uvm_nonblocking_put_port #(my_txn) sb_put_port;",
+            "  uvm_nonblocking_put_port #(my_txn) cov_put_port;",
+            "",
+            "  function new(string name, uvm_component parent);",
+            "    super.new(name, parent);",
+            "    sb_put_port  = new(\"sb_put_port\", this);",
+            "    cov_put_port = new(\"cov_put_port\", this);",
+            "  endfunction",
+            "",
+            "  virtual task run_phase(uvm_phase phase);",
+            "    my_txn tr;",
+            "    forever begin",
+            "      sample_bus(tr);",
+            "      // Pushes into FIFOs instead of directly to SB/Cov",
+            "      void'(sb_put_port.try_put(tr));",
+            "      void'(cov_put_port.try_put(tr));",
+            "    end",
+            "  endtask",
+            "endclass"
+          ],
+          sb: [
+            "class my_scoreboard extends uvm_scoreboard;",
+            "  `uvm_component_utils(my_scoreboard)",
+            "  uvm_blocking_get_port #(my_txn) get_port;",
+            "",
+            "  function new(string name, uvm_component parent);",
+            "    super.new(name, parent);",
+            "  endfunction",
+            "",
+            "  virtual function void build_phase(uvm_phase phase);",
+            "    super.build_phase(phase);",
+            "    get_port = new(\"get_port\", this);",
+            "  endfunction",
+            "",
+            "  // Active pull loop decoupled from monitor timing",
+            "  virtual task run_phase(uvm_phase phase);",
+            "    my_txn tr;",
+            "    forever begin",
+            "      get_port.get(tr);",
+            "      check_transaction(tr);",
+            "    end",
+            "  endtask",
+            "endclass"
+          ],
+          cov: [
+            "class my_coverage extends uvm_component;",
+            "  `uvm_component_utils(my_coverage)",
+            "  uvm_blocking_get_port #(my_txn) get_port;",
+            "  my_txn tr;",
+            "",
+            "  covergroup cg_bus;",
+            "    cp_addr  : coverpoint tr.addr { bins low = {[0:127]}; bins high = {[128:255]}; }",
+            "    cp_wr_en : coverpoint tr.wr_en;",
+            "    cx_all   : cross cp_addr, cp_wr_en;",
+            "  endgroup",
+            "",
+            "  function new(string name, uvm_component parent);",
+            "    super.new(name, parent);",
+            "    cg_bus = new();",
+            "  endfunction",
+            "",
+            "  virtual function void build_phase(uvm_phase phase);",
+            "    super.build_phase(phase);",
+            "    get_port = new(\"get_port\", this);",
+            "  endfunction",
+            "",
+            "  virtual task run_phase(uvm_phase phase);",
+            "    forever begin",
+            "      get_port.get(tr);",
+            "      cg_bus.sample();",
+            "    end",
+            "  endtask",
+            "endclass"
+          ],
+          env: [
+            "class my_env extends uvm_env;",
+            "  `uvm_component_utils(my_env)",
+            "  my_monitor    mon;",
+            "  my_scoreboard sb;",
+            "  my_coverage   cov;",
+            "  uvm_tlm_fifo #(my_txn) sb_fifo;",
+            "  uvm_tlm_fifo #(my_txn) cov_fifo;",
+            "",
+            "  virtual function void build_phase(uvm_phase phase);",
+            "    super.build_phase(phase);",
+            "    mon      = my_monitor::type_id::create(\"mon\", this);",
+            "    sb       = my_scoreboard::type_id::create(\"sb\", this);",
+            "    cov      = my_coverage::type_id::create(\"cov\", this);",
+            "    sb_fifo  = new(\"sb_fifo\", this);",
+            "    cov_fifo = new(\"cov_fifo\", this);",
+            "  endfunction",
+            "",
+            "  virtual function void connect_phase(uvm_phase phase);",
+            "    mon.sb_put_port.connect(sb_fifo.put_export);",
+            "    mon.cov_put_port.connect(cov_fifo.put_export);",
+            "    sb.get_port.connect(sb_fifo.get_export);",
+            "    cov.get_port.connect(cov_fifo.get_export);",
+            "  endfunction",
+            "endclass"
+          ]
+        }
+      },
+
+      analysis_fifo: {
+        shortName: "Analysis FIFO",
+        fullName: "Analysis FIFO (1x analysis_port -> uvm_tlm_analysis_fifo -> get_port)",
+        cols: {
+          mon: [
+            "class my_monitor extends uvm_monitor;",
+            "  `uvm_component_utils(my_monitor)",
+            "  // Single 1-to-N broadcast analysis port",
+            "  uvm_analysis_port #(my_txn) ap;",
+            "",
+            "  function new(string name, uvm_component parent);",
+            "    super.new(name, parent);",
+            "    ap = new(\"ap\", this);",
+            "  endfunction",
+            "",
+            "  virtual task run_phase(uvm_phase phase);",
+            "    my_txn tr;",
+            "    forever begin",
+            "      sample_bus(tr);",
+            "      // Calls write() inside both Analysis FIFOs",
+            "      ap.write(tr);",
+            "    end",
+            "  endtask",
+            "endclass"
+          ],
+          sb: [
+            "class my_scoreboard extends uvm_scoreboard;",
+            "  `uvm_component_utils(my_scoreboard)",
+            "  uvm_blocking_get_port #(my_txn) get_port;",
+            "",
+            "  function new(string name, uvm_component parent);",
+            "    super.new(name, parent);",
+            "  endfunction",
+            "",
+            "  virtual function void build_phase(uvm_phase phase);",
+            "    super.build_phase(phase);",
+            "    get_port = new(\"get_port\", this);",
+            "  endfunction",
+            "",
+            "  // No write() needed! FIFO implements write() internally",
+            "  virtual task run_phase(uvm_phase phase);",
+            "    my_txn tr;",
+            "    forever begin",
+            "      get_port.get(tr);",
+            "      check_transaction(tr);",
+            "    end",
+            "  endtask",
+            "endclass"
+          ],
+          cov: [
+            "class my_coverage extends uvm_component;",
+            "  `uvm_component_utils(my_coverage)",
+            "  uvm_blocking_get_port #(my_txn) get_port;",
+            "  my_txn tr;",
+            "",
+            "  covergroup cg_bus;",
+            "    cp_addr  : coverpoint tr.addr { bins low = {[0:127]}; bins high = {[128:255]}; }",
+            "    cp_wr_en : coverpoint tr.wr_en;",
+            "    cx_all   : cross cp_addr, cp_wr_en;",
+            "  endgroup",
+            "",
+            "  function new(string name, uvm_component parent);",
+            "    super.new(name, parent);",
+            "    cg_bus = new();",
+            "  endfunction",
+            "",
+            "  virtual function void build_phase(uvm_phase phase);",
+            "    super.build_phase(phase);",
+            "    get_port = new(\"get_port\", this);",
+            "  endfunction",
+            "",
+            "  // No write() needed! Pulls from FIFO at its own pace",
+            "  virtual task run_phase(uvm_phase phase);",
+            "    forever begin",
+            "      get_port.get(tr);",
+            "      cg_bus.sample();",
+            "    end",
+            "  endtask",
+            "endclass"
+          ],
+          env: [
+            "class my_env extends uvm_env;",
+            "  `uvm_component_utils(my_env)",
+            "  my_monitor    mon;",
+            "  my_scoreboard sb;",
+            "  my_coverage   cov;",
+            "  uvm_tlm_analysis_fifo #(my_txn) sb_fifo;",
+            "  uvm_tlm_analysis_fifo #(my_txn) cov_fifo;",
+            "",
+            "  virtual function void build_phase(uvm_phase phase);",
+            "    super.build_phase(phase);",
+            "    mon      = my_monitor::type_id::create(\"mon\", this);",
+            "    sb       = my_scoreboard::type_id::create(\"sb\", this);",
+            "    cov      = my_coverage::type_id::create(\"cov\", this);",
+            "    sb_fifo  = new(\"sb_fifo\", this);",
+            "    cov_fifo = new(\"cov_fifo\", this);",
+            "  endfunction",
+            "",
+            "  virtual function void connect_phase(uvm_phase phase);",
+            "    mon.ap.connect(sb_fifo.analysis_export);",
+            "    mon.ap.connect(cov_fifo.analysis_export);",
+            "    sb.get_port.connect(sb_fifo.get_export);",
+            "    cov.get_port.connect(cov_fifo.get_export);",
+            "  endfunction",
+            "endclass"
+          ]
+        }
+      }
+    };
+
+    // =========================================================================
+    // COMPACT HORIZONTAL SVG TOPOLOGY DIAGRAMS
+    // =========================================================================
+    const TOPOLOGY_SVGS = {
+      pure_tlm: `
+        <svg viewBox="0 0 380 68" width="100%" height="56">
+          <rect x="4" y="8" width="96" height="52" rx="6" fill="#0f172a" stroke="#22d3ee" stroke-width="1.4"/>
+          <text x="52" y="25" text-anchor="middle" fill="#e2e8f0" font-size="9" font-weight="bold" font-family="sans-serif">my_monitor</text>
+          <text x="52" y="38" text-anchor="middle" fill="#94a3b8" font-size="7.5" font-family="monospace">try_put() x2</text>
+          <rect x="95" y="18" width="8" height="8" fill="#0284c7" stroke="#22d3ee" stroke-width="1.2"/>
+          <rect x="95" y="42" width="8" height="8" fill="#0284c7" stroke="#22d3ee" stroke-width="1.2"/>
+
+          <line x1="103" y1="22" x2="254" y2="18" stroke="#fb7185" stroke-width="1.6"/>
+          <line x1="103" y1="46" x2="254" y2="50" stroke="#fb7185" stroke-width="1.6"/>
+          <text x="178" y="14" text-anchor="middle" fill="#fda4af" font-size="7.5" font-family="monospace">1-to-1 try_put()</text>
+
+          <rect x="258" y="4" width="118" height="27" rx="5" fill="#0f172a" stroke="#c084fc" stroke-width="1.4"/>
+          <circle cx="258" cy="18" r="4.5" fill="#10b981"/>
+          <text x="318" y="21" text-anchor="middle" fill="#e2e8f0" font-size="8.5" font-weight="bold" font-family="sans-serif">Scoreboard (put_imp)</text>
+
+          <rect x="258" y="36" width="118" height="27" rx="5" fill="#0f172a" stroke="#e879f9" stroke-width="1.4"/>
+          <circle cx="258" cy="50" r="4.5" fill="#10b981"/>
+          <text x="318" y="53" text-anchor="middle" fill="#e2e8f0" font-size="8.5" font-weight="bold" font-family="sans-serif">Coverage (put_imp)</text>
+        </svg>
+      `,
+      direct_analysis: `
+        <svg viewBox="0 0 380 68" width="100%" height="56">
+          <rect x="4" y="8" width="96" height="52" rx="6" fill="#0f172a" stroke="#10b981" stroke-width="1.4"/>
+          <text x="52" y="26" text-anchor="middle" fill="#e2e8f0" font-size="9" font-weight="bold" font-family="sans-serif">my_monitor</text>
+          <text x="52" y="39" text-anchor="middle" fill="#6ee7b7" font-size="7.5" font-family="monospace">ap.write(tr)</text>
+          <polygon points="100,29 106,34 100,39 94,34" fill="#10b981" stroke="#6ee7b7" stroke-width="1.2"/>
+
+          <line x1="106" y1="34" x2="254" y2="18" stroke="#10b981" stroke-width="1.6"/>
+          <line x1="106" y1="34" x2="254" y2="50" stroke="#10b981" stroke-width="1.6"/>
+          <text x="178" y="14" text-anchor="middle" fill="#6ee7b7" font-size="7.5" font-family="monospace">1-to-N 0-time write()</text>
+
+          <rect x="258" y="4" width="118" height="27" rx="5" fill="#0f172a" stroke="#c084fc" stroke-width="1.4"/>
+          <circle cx="258" cy="18" r="4.5" fill="#10b981"/>
+          <text x="318" y="21" text-anchor="middle" fill="#e2e8f0" font-size="8.5" font-weight="bold" font-family="sans-serif">Scoreboard (write)</text>
+
+          <rect x="258" y="36" width="118" height="27" rx="5" fill="#0f172a" stroke="#e879f9" stroke-width="1.4"/>
+          <circle cx="258" cy="50" r="4.5" fill="#10b981"/>
+          <text x="318" y="53" text-anchor="middle" fill="#e2e8f0" font-size="8.5" font-weight="bold" font-family="sans-serif">Coverage (subscriber)</text>
+        </svg>
+      `,
+      tlm_fifo: `
+        <svg viewBox="0 0 380 68" width="100%" height="56">
+          <rect x="4" y="8" width="82" height="52" rx="6" fill="#0f172a" stroke="#22d3ee" stroke-width="1.4"/>
+          <text x="45" y="26" text-anchor="middle" fill="#e2e8f0" font-size="8.5" font-weight="bold" font-family="sans-serif">Monitor</text>
+          <text x="45" y="38" text-anchor="middle" fill="#94a3b8" font-size="7" font-family="monospace">try_put() x2</text>
+          <rect x="81" y="19" width="7" height="7" fill="#0284c7" stroke="#22d3ee"/>
+          <rect x="81" y="42" width="7" height="7" fill="#0284c7" stroke="#22d3ee"/>
+
+          <line x1="88" y1="22" x2="136" y2="18" stroke="#f59e0b" stroke-width="1.5"/>
+          <line x1="88" y1="45" x2="136" y2="50" stroke="#f59e0b" stroke-width="1.5"/>
+
+          <rect x="140" y="5" width="90" height="25" rx="5" fill="#1e1b4b" stroke="#f59e0b" stroke-width="1.4"/>
+          <circle cx="140" cy="18" r="4" fill="#0f172a" stroke="#f59e0b"/>
+          <circle cx="230" cy="18" r="4" fill="#0f172a" stroke="#f59e0b"/>
+          <text x="185" y="21" text-anchor="middle" fill="#fde68a" font-size="8" font-weight="bold" font-family="monospace">sb_tlm_fifo</text>
+
+          <rect x="140" y="37" width="90" height="25" rx="5" fill="#1e1b4b" stroke="#f59e0b" stroke-width="1.4"/>
+          <circle cx="140" cy="50" r="4" fill="#0f172a" stroke="#f59e0b"/>
+          <circle cx="230" cy="50" r="4" fill="#0f172a" stroke="#f59e0b"/>
+          <text x="185" y="53" text-anchor="middle" fill="#fde68a" font-size="8" font-weight="bold" font-family="monospace">cov_tlm_fifo</text>
+
+          <line x1="234" y1="18" x2="274" y2="18" stroke="#22d3ee" stroke-width="1.5"/>
+          <line x1="234" y1="50" x2="274" y2="50" stroke="#22d3ee" stroke-width="1.5"/>
+
+          <rect x="278" y="5" width="98" height="25" rx="5" fill="#0f172a" stroke="#c084fc" stroke-width="1.4"/>
+          <rect x="274" y="14" width="7" height="7" fill="#0284c7" stroke="#22d3ee"/>
+          <text x="328" y="21" text-anchor="middle" fill="#e2e8f0" font-size="8" font-weight="bold" font-family="sans-serif">SB (get_port)</text>
+
+          <rect x="278" y="37" width="98" height="25" rx="5" fill="#0f172a" stroke="#e879f9" stroke-width="1.4"/>
+          <rect x="274" y="46" width="7" height="7" fill="#0284c7" stroke="#22d3ee"/>
+          <text x="328" y="53" text-anchor="middle" fill="#e2e8f0" font-size="8" font-weight="bold" font-family="sans-serif">Cov (get_port)</text>
+        </svg>
+      `,
+      analysis_fifo: `
+        <svg viewBox="0 0 380 68" width="100%" height="56">
+          <rect x="4" y="8" width="82" height="52" rx="6" fill="#0f172a" stroke="#10b981" stroke-width="1.4"/>
+          <text x="45" y="26" text-anchor="middle" fill="#e2e8f0" font-size="8.5" font-weight="bold" font-family="sans-serif">Monitor</text>
+          <text x="45" y="38" text-anchor="middle" fill="#6ee7b7" font-size="7" font-family="monospace">ap.write(tr)</text>
+          <polygon points="86,29 91,34 86,39 81,34" fill="#10b981" stroke="#6ee7b7" stroke-width="1.2"/>
+
+          <line x1="91" y1="34" x2="136" y2="18" stroke="#10b981" stroke-width="1.5"/>
+          <line x1="91" y1="34" x2="136" y2="50" stroke="#10b981" stroke-width="1.5"/>
+
+          <rect x="140" y="5" width="90" height="25" rx="5" fill="#064e3b" fill-opacity="0.55" stroke="#10b981" stroke-width="1.4"/>
+          <circle cx="140" cy="18" r="4" fill="#0f172a" stroke="#10b981"/>
+          <circle cx="230" cy="18" r="4" fill="#0f172a" stroke="#f59e0b"/>
+          <text x="185" y="21" text-anchor="middle" fill="#a7f3d0" font-size="7.5" font-weight="bold" font-family="monospace">sb_ana_fifo</text>
+
+          <rect x="140" y="37" width="90" height="25" rx="5" fill="#064e3b" fill-opacity="0.55" stroke="#10b981" stroke-width="1.4"/>
+          <circle cx="140" cy="50" r="4" fill="#0f172a" stroke="#10b981"/>
+          <circle cx="230" cy="50" r="4" fill="#0f172a" stroke="#f59e0b"/>
+          <text x="185" y="53" text-anchor="middle" fill="#a7f3d0" font-size="7.5" font-weight="bold" font-family="monospace">cov_ana_fifo</text>
+
+          <line x1="234" y1="18" x2="274" y2="18" stroke="#22d3ee" stroke-width="1.5"/>
+          <line x1="234" y1="50" x2="274" y2="50" stroke="#22d3ee" stroke-width="1.5"/>
+
+          <rect x="278" y="5" width="98" height="25" rx="5" fill="#0f172a" stroke="#c084fc" stroke-width="1.4"/>
+          <rect x="274" y="14" width="7" height="7" fill="#0284c7" stroke="#22d3ee"/>
+          <text x="328" y="21" text-anchor="middle" fill="#e2e8f0" font-size="8" font-weight="bold" font-family="sans-serif">SB (get_port)</text>
+
+          <rect x="278" y="37" width="98" height="25" rx="5" fill="#0f172a" stroke="#e879f9" stroke-width="1.4"/>
+          <rect x="274" y="46" width="7" height="7" fill="#0284c7" stroke="#22d3ee"/>
+          <text x="328" y="53" text-anchor="middle" fill="#e2e8f0" font-size="8" font-weight="bold" font-family="sans-serif">Cov (get_port)</text>
+        </svg>
+      `
+    };
+
+    // =========================================================================
+    // 4 TABS WITH 2 SUB-SWITCHES EACH + LINE-LEVEL DIFF HIGHLIGHT MAPS
+    // =========================================================================
+    const TABS_CONFIG = [
+      {
+        id: 0,
+        badge: "1-to-1 vs 1-to-Many",
+        summary: "Pure TLM needs 2 separate 1-to-1 put_ports in Monitor & put_imp in receivers; Analysis (imp) broadcasts via 1 ap.write(tr) to 0-time write() functions.",
+        options: [
+          {
+            key: "pure_tlm",
+            label: "Pure TLM",
+            dotColor: "#fb7185",
+            highlights: {
+              mon: { mod: [4, 5, 9, 10, 18, 19] },
+              sb:  { mod: [3, 11, 15, 18] },
+              cov: { mod: [1, 3, 19, 22, 25] },
+              env: { mod: [20, 21] }
+            }
+          },
+          {
+            key: "direct_analysis",
+            label: "Analysis (imp)",
+            dotColor: "#10b981",
+            highlights: {
+              mon: { sim: [4, 8, 16] },
+              sb:  { mod: [3, 11, 15, 18] },
+              cov: { mod: [1, 3, 18, 21] },
+              env: { mod: [20, 21] }
+            }
+          }
+        ]
+      },
+      {
+        id: 1,
+        badge: "Sync Push -> Buffered FIFO",
+        summary: "Adding uvm_tlm_fifo decouples receiver timing: Monitor stays unchanged, while Scoreboard & Coverage switch from put_imp to active get_port.get(tr) loops.",
+        options: [
+          {
+            key: "pure_tlm",
+            label: "Pure TLM",
+            dotColor: "#fb7185",
+            highlights: {
+              mon: {},
+              sb:  { mod: [3, 11, 15, 18] },
+              cov: { mod: [3, 19, 22, 25] },
+              env: { mod: [20, 21] }
+            }
+          },
+          {
+            key: "tlm_fifo",
+            label: "TLM FIFO",
+            dotColor: "#f59e0b",
+            highlights: {
+              mon: {},
+              sb:  { mod: [3, 11, 15, 21], add: [16, 17, 18, 20] },
+              cov: { mod: [3, 19, 22, 27], add: [23, 24, 26] },
+              env: { add: [6, 7, 14, 15, 21, 22], mod: [19, 20] }
+            }
+          }
+        ]
+      },
+      {
+        id: 2,
+        badge: "2 Put Ports -> 1 Analysis Port",
+        summary: "Upgrading uvm_tlm_fifo to uvm_tlm_analysis_fifo simplifies Monitor to a single ap.write(tr) broadcast while Scoreboard & Coverage stay 100% identical.",
+        options: [
+          {
+            key: "tlm_fifo",
+            label: "TLM FIFO",
+            dotColor: "#f59e0b",
+            highlights: {
+              mon: { mod: [4, 5, 9, 10, 18, 19] },
+              sb:  {},
+              cov: {},
+              env: { mod: [6, 7, 19, 20] }
+            }
+          },
+          {
+            key: "analysis_fifo",
+            label: "Analysis FIFO",
+            dotColor: "#c084fc",
+            highlights: {
+              mon: { sim: [4, 8, 16] },
+              sb:  {},
+              cov: {},
+              env: { mod: [6, 7, 19, 20] }
+            }
+          }
+        ]
+      },
+      {
+        id: 3,
+        badge: "Your write() -> FIFO's write()",
+        summary: "Monitor is identical in both! Direct Analysis requires YOU to define function void write(tr); Analysis FIFO uses UVM's built-in write() so you pull via get().",
+        options: [
+          {
+            key: "direct_analysis",
+            label: "Analysis (imp)",
+            dotColor: "#22d3ee",
+            highlights: {
+              mon: {},
+              sb:  { mod: [3, 11, 15, 18] },
+              cov: { mod: [1, 3, 18, 21] },
+              env: { mod: [20, 21] }
+            }
+          },
+          {
+            key: "analysis_fifo",
+            label: "Analysis FIFO",
+            dotColor: "#10b981",
+            highlights: {
+              mon: {},
+              sb:  { mod: [3, 11, 15, 21], add: [16, 17, 18, 20] },
+              cov: { mod: [1, 3, 23, 27], add: [17, 18, 19, 20, 24, 26] },
+              env: { add: [6, 7, 14, 15, 21, 22], mod: [19, 20] }
+            }
+          }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // STATE & SINGLE-PASS TOKENIZER (ZERO HTML LEAKAGE)
+    // =========================================================================
+    let activeTabIndex = 0;
+    let activeSubIndex = 1;
+    let showDiffHighlights = true;
+
+    function renderTokenizedLine(codeElement, rawText) {
+      if (!rawText || rawText.trim() === '') {
+        codeElement.textContent = ' ';
+        return;
+      }
+
+      const tokenRegex =
+        /(\/\/.*$)|("(?:\\.|[^"\\])*")|(`uvm_[a-zA-Z0-9_]+)|\b(uvm_monitor|uvm_scoreboard|uvm_component|uvm_subscriber|uvm_env|uvm_phase|uvm_nonblocking_put_port|uvm_nonblocking_put_imp|uvm_blocking_get_port|uvm_tlm_fifo|uvm_tlm_analysis_fifo|uvm_analysis_port|uvm_analysis_imp|my_txn|my_monitor|my_scoreboard|my_coverage|my_env)\b|\b(class|extends|endclass|function|endfunction|task|endtask|virtual|void|bit|string|forever|begin|end|new|super|this|return|covergroup|endgroup|coverpoint|bins|cross)\b/g;
+
+      let lastIdx = 0;
+      let match;
+
+      while ((match = tokenRegex.exec(rawText)) !== null) {
+        if (match.index > lastIdx) {
+          codeElement.appendChild(document.createTextNode(rawText.slice(lastIdx, match.index)));
+        }
+
+        const [full, comment, strLit, macro, uvmType, keyword] = match;
+        const span = document.createElement('span');
+        span.textContent = full;
+
+        if (comment !== undefined) {
+          span.className = 'tok-comment';
+        } else if (strLit !== undefined) {
+          span.className = 'tok-string';
+        } else if (macro !== undefined) {
+          span.className = 'tok-macro';
+        } else if (uvmType !== undefined) {
+          span.className = 'tok-type';
+        } else if (keyword !== undefined) {
+          span.className = 'tok-kw';
+        }
+
+        codeElement.appendChild(span);
+        lastIdx = tokenRegex.lastIndex;
+      }
+
+      if (lastIdx < rawText.length) {
+        codeElement.appendChild(document.createTextNode(rawText.slice(lastIdx)));
+      }
+    }
+
+    function getLineDiffStatus(highlightMap, colKey, lineNumber1Based) {
+      if (!showDiffHighlights || !highlightMap || !highlightMap[colKey]) return null;
+      const cMap = highlightMap[colKey];
+      if (cMap.add && cMap.add.includes(lineNumber1Based)) return 'add';
+      if (cMap.mod && cMap.mod.includes(lineNumber1Based)) return 'mod';
+      if (cMap.sim && cMap.sim.includes(lineNumber1Based)) return 'sim';
+      return null;
+    }
+
+    function renderColumnLines(containerId, linesArray, highlightMap, colKey) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = '';
+
+      linesArray.forEach((rawLine, idx) => {
+        const lineNum = idx + 1;
+        const status = getLineDiffStatus(highlightMap, colKey, lineNum);
+
+        const row = document.createElement('div');
+        row.className = 'code-row' + (status ? ` diff-${status}` : '');
+
+        const numEl = document.createElement('span');
+        numEl.className = 'line-num';
+        numEl.textContent = String(lineNum).padStart(2, '0');
+
+        const symEl = document.createElement('span');
+        symEl.className = 'line-sym ' + (status ? `sym-${status}` : 'sym-norm');
+        symEl.textContent = status === 'add' ? '+' : status === 'mod' ? '~' : status === 'sim' ? '*' : ' ';
+
+        const codeEl = document.createElement('code');
+        codeEl.className = 'line-code';
+        renderTokenizedLine(codeEl, rawLine);
+
+        row.appendChild(numEl);
+        row.appendChild(symEl);
+        row.appendChild(codeEl);
+        container.appendChild(row);
+      });
+    }
+
+    function selectTab(tabIdx) {
+      activeTabIndex = tabIdx;
+      activeSubIndex = 1;
+      renderAll();
+    }
+
+    function selectSubOption(subIdx) {
+      activeSubIndex = subIdx;
+      renderAll();
+    }
+
+    function toggleDiffHighlights() {
+      showDiffHighlights = !showDiffHighlights;
+      renderAll();
+    }
+
+    function renderAll() {
+      const tabCfg = TABS_CONFIG[activeTabIndex];
+      const activeOpt = tabCfg.options[activeSubIndex];
+      const arch = CODE_TEMPLATES[activeOpt.key];
+
+      // 1. Update Main Tabs
+      TABS_CONFIG.forEach((t, idx) => {
+        const btn = document.getElementById(`tab-${idx}`);
+        btn.classList.toggle('active', idx === activeTabIndex);
+      });
+
+      // 2. Update 2-Option Segmented Sub-Switch
+      [0, 1].forEach(sIdx => {
+        const opt = tabCfg.options[sIdx];
+        const sBtn = document.getElementById(`subSwitch-${sIdx}`);
+        const sDot = document.getElementById(`subDot-${sIdx}`);
+        const sLbl = document.getElementById(`subLabel-${sIdx}`);
+
+        sLbl.textContent = opt.label;
+        sDot.style.backgroundColor = opt.dotColor;
+        sBtn.classList.toggle('active', sIdx === activeSubIndex);
+      });
+
+      // 3. Update Diff Toggle Button
+      const diffBtn = document.getElementById('diffToggleBtn');
+      const diffDot = document.getElementById('diffToggleDot');
+      const diffTxt = document.getElementById('diffToggleText');
+      diffBtn.classList.toggle('on', showDiffHighlights);
+      diffDot.style.backgroundColor = showDiffHighlights ? '#10b981' : '#64748b';
+      diffTxt.textContent = showDiffHighlights ? 'ON' : 'OFF';
+
+      // 4. Update Summary & SVG Topology
+      document.getElementById('compBadge').textContent = tabCfg.badge;
+      document.getElementById('compSummary').textContent = tabCfg.summary;
+      document.getElementById('topoActiveName').textContent = activeOpt.label;
+      document.getElementById('liveSvgBox').innerHTML = TOPOLOGY_SVGS[activeOpt.key];
+
+      // 5. Render All 4 Code Panels
+      renderColumnLines('col-mon', arch.cols.mon, activeOpt.highlights, 'mon');
+      renderColumnLines('col-sb', arch.cols.sb, activeOpt.highlights, 'sb');
+      renderColumnLines('col-cov', arch.cols.cov, activeOpt.highlights, 'cov');
+      renderColumnLines('col-env', arch.cols.env, activeOpt.highlights, 'env');
+    }
+
+    function copyColumnCode(colKey) {
+      const tabCfg = TABS_CONFIG[activeTabIndex];
+      const activeOpt = tabCfg.options[activeSubIndex];
+      const arch = CODE_TEMPLATES[activeOpt.key];
+      const text = arch.cols[colKey].join('\n');
+
+      const labels = {
+        mon: 'my_monitor.sv',
+        sb: 'my_scoreboard.sv',
+        cov: 'my_coverage.sv',
+        env: 'my_env.sv'
+      };
+      copyToClipboard(text, `Copied ${labels[colKey]} (${arch.shortName})`);
+    }
+
+    function copyAllCode() {
+      const tabCfg = TABS_CONFIG[activeTabIndex];
+      const activeOpt = tabCfg.options[activeSubIndex];
+      const arch = CODE_TEMPLATES[activeOpt.key];
+      const combined = [
+        `// === ${arch.fullName} ===\n`,
+        `// --- my_monitor.sv ---`,
+        ...arch.cols.mon,
+        `\n// --- my_scoreboard.sv ---`,
+        ...arch.cols.sb,
+        `\n// --- my_coverage.sv ---`,
+        ...arch.cols.cov,
+        `\n// --- my_env.sv ---`,
+        ...arch.cols.env
+      ].join('\n');
+      copyToClipboard(combined, `Copied all 4 files for ${arch.shortName}`);
+    }
+
+    function copyToClipboard(text, message) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(message);
+      } catch (e) {
+        showToast('Copy failed — please select text manually.');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove('show');
+      }, 2000);
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
