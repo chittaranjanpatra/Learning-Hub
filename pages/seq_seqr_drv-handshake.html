@@ -1,1152 +1,1680 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>UVM Sequence – Sequencer – Driver Handshake & Arbitration Visualizer</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'sans-serif'],
-            mono: ['JetBrains Mono', 'monospace'],
-          },
-          colors: {
-            stage: '#0b1120',
-            panel: '#111827',
-          }
-        }
-      }
-    };
-  </script>
+  <title>UVM TLM &amp; Analysis Architecture Comparator</title>
   <style>
-    html, body {
-      height: 100vh;
-      width: 100vw;
+    *, *::before, *::after {
+      box-sizing: border-box;
       margin: 0;
       padding: 0;
+    }
+
+    :root {
+      --bg-app: #090d16;
+      --bg-panel: #0f172a;
+      --bg-header: #060a12;
+      --bg-elevated: #1e293b;
+      --border-subtle: #1e293b;
+      --border-strong: #334155;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent-indigo: #4f46e5;
+      --accent-indigo-hover: #4338ca;
+      --accent-cyan: #22d3ee;
+      --accent-emerald: #10b981;
+      --accent-amber: #f59e0b;
+      --accent-purple: #c084fc;
+      --accent-fuchsia: #e879f9;
+      --accent-rose: #fb7185;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
       overflow: hidden;
-      background-color: #0b1120;
-      color: #e2e8f0;
-      font-family: 'Inter', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
       display: flex;
       flex-direction: column;
-      user-select: none;
     }
 
-    /* Compact SystemVerilog code lines */
-    .sv-code {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: clamp(0.64rem, 0.78vw, 0.75rem);
-      line-height: 1.42;
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
     }
-    .code-line {
-      padding: 1px 6px;
-      border-left: 2.5px solid transparent;
-      border-radius: 3px;
-      transition: all 0.25s ease;
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.6);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.45);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.7);
+    }
+
+    /* Top Header & 4 Main Comparison Tabs */
+    .top-bar {
+      background-color: var(--bg-header);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 8px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-badge {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #06b6d4, #4f46e5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 12px;
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(79, 70, 229, 0.35);
+    }
+
+    .brand-title {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .main-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      background-color: var(--bg-panel);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--text-primary);
+      background-color: rgba(30, 41, 59, 0.65);
+    }
+
+    .tab-btn.active {
+      background-color: var(--bg-elevated);
+      color: #ffffff;
+      border-color: var(--border-strong);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* Main Workspace */
+    .workspace {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 8px 12px 10px;
+      min-height: 0;
+      overflow: hidden;
+      max-width: 1920px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    /* Compact Control + SVG Strip */
+    .control-strip {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 8px 12px;
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 12px;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    @media (max-width: 1024px) {
+      .control-strip {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .controls-left {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .controls-top-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .sub-switch-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .view-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+    }
+
+    .segmented-switch {
+      display: inline-flex;
+      background-color: var(--bg-header);
+      border: 1px solid var(--border-strong);
+      border-radius: 9px;
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .sub-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .sub-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .sub-btn.active {
+      background-color: var(--accent-indigo);
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(79, 70, 229, 0.4);
+    }
+
+    .right-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .legend-pills {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+    }
+
+    .pill {
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-weight: 600;
+    }
+    .pill-add {
+      background: rgba(16, 185, 129, 0.14);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+    .pill-mod {
+      background: rgba(245, 158, 11, 0.14);
+      color: #fcd34d;
+      border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+    .pill-sim {
+      background: rgba(34, 211, 238, 0.14);
+      color: #67e8f9;
+      border: 1px solid rgba(34, 211, 238, 0.35);
+    }
+
+    .toggle-btn {
+      background-color: var(--bg-header);
+      border: 1px solid var(--border-strong);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .toggle-btn.on {
+      background-color: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #a7f3d0;
+    }
+
+    .copy-all-btn {
+      background-color: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.15s ease;
+    }
+
+    .copy-all-btn:hover {
+      background-color: #334155;
+    }
+
+    .summary-bar {
+      background-color: rgba(6, 10, 18, 0.8);
+      border: 1px solid var(--border-subtle);
+      border-radius: 7px;
+      padding: 5px 9px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .summary-badge {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background-color: rgba(34, 211, 238, 0.14);
+      color: #67e8f9;
+      border: 1px solid rgba(34, 211, 238, 0.3);
+      flex-shrink: 0;
+    }
+
+    .summary-text {
+      font-size: 11.5px;
+      color: #cbd5e1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Live Topology Box */
+    .topo-box {
+      background-color: var(--bg-header);
+      border: 1px solid var(--border-subtle);
+      border-radius: 9px;
+      padding: 4px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 60px;
+    }
+
+    .topo-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding-right: 10px;
+      border-right: 1px solid var(--border-subtle);
+      flex-shrink: 0;
+    }
+
+    .topo-kicker {
+      font-size: 9.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .topo-name {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent-cyan);
+    }
+
+    .topo-legend {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: var(--text-secondary);
+    }
+
+    .topo-svg-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    /* 3-Column Single-Viewport Code Grid */
+    .code-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    @media (max-width: 900px) {
+      html, body {
+        overflow: auto;
+        height: auto;
+      }
+      .workspace {
+        overflow: visible;
+        height: auto;
+      }
+      .code-grid {
+        grid-template-columns: 1fr;
+        overflow: visible;
+      }
+      .code-card {
+        max-height: 420px;
+      }
+    }
+
+    .middle-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .code-card {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 11px;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+    }
+
+    .middle-stack .code-card {
+      flex: 1 1 0%;
+      min-height: 0;
+    }
+
+    .card-header {
+      background-color: var(--bg-header);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .card-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .card-filename {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .card-role {
+      font-family: var(--font-sans);
+      font-size: 10.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .copy-btn {
+      background-color: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      color: #e2e8f0;
+      font-family: var(--font-sans);
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+      transition: background 0.15s ease;
+    }
+
+    .copy-btn:hover {
+      background-color: #334155;
+    }
+
+    .code-body {
+      flex: 1;
+      overflow: auto;
+      padding: 6px 0;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1.45;
+    }
+
+    /* Code Lines & Diff Highlights */
+    .code-row {
+      display: flex;
+      align-items: flex-start;
+      padding: 1px 10px 1px 8px;
       white-space: pre;
-      color: #94a3b8;
+      border-left: 3px solid transparent;
     }
-    .code-line.active-exec {
-      background: rgba(16, 185, 129, 0.18);
+
+    .code-row:hover {
+      background-color: rgba(30, 41, 59, 0.45);
+    }
+
+    .code-row.diff-add {
+      background: linear-gradient(90deg, rgba(16, 185, 129, 0.22) 0%, rgba(16, 185, 129, 0.05) 100%);
       border-left-color: #10b981;
+    }
+
+    .code-row.diff-mod {
+      background: linear-gradient(90deg, rgba(245, 158, 11, 0.24) 0%, rgba(245, 158, 11, 0.05) 100%);
+      border-left-color: #f59e0b;
+    }
+
+    .code-row.diff-sim {
+      background: linear-gradient(90deg, rgba(34, 211, 238, 0.22) 0%, rgba(34, 211, 238, 0.05) 100%);
+      border-left-color: #22d3ee;
+    }
+
+    .line-num {
+      color: #475569;
+      user-select: none;
+      font-size: 10px;
+      min-width: 20px;
+      text-align: right;
+      margin-right: 4px;
+    }
+
+    .line-sym {
+      width: 14px;
+      text-align: center;
+      user-select: none;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .sym-add { color: #34d399; }
+    .sym-mod { color: #fbbf24; }
+    .sym-sim { color: #22d3ee; }
+    .sym-norm { color: transparent; }
+
+    .line-code {
+      color: #e2e8f0;
+    }
+
+    /* Syntax Token Colors */
+    .tok-comment { color: #64748b; font-style: italic; }
+    .tok-string  { color: #fcd34d; }
+    .tok-macro   { color: #c084fc; }
+    .tok-type    { color: #67e8f9; font-weight: 600; }
+    .tok-kw      { color: #fb7185; font-weight: 600; }
+
+    /* Toast Notification */
+    .toast {
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      background-color: #0f172a;
+      border: 1px solid #10b981;
       color: #ecfdf5;
+      padding: 8px 14px;
+      border-radius: 9px;
+      font-size: 12px;
       font-weight: 600;
-      box-shadow: 0 0 10px rgba(16, 185, 129, 0.2);
-    }
-    .code-line.active-blocked {
-      background: rgba(244, 63, 94, 0.18);
-      border-left-color: #f43f5e;
-      color: #ffe4e6;
-      font-weight: 600;
-      box-shadow: 0 0 10px rgba(244, 63, 94, 0.2);
-    }
-
-    /* Syntax tokens */
-    .kw { color: #c084fc; font-weight: 500; }
-    .tp { color: #38bdf8; }
-    .fn { color: #60a5fa; }
-    .cm { color: #64748b; font-style: italic; }
-    .num { color: #fb923c; }
-
-    /* Animated SVG Connectors */
-    @keyframes flowFwd { to { stroke-dashoffset: -24; } }
-    @keyframes flowBack { to { stroke-dashoffset: 24; } }
-
-    .pipe-base {
-      stroke: #1e293b;
-      stroke-width: 3;
-      fill: none;
-      stroke-linecap: round;
-    }
-    .pipe-overlay {
-      stroke: transparent;
-      stroke-width: 3;
-      fill: none;
-      stroke-linecap: round;
-      transition: stroke 0.25s ease;
-    }
-    .pipe-req {
-      stroke: #f59e0b;
-      stroke-dasharray: 6 6;
-      animation: flowFwd 0.7s linear infinite;
-    }
-    .pipe-fwd-cyan {
-      stroke: #38bdf8;
-      stroke-dasharray: 6 6;
-      animation: flowFwd 0.65s linear infinite;
-    }
-    .pipe-fwd-violet {
-      stroke: #a855f7;
-      stroke-dasharray: 6 6;
-      animation: flowFwd 0.65s linear infinite;
-    }
-    .pipe-fwd-emerald {
-      stroke: #10b981;
-      stroke-dasharray: 6 6;
-      animation: flowFwd 0.65s linear infinite;
-    }
-    .pipe-ack {
-      stroke: #f43f5e;
-      stroke-dasharray: 5 5;
-      animation: flowBack 0.65s linear infinite;
-    }
-
-    /* Card Glow States */
-    .glow-cyan { box-shadow: 0 0 22px -4px rgba(56, 189, 248, 0.35); border-color: rgba(56, 189, 248, 0.65) !important; }
-    .glow-violet { box-shadow: 0 0 22px -4px rgba(168, 85, 247, 0.35); border-color: rgba(168, 85, 247, 0.65) !important; }
-    .glow-amber { box-shadow: 0 0 22px -4px rgba(245, 158, 11, 0.35); border-color: rgba(245, 158, 11, 0.65) !important; }
-    .glow-emerald { box-shadow: 0 0 22px -4px rgba(16, 185, 129, 0.35); border-color: rgba(16, 185, 129, 0.65) !important; }
-    .glow-rose { box-shadow: 0 0 22px -4px rgba(244, 63, 94, 0.3); border-color: rgba(244, 63, 94, 0.55) !important; }
-
-    /* Flying Packet Badge */
-    #flyingPacket {
-      position: absolute;
-      z-index: 40;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transform: translateY(80px);
+      opacity: 0;
       pointer-events: none;
-      transform: translate(-50%, -50%);
-      transition: left 0.65s cubic-bezier(0.22, 1, 0.36, 1),
-                  top 0.65s cubic-bezier(0.22, 1, 0.36, 1),
-                  opacity 0.25s ease,
-                  transform 0.35s ease;
+      transition: all 0.22s ease;
+      z-index: 50;
     }
 
-    /* Waveform pulse animation */
-    @keyframes pulsePin {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.72; }
-    }
-    .pin-pulsing {
-      animation: pulsePin 1.1s ease-in-out infinite;
+    .toast.show {
+      transform: translateY(0);
+      opacity: 1;
     }
   </style>
 </head>
 <body>
 
-  <!-- =========================================================================
-       1. TOP COMPACT CONTROL BAR (~56px height)
-       ========================================================================= -->
-  <header class="h-[56px] shrink-0 bg-slate-950/95 border-b border-slate-800/90 px-4 flex items-center justify-between gap-3 z-30">
-    <!-- Left: Title & Step Pill -->
-    <div class="flex items-center gap-3 min-w-0">
-      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-500/20 via-purple-500/20 to-emerald-500/20 border border-cyan-500/40 flex items-center justify-center shrink-0">
-        <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
-        </svg>
-      </div>
-      <h1 class="text-sm lg:text-base font-bold tracking-tight text-white truncate">
-        UVM Sequence – Sequencer – Driver Handshake
-      </h1>
-      <span id="stepIndicator" class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-mono text-xs font-bold shrink-0">
-        Step 1 / 11
-      </span>
-    </div>
-
-    <!-- Center: Compact Clickable Step Dots -->
-    <div id="stepDots" class="hidden xl:flex items-center gap-1.5"></div>
-
-    <!-- Right: Arbitration Selector & Playback Controls -->
-    <div class="flex items-center gap-2 shrink-0">
-      <div class="flex items-center gap-1.5 bg-slate-900 border border-slate-700/80 rounded-lg px-2.5 py-1">
-        <span class="text-[11px] font-medium text-slate-400 hidden sm:inline">Arbitration:</span>
-        <select id="arbModeSelect" class="bg-transparent text-xs font-mono font-semibold text-amber-300 focus:outline-none cursor-pointer">
-          <option value="UVM_SEQ_ARB_FIFO" class="bg-slate-900 text-slate-200">UVM_SEQ_ARB_FIFO</option>
-          <option value="UVM_SEQ_ARB_STRICT_FIFO" class="bg-slate-900 text-slate-200" selected>UVM_SEQ_ARB_STRICT_FIFO</option>
-          <option value="UVM_SEQ_ARB_RANDOM" class="bg-slate-900 text-slate-200">UVM_SEQ_ARB_RANDOM</option>
-        </select>
-      </div>
-
-      <div class="flex items-center gap-1 bg-slate-900 border border-slate-700/80 rounded-lg p-1">
-        <button id="btnPrev" title="Previous Step (Left Arrow)" class="px-2.5 py-1 rounded text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-white disabled:opacity-35 disabled:pointer-events-none transition flex items-center gap-1">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
-          <span>Prev</span>
-        </button>
-
-        <button id="btnNext" title="Next Step (Right Arrow / Space)" class="px-3.5 py-1 rounded text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm shadow-emerald-950 disabled:opacity-35 disabled:pointer-events-none transition flex items-center gap-1">
-          <span>Next Step</span>
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-        </button>
-
-        <button id="btnAuto" title="Auto Play" class="px-2.5 py-1 rounded text-xs font-medium bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 transition flex items-center gap-1">
-          <span id="autoIcon">▶</span>
-          <span id="autoText">Auto Play</span>
-        </button>
-
-        <button id="btnReset" title="Reset" class="px-2 py-1 rounded text-xs font-medium text-slate-400 hover:bg-slate-800 hover:text-white transition">
-          Reset
-        </button>
+  <!-- Top Header Bar with 4 Main Comparison Tabs -->
+  <header class="top-bar">
+    <div class="brand">
+      <div class="brand-badge">UVM</div>
+      <div>
+        <div class="brand-title">TLM &amp; Analysis Architecture Comparator</div>
+        <div class="brand-sub">1 Sender (Monitor) &rarr; 2 Receivers (Scoreboard + Coverage)</div>
       </div>
     </div>
+
+    <nav class="main-tabs" role="tablist" aria-label="UVM Comparison Modes">
+      <button id="tab-0" class="tab-btn active" role="tab" onclick="selectTab(0)">
+        <span class="dot" style="background:#22d3ee;"></span>
+        <span>1. TLM vs Analysis</span>
+      </button>
+      <button id="tab-1" class="tab-btn" role="tab" onclick="selectTab(1)">
+        <span class="dot" style="background:#f59e0b;"></span>
+        <span>2. TLM &rarr; TLM FIFO</span>
+      </button>
+      <button id="tab-2" class="tab-btn" role="tab" onclick="selectTab(2)">
+        <span class="dot" style="background:#c084fc;"></span>
+        <span>3. TLM FIFO &rarr; Analysis FIFO</span>
+      </button>
+      <button id="tab-3" class="tab-btn" role="tab" onclick="selectTab(3)">
+        <span class="dot" style="background:#10b981;"></span>
+        <span>4. Analysis &rarr; Analysis FIFO</span>
+      </button>
+    </nav>
   </header>
 
-  <!-- =========================================================================
-       2. COMPACT NARRATIVE BANNER (~42px height)
-       ========================================================================= -->
-  <div class="h-[42px] shrink-0 bg-slate-900/95 border-b border-slate-800/80 px-4 flex items-center justify-between gap-4 z-20">
-    <div class="flex items-center gap-2.5 min-w-0 flex-1">
-      <span id="bannerTag" class="px-2 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 font-mono text-[11px] font-bold uppercase shrink-0">
-        INIT
-      </span>
-      <p id="narrativeText" class="text-xs sm:text-[13px] text-slate-200 truncate">
-        Initializing UVM environment...
-      </p>
-    </div>
-    <div class="hidden md:flex items-center gap-3 text-[11px] font-mono text-slate-400 shrink-0">
-      <span>Sim Time: <strong id="simTimeVal" class="text-cyan-300">0 ns</strong></span>
-      <span class="text-slate-700">|</span>
-      <span>Keys: <kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-slate-300">←</kbd> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-slate-300">→</kbd> / <kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-slate-300">Space</kbd></span>
-    </div>
-  </div>
+  <!-- Main Single-Viewport Workspace -->
+  <main class="workspace">
 
-  <!-- =========================================================================
-       3. MAIN LANDSCAPE STAGE (calc(100vh - 98px), 4-Column Pipeline + SVG Layer)
-       ========================================================================= -->
-  <main id="stageContainer" class="relative flex-1 w-full h-[calc(100vh-98px)] overflow-hidden px-4 py-3">
-
-    <!-- Background SVG Animated Connector Layer -->
-    <svg id="connectorSvg" class="absolute inset-0 w-full h-full pointer-events-none z-10">
-      <defs>
-        <marker id="arrowCyan" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-          <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
-        </marker>
-        <marker id="arrowViolet" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-          <path d="M 0 1 L 10 5 L 0 9 z" fill="#a855f7" />
-        </marker>
-        <marker id="arrowEmerald" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-          <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981" />
-        </marker>
-      </defs>
-      <!-- Base Pipes -->
-      <path id="basePipeSeq0" class="pipe-base" />
-      <path id="basePipeSeq1" class="pipe-base" />
-      <path id="basePipeTlm" class="pipe-base" />
-      <path id="basePipeVif" class="pipe-base" />
-      <!-- Animated Overlays -->
-      <path id="animPipeSeq0" class="pipe-overlay" />
-      <path id="animPipeSeq1" class="pipe-overlay" />
-      <path id="animPipeTlm" class="pipe-overlay" />
-      <path id="animPipeVif" class="pipe-overlay" />
-    </svg>
-
-    <!-- Flying Glowing Transaction Packet -->
-    <div id="flyingPacket" class="opacity-0 px-3 py-1 rounded-full font-mono text-xs font-extrabold tracking-wide shadow-lg border flex items-center gap-1.5">
-      <span class="w-2 h-2 rounded-full bg-current animate-ping"></span>
-      <span id="flyingPacketLabel">req_0</span>
-    </div>
-
-    <!-- 4-Column Landscape Grid -->
-    <div class="relative z-20 w-full h-full grid grid-cols-12 gap-6 items-stretch">
-
-      <!-- =====================================================================
-           COLUMN 1 (Cols 1-4): SEQUENCES (seq_0 Top, seq_1 Bottom)
-           ===================================================================== -->
-      <section class="col-span-4 h-full flex flex-col justify-between gap-3 min-h-0">
-        
-        <!-- SEQUENCE 0 (Cyan/Blue, Priority 100) -->
-        <div id="cardSeq0" class="relative flex-1 min-h-0 bg-slate-900/95 border border-cyan-500/30 rounded-xl p-3 flex flex-col justify-between transition-all duration-300">
-          <!-- Right Anchor Port for SVG -->
-          <div id="portSeq0Out" class="absolute -right-2 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-slate-950 border-2 border-cyan-400 shadow-sm shadow-cyan-500/50"></div>
-
-          <!-- Header -->
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>
-              <span class="font-mono font-bold text-sm text-white">seq_0</span>
-              <span class="px-1.5 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 font-mono text-[10px] font-semibold">
-                Priority: 100
-              </span>
-            </div>
-            <span id="badgeSeq0" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-800 text-slate-300 border border-slate-700">
-              IDLE
-            </span>
-          </div>
-
-          <!-- Compact 6-line SV Code -->
-          <div class="bg-slate-950/95 border border-slate-800/90 rounded-lg px-2 py-1.5 sv-code overflow-hidden">
-            <div id="s0_l0" class="code-line"><span class="kw">task</span> <span class="fn">body</span>();</div>
-            <div id="s0_l1" class="code-line">  req = txn::<span class="fn">type_id</span>::<span class="fn">create</span>(<span class="num">"req_0"</span>);</div>
-            <div id="s0_l2" class="code-line">  <span class="fn">start_item</span>(req); <span class="cm">// Request grant</span></div>
-            <div id="s0_l3" class="code-line">  <span class="kw">assert</span>(req.<span class="fn">randomize</span>() <span class="kw">with</span> {addr==<span class="num">'h10</span>;});</div>
-            <div id="s0_l4" class="code-line">  <span class="fn">finish_item</span>(req); <span class="cm">// Wait item_done</span></div>
-            <div id="s0_l5" class="code-line"><span class="kw">endtask</span></div>
-          </div>
-
-          <!-- Compact Payload Pill -->
-          <div id="pillSeq0" class="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 flex items-center justify-between text-[11px] font-mono">
-            <span class="px-1.5 py-0.2 rounded bg-cyan-500/20 text-cyan-300 font-bold">req_0</span>
-            <span id="payloadSeq0" class="text-slate-400">addr: -- | data: -- | wr: -</span>
-          </div>
-        </div>
-
-        <!-- SEQUENCE 1 (Violet/Purple, Priority 200) -->
-        <div id="cardSeq1" class="relative flex-1 min-h-0 bg-slate-900/95 border border-purple-500/30 rounded-xl p-3 flex flex-col justify-between transition-all duration-300">
-          <!-- Right Anchor Port for SVG -->
-          <div id="portSeq1Out" class="absolute -right-2 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-slate-950 border-2 border-purple-400 shadow-sm shadow-purple-500/50"></div>
-
-          <!-- Header -->
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <span class="w-2.5 h-2.5 rounded-full bg-purple-400"></span>
-              <span class="font-mono font-bold text-sm text-white">seq_1</span>
-              <span class="px-1.5 py-0.5 rounded bg-purple-500/15 border border-purple-500/30 text-purple-300 font-mono text-[10px] font-semibold">
-                Priority: 200
-              </span>
-            </div>
-            <span id="badgeSeq1" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-800 text-slate-300 border border-slate-700">
-              IDLE
-            </span>
-          </div>
-
-          <!-- Compact 6-line SV Code -->
-          <div class="bg-slate-950/95 border border-slate-800/90 rounded-lg px-2 py-1.5 sv-code overflow-hidden">
-            <div id="s1_l0" class="code-line"><span class="kw">task</span> <span class="fn">body</span>();</div>
-            <div id="s1_l1" class="code-line">  req = txn::<span class="fn">type_id</span>::<span class="fn">create</span>(<span class="num">"req_1"</span>);</div>
-            <div id="s1_l2" class="code-line">  <span class="fn">start_item</span>(req); <span class="cm">// Request grant</span></div>
-            <div id="s1_l3" class="code-line">  <span class="kw">assert</span>(req.<span class="fn">randomize</span>() <span class="kw">with</span> {addr==<span class="num">'hFF</span>;});</div>
-            <div id="s1_l4" class="code-line">  <span class="fn">finish_item</span>(req); <span class="cm">// Wait item_done</span></div>
-            <div id="s1_l5" class="code-line"><span class="kw">endtask</span></div>
-          </div>
-
-          <!-- Compact Payload Pill -->
-          <div id="pillSeq1" class="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 flex items-center justify-between text-[11px] font-mono">
-            <span class="px-1.5 py-0.2 rounded bg-purple-500/20 text-purple-300 font-bold">req_1</span>
-            <span id="payloadSeq1" class="text-slate-400">addr: -- | data: -- | wr: -</span>
-          </div>
-        </div>
-
-      </section>
-
-      <!-- =====================================================================
-           COLUMN 2 (Cols 5-7): SEQUENCER (uvm_sequencer)
-           ===================================================================== -->
-      <section id="cardSequencer" class="col-span-3 relative h-full min-h-0 bg-slate-900/95 border border-amber-500/30 rounded-xl p-3.5 flex flex-col justify-between transition-all duration-300">
-        
-        <!-- Left Input Anchor & Right TLM Export Port -->
-        <div id="portSeqrIn" class="absolute -left-2 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-slate-950 border-2 border-amber-400"></div>
-        <div id="portSeqItemExport" title="seq_item_export" class="absolute -right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-amber-400 border-2 border-slate-950 shadow-md shadow-amber-500/50 flex items-center justify-center">
-          <div class="w-1.5 h-1.5 rounded-full bg-slate-950"></div>
-        </div>
-
-        <!-- Sequencer Title -->
-        <div>
-          <div class="flex items-center justify-between gap-1">
-            <div class="flex items-center gap-2">
-              <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
-              <h2 class="font-mono font-bold text-sm text-white">uvm_sequencer</h2>
-            </div>
-            <span class="text-[10px] font-mono text-amber-300/80">m_seqr</span>
-          </div>
-
-          <!-- Policy & Lock Holder Badges -->
-          <div class="mt-2.5 space-y-1.5">
-            <div class="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 flex items-center justify-between text-[11px] font-mono">
-              <span class="text-slate-400">Policy:</span>
-              <span id="seqrPolicyBadge" class="text-amber-300 font-bold">STRICT_FIFO</span>
-            </div>
-            <div class="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 flex items-center justify-between text-[11px] font-mono">
-              <span class="text-slate-400">Active Lock:</span>
-              <span id="seqrLockBadge" class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-bold">NONE</span>
+    <!-- Compact Control + Topology Strip -->
+    <section class="control-strip">
+      <div class="controls-left">
+        <div class="controls-top-row">
+          <div class="sub-switch-group">
+            <span class="view-label">Switch Mode:</span>
+            <div class="segmented-switch">
+              <button id="subSwitch-0" class="sub-btn" onclick="selectSubOption(0)">
+                <span id="subDot-0" class="dot"></span>
+                <span id="subLabel-0">Pure TLM</span>
+              </button>
+              <button id="subSwitch-1" class="sub-btn active" onclick="selectSubOption(1)">
+                <span id="subDot-1" class="dot"></span>
+                <span id="subLabel-1">Analysis (imp)</span>
+              </button>
             </div>
           </div>
-        </div>
 
-        <!-- Live Arbitration Queue Box -->
-        <div class="my-2 flex-1 min-h-0 bg-slate-950/95 border border-slate-800 rounded-xl p-2.5 flex flex-col">
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Arbitration Queue</span>
-            <span id="queueCountPill" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">0</span>
-          </div>
-          <div id="arbQueueList" class="flex-1 flex flex-col justify-center gap-2">
-            <div class="text-center text-[11px] font-mono text-slate-500 border border-dashed border-slate-800 rounded-lg py-3">
-              No pending start_item()
+          <div class="right-actions">
+            <div class="legend-pills">
+              <span class="pill pill-add">+ Added</span>
+              <span class="pill pill-mod">~ Modified</span>
+              <span class="pill pill-sim">* Simplified</span>
             </div>
+
+            <button id="diffToggleBtn" class="toggle-btn on" onclick="toggleDiffHighlights()">
+              <span id="diffToggleDot" class="dot" style="background:#10b981;"></span>
+              <span>Show Diff Highlights: <strong id="diffToggleText">ON</strong></span>
+            </button>
+
+            <button class="copy-all-btn" onclick="copyAllCode()">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
+              <span>Copy All</span>
+            </button>
           </div>
         </div>
 
-        <!-- TLM Export Callout -->
-        <div class="bg-slate-950 border border-amber-500/25 rounded-lg px-2.5 py-1.5 flex items-center justify-between text-[11px] font-mono">
-          <span class="text-slate-400">TLM Port:</span>
-          <span class="text-amber-300 font-semibold">seq_item_export →</span>
+        <div class="summary-bar">
+          <span id="compBadge" class="summary-badge">1-to-1 vs 1-to-Many</span>
+          <span id="compSummary" class="summary-text"></span>
         </div>
-      </section>
+      </div>
 
-      <!-- =====================================================================
-           COLUMN 3 (Cols 8-10): DRIVER (uvm_driver)
-           ===================================================================== -->
-      <section id="cardDriver" class="col-span-3 relative h-full min-h-0 bg-slate-900/95 border border-emerald-500/30 rounded-xl p-3.5 flex flex-col justify-between transition-all duration-300">
-        
-        <!-- Left TLM Port & Right VIF Output Port -->
-        <div id="portSeqItemPort" title="seq_item_port" class="absolute -left-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-emerald-400 border-2 border-slate-950 shadow-md shadow-emerald-500/50 flex items-center justify-center">
-          <div class="w-1.5 h-1.5 rounded-full bg-slate-950"></div>
+      <!-- Live SVG Topology Box -->
+      <div class="topo-box">
+        <div class="topo-meta">
+          <span class="topo-kicker">Active Topology</span>
+          <span id="topoActiveName" class="topo-name">Analysis (imp)</span>
+          <span class="topo-legend">[] Port () Exp (&bull;) Imp</span>
         </div>
-        <div id="portDrvOut" class="absolute -right-2 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-slate-950 border-2 border-emerald-400"></div>
+        <div id="liveSvgBox" class="topo-svg-wrap"></div>
+      </div>
+    </section>
 
-        <!-- Driver Title & State -->
-        <div>
-          <div class="flex items-center justify-between gap-1">
-            <div class="flex items-center gap-2">
-              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
-              <h2 class="font-mono font-bold text-sm text-white">uvm_driver</h2>
-            </div>
-            <span id="badgeDriver" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-800 text-slate-300 border border-slate-700">
-              IDLE
-            </span>
+    <!-- 3-Column Code Comparison Grid -->
+    <section class="code-grid">
+
+      <!-- COLUMN 1: MONITOR (SENDER) -->
+      <div class="code-card">
+        <div class="card-header">
+          <div class="card-title-wrap">
+            <span class="dot" style="background:#22d3ee;"></span>
+            <span class="card-filename">my_monitor.sv <span class="card-role">(Sender)</span></span>
           </div>
-
-          <!-- Current req Handle Slot -->
-          <div class="mt-2.5 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 flex items-center justify-between text-[11px] font-mono">
-            <span class="text-slate-400">req handle:</span>
-            <span id="drvReqSlot" class="text-slate-400 font-bold">null</span>
-          </div>
-        </div>
-
-        <!-- Compact 6-line run_phase() SV Snippet -->
-        <div class="my-2 bg-slate-950/95 border border-slate-800/90 rounded-lg px-2 py-2 sv-code overflow-hidden">
-          <div id="d_l0" class="code-line"><span class="kw">task</span> <span class="fn">run_phase</span>(<span class="tp">uvm_phase</span> phase);</div>
-          <div id="d_l1" class="code-line">  <span class="kw">forever begin</span></div>
-          <div id="d_l2" class="code-line">    seq_item_port.<span class="fn">get_next_item</span>(req);</div>
-          <div id="d_l3" class="code-line">    <span class="fn">drive_vif</span>(req); <span class="cm">// Toggle pins</span></div>
-          <div id="d_l4" class="code-line">    seq_item_port.<span class="fn">item_done</span>();</div>
-          <div id="d_l5" class="code-line">  <span class="kw">end endtask</span></div>
-        </div>
-
-        <!-- TLM Port Callout -->
-        <div class="bg-slate-950 border border-emerald-500/25 rounded-lg px-2.5 py-1.5 flex items-center justify-between text-[11px] font-mono">
-          <span class="text-emerald-300 font-semibold">← seq_item_port</span>
-          <span class="text-slate-400">TLM Pull</span>
-        </div>
-      </section>
-
-      <!-- =====================================================================
-           COLUMN 4 (Cols 11-12): VIRTUAL INTERFACE (vif) / DUT PINS
-           ===================================================================== -->
-      <section id="cardVif" class="col-span-2 relative h-full min-h-0 bg-slate-900/95 border border-slate-700/80 rounded-xl p-3 flex flex-col justify-between transition-all duration-300">
-        
-        <!-- Left Input Anchor -->
-        <div id="portVifIn" class="absolute -left-2 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-slate-950 border-2 border-emerald-400"></div>
-
-        <!-- Header -->
-        <div>
-          <div class="flex items-center justify-between">
-            <h2 class="font-mono font-bold text-xs text-emerald-300">virtual if vif</h2>
-            <span id="vifStatusPill" class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-mono text-[9px] font-bold">
-              IDLE
-            </span>
-          </div>
-          <p class="text-[10px] text-slate-400 mt-0.5">DUT Pin-Level Bus</p>
-        </div>
-
-        <!-- Live Animated Pin Waveforms -->
-        <div class="my-1 flex-1 flex flex-col justify-around gap-1.5 font-mono text-[11px]">
-          
-          <!-- PSEL -->
-          <div id="rowPsel" class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 flex flex-col gap-1 transition-all">
-            <div class="flex items-center justify-between">
-              <span class="text-slate-400 text-[10px]">PSEL</span>
-              <span id="valPsel" class="text-slate-300 font-bold">1'b0</span>
-            </div>
-            <svg viewBox="0 0 100 14" class="w-full h-3">
-              <path id="wavePsel" d="M 0 11 L 100 11" stroke="#475569" stroke-width="2" fill="none" />
+          <button class="copy-btn" onclick="copyColumnCode('mon')">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2">
+              <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
             </svg>
-          </div>
+            <span>Copy</span>
+          </button>
+        </div>
+        <div id="col-mon" class="code-body"></div>
+      </div>
 
-          <!-- PENABLE -->
-          <div id="rowPenable" class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 flex flex-col gap-1 transition-all">
-            <div class="flex items-center justify-between">
-              <span class="text-slate-400 text-[10px]">PENABLE</span>
-              <span id="valPenable" class="text-slate-300 font-bold">1'b0</span>
+      <!-- COLUMN 2: SCOREBOARD & COVERAGE (2 INDEPENDENTLY SCROLLABLE CARDS) -->
+      <div class="middle-stack">
+        <!-- Receiver 1: my_scoreboard.sv -->
+        <div class="code-card">
+          <div class="card-header">
+            <div class="card-title-wrap">
+              <span class="dot" style="background:#c084fc;"></span>
+              <span class="card-filename">my_scoreboard.sv <span class="card-role">(Receiver 1)</span></span>
             </div>
-            <svg viewBox="0 0 100 14" class="w-full h-3">
-              <path id="wavePenable" d="M 0 11 L 100 11" stroke="#475569" stroke-width="2" fill="none" />
-            </svg>
+            <button class="copy-btn" onclick="copyColumnCode('sb')">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#c084fc" stroke-width="2">
+                <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
+              <span>Copy SB</span>
+            </button>
           </div>
-
-          <!-- PWRITE -->
-          <div id="rowPwrite" class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 flex flex-col gap-1 transition-all">
-            <div class="flex items-center justify-between">
-              <span class="text-slate-400 text-[10px]">PWRITE</span>
-              <span id="valPwrite" class="text-slate-300 font-bold">1'b0</span>
-            </div>
-            <svg viewBox="0 0 100 14" class="w-full h-3">
-              <path id="wavePwrite" d="M 0 11 L 100 11" stroke="#475569" stroke-width="2" fill="none" />
-            </svg>
-          </div>
-
-          <!-- PADDR -->
-          <div id="rowPaddr" class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 flex items-center justify-between transition-all">
-            <span class="text-slate-400 text-[10px]">PADDR</span>
-            <span id="valPaddr" class="text-slate-300 font-bold">8'h00</span>
-          </div>
-
-          <!-- PWDATA -->
-          <div id="rowPwdata" class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 flex items-center justify-between transition-all">
-            <span class="text-slate-400 text-[10px]">PWDATA</span>
-            <span id="valPwdata" class="text-slate-300 font-bold">32'h0</span>
-          </div>
-
+          <div id="col-sb" class="code-body"></div>
         </div>
 
-        <!-- DUT Target Footer -->
-        <div class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-center font-mono text-[10px] text-slate-400">
-          DUT APB Slave Interface
+        <!-- Receiver 2: my_coverage.sv -->
+        <div class="code-card">
+          <div class="card-header">
+            <div class="card-title-wrap">
+              <span class="dot" style="background:#e879f9;"></span>
+              <span class="card-filename">my_coverage.sv <span class="card-role">(Receiver 2)</span></span>
+            </div>
+            <button class="copy-btn" onclick="copyColumnCode('cov')">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#e879f9" stroke-width="2">
+                <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
+              <span>Copy Cov</span>
+            </button>
+          </div>
+          <div id="col-cov" class="code-body"></div>
         </div>
-      </section>
+      </div>
 
-    </div>
+      <!-- COLUMN 3: ENVIRONMENT (WIRING) -->
+      <div class="code-card">
+        <div class="card-header">
+          <div class="card-title-wrap">
+            <span class="dot" style="background:#10b981;"></span>
+            <span class="card-filename">my_env.sv <span class="card-role">(Wiring / connect_phase)</span></span>
+          </div>
+          <button class="copy-btn" onclick="copyColumnCode('env')">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2">
+              <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+            <span>Copy</span>
+          </button>
+        </div>
+        <div id="col-env" class="code-body"></div>
+      </div>
+
+    </section>
   </main>
 
+  <!-- Toast Banner -->
+  <div id="toast" class="toast">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5">
+      <polyline points="20 6 9 17 4 12"></polyline>
+    </svg>
+    <span id="toastMsg">Copied to clipboard</span>
+  </div>
+
   <script>
-    /**
-     * Zero-Scroll Landscape UVM Handshake & Arbitration Visualizer
-     * Dynamically draws SVG pipes between component ports, animates a glowing
-     * transaction packet along the active path, and steps through all 11 UVM stages.
-     */
-    (function () {
-      let currentStep = 0; // 0-indexed (0..10 -> displayed as Step 1 / 11 .. Step 11 / 11)
-      const totalSteps = 11;
-      let autoPlayTimer = null;
-      let randomFirstWinner = 'seq_1';
-
-      // Controls
-      const arbModeSelect = document.getElementById('arbModeSelect');
-      const btnPrev = document.getElementById('btnPrev');
-      const btnNext = document.getElementById('btnNext');
-      const btnAuto = document.getElementById('btnAuto');
-      const btnReset = document.getElementById('btnReset');
-      const autoIcon = document.getElementById('autoIcon');
-      const autoText = document.getElementById('autoText');
-      const stageContainer = document.getElementById('stageContainer');
-      const flyingPacket = document.getElementById('flyingPacket');
-      const flyingPacketLabel = document.getElementById('flyingPacketLabel');
-
-      // Anchor coordinates cache for packet animation
-      let anchors = {};
-
-      // Compute exact port centers relative to #stageContainer
-      function updateSvgConnectors() {
-        const stageRect = stageContainer.getBoundingClientRect();
-        const getCenter = (id) => {
-          const el = document.getElementById(id);
-          const r = el.getBoundingClientRect();
-          return {
-            x: r.left - stageRect.left + r.width / 2,
-            y: r.top - stageRect.top + r.height / 2
-          };
-        };
-
-        const pSeq0 = getCenter('portSeq0Out');
-        const pSeq1 = getCenter('portSeq1Out');
-        const pSeqrIn = getCenter('portSeqrIn');
-        const pExport = getCenter('portSeqItemExport');
-        const pPort = getCenter('portSeqItemPort');
-        const pDrvOut = getCenter('portDrvOut');
-        const pVifIn = getCenter('portVifIn');
-
-        // Store key waypoints for flying packet
-        const seq0Card = document.getElementById('cardSeq0').getBoundingClientRect();
-        const seq1Card = document.getElementById('cardSeq1').getBoundingClientRect();
-        const seqrCard = document.getElementById('cardSequencer').getBoundingClientRect();
-        const drvCard = document.getElementById('cardDriver').getBoundingClientRect();
-        const vifCard = document.getElementById('cardVif').getBoundingClientRect();
-
-        anchors = {
-          seq_0: { x: seq0Card.left - stageRect.left + seq0Card.width * 0.55, y: pSeq0.y },
-          seq_1: { x: seq1Card.left - stageRect.left + seq1Card.width * 0.55, y: pSeq1.y },
-          sequencer: { x: seqrCard.left - stageRect.left + seqrCard.width * 0.5, y: pSeqrIn.y },
-          tlmMid: { x: (pExport.x + pPort.x) / 2, y: pExport.y },
-          driver: { x: drvCard.left - stageRect.left + drvCard.width * 0.5, y: pPort.y },
-          vif: { x: vifCard.left - stageRect.left + vifCard.width * 0.5, y: pVifIn.y }
-        };
-
-        // Smooth cubic bezier curves
-        const dSeq0 = `M ${pSeq0.x} ${pSeq0.y} C ${pSeq0.x + 28} ${pSeq0.y}, ${pSeqrIn.x - 28} ${pSeqrIn.y - 10}, ${pSeqrIn.x} ${pSeqrIn.y - 6}`;
-        const dSeq1 = `M ${pSeq1.x} ${pSeq1.y} C ${pSeq1.x + 28} ${pSeq1.y}, ${pSeqrIn.x - 28} ${pSeqrIn.y + 10}, ${pSeqrIn.x} ${pSeqrIn.y + 6}`;
-        const dTlm = `M ${pExport.x} ${pExport.y} L ${pPort.x} ${pPort.y}`;
-        const dVif = `M ${pDrvOut.x} ${pDrvOut.y} L ${pVifIn.x} ${pVifIn.y}`;
-
-        ['basePipeSeq0', 'animPipeSeq0'].forEach(id => document.getElementById(id).setAttribute('d', dSeq0));
-        ['basePipeSeq1', 'animPipeSeq1'].forEach(id => document.getElementById(id).setAttribute('d', dSeq1));
-        ['basePipeTlm', 'animPipeTlm'].forEach(id => document.getElementById(id).setAttribute('d', dTlm));
-        ['basePipeVif', 'animPipeVif'].forEach(id => document.getElementById(id).setAttribute('d', dVif));
-      }
-
-      // Position & Style the Flying Transaction Packet
-      function positionPacket(visible, pointKey, label, colorTheme) {
-        if (!visible || !anchors[pointKey]) {
-          flyingPacket.style.opacity = '0';
-          return;
+    // =========================================================================
+    // COMPLETE SYSTEMVERILOG / UVM ARCHITECTURES (NO ABBREVIATIONS)
+    // =========================================================================
+    const CODE_TEMPLATES = {
+      pure_tlm: {
+        shortName: "Pure TLM",
+        fullName: "Pure TLM (2x nonblocking put_port -> put_imp)",
+        cols: {
+          mon: [
+            "class my_monitor extends uvm_monitor;",
+            "  `uvm_component_utils(my_monitor)",
+            "  // Requires 2 separate 1-to-1 put_ports",
+            "  uvm_nonblocking_put_port #(my_txn) sb_put_port;",
+            "  uvm_nonblocking_put_port #(my_txn) cov_put_port;",
+            "",
+            "  function new(string name, uvm_component parent);",
+            "    super.new(name, parent);",
+            "    sb_put_port  = new(\"sb_put_port\", this);",
+            "    cov_put_port = new(\"cov_put_port\", this);",
+            "  endfunction",
+            "",
+            "  virtual task run_phase(uvm_phase phase);",
+            "    my_txn tr;",
+            "    forever begin",
+            "      sample_bus(tr);",
+            "      // Must push manually to each receiver",
+            "      void'(sb_put_port.try_put(tr));",
+            "      void'(cov_put_port.try_put(tr));",
+            "    end",
+            "  endtask",
+            "endclass"
+          ],
+          sb: [
+            "class my_scoreboard extends uvm_scoreboard;",
+            "  `uvm_component_utils(my_scoreboard)",
+            "  uvm_nonblocking_put_imp #(my_txn, my_scoreboard) put_imp;",
+            "",
+            "  function new(string name, uvm_component parent);",
+            "    super.new(name, parent);",
+            "  endfunction",
+            "",
+            "  virtual function void build_phase(uvm_phase phase);",
+            "    super.build_phase(phase);",
+            "    put_imp = new(\"put_imp\", this);",
+            "  endfunction",
+            "",
+            "  // 1-to-1 TLM target implementation",
+            "  virtual function bit try_put(my_txn tr);",
+            "    `uvm_info(\"SB\", $sformatf(\"Checking addr=0x%0h\", tr.addr), UVM_LOW)",
+            "    check_transaction(tr);",
+            "    return 1;",
+            "  endfunction",
+            "endclass"
+          ],
+          cov: [
+            "class my_coverage extends uvm_component;",
+            "  `uvm_component_utils(my_coverage)",
+            "  uvm_nonblocking_put_imp #(my_txn, my_coverage) put_imp;",
+            "  my_txn tr;",
+            "",
+            "  covergroup cg_bus;",
+            "    cp_addr  : coverpoint tr.addr { bins low = {[0:127]}; bins high = {[128:255]}; }",
+            "    cp_wr_en : coverpoint tr.wr_en;",
+            "    cx_all   : cross cp_addr, cp_wr_en;",
+            "  endgroup",
+            "",
+            "  function new(string name, uvm_component parent);",
+            "    super.new(name, parent);",
+            "    cg_bus = new();",
+            "  endfunction",
+            "",
+            "  virtual function void build_phase(uvm_phase phase);",
+            "    super.build_phase(phase);",
+            "    put_imp = new(\"put_imp\", this);",
+            "  endfunction",
+            "",
+            "  virtual function bit try_put(my_txn t);",
+            "    tr = t;",
+            "    cg_bus.sample();",
+            "    return 1;",
+            "  endfunction",
+            "endclass"
+          ],
+          env: [
+            "class my_env extends uvm_env;",
+            "  `uvm_component_utils(my_env)",
+            "  my_monitor    mon;",
+            "  my_scoreboard sb;",
+            "  my_coverage   cov;",
+            "",
+            "  function new(string name, uvm_component parent);",
+            "    super.new(name, parent);",
+            "  endfunction",
+            "",
+            "  virtual function void build_phase(uvm_phase phase);",
+            "    super.build_phase(phase);",
+            "    mon = my_monitor::type_id::create(\"mon\", this);",
+            "    sb  = my_scoreboard::type_id::create(\"sb\", this);",
+            "    cov = my_coverage::type_id::create(\"cov\", this);",
+            "  endfunction",
+            "",
+            "  virtual function void connect_phase(uvm_phase phase);",
+            "    // Direct 1-to-1 put_port -> put_imp wiring",
+            "    mon.sb_put_port.connect(sb.put_imp);",
+            "    mon.cov_put_port.connect(cov.put_imp);",
+            "  endfunction",
+            "endclass"
+          ]
         }
-        const pt = anchors[pointKey];
-        flyingPacket.style.left = `${pt.x}px`;
-        flyingPacket.style.top = `${pt.y}px`;
-        flyingPacket.style.opacity = '1';
-        flyingPacketLabel.textContent = label;
+      },
 
-        const themes = {
-          cyan: 'bg-cyan-950/95 text-cyan-200 border-cyan-400 shadow-cyan-500/40',
-          violet: 'bg-purple-950/95 text-purple-200 border-purple-400 shadow-purple-500/40',
-          emerald: 'bg-emerald-950/95 text-emerald-200 border-emerald-400 shadow-emerald-500/40',
-          amber: 'bg-amber-950/95 text-amber-200 border-amber-400 shadow-amber-500/40'
-        };
-        flyingPacket.className = `px-3 py-1 rounded-full font-mono text-xs font-extrabold tracking-wide shadow-lg border flex items-center gap-1.5 ${themes[colorTheme] || themes.cyan}`;
-      }
+      direct_analysis: {
+        shortName: "Analysis (imp)",
+        fullName: "Analysis (1x analysis_port -> analysis_imp write())",
+        cols: {
+          mon: [
+            "class my_monitor extends uvm_monitor;",
+            "  `uvm_component_utils(my_monitor)",
+            "  // Single 1-to-N broadcast analysis port",
+            "  uvm_analysis_port #(my_txn) ap;",
+            "",
+            "  function new(string name, uvm_component parent);",
+            "    super.new(name, parent);",
+            "    ap = new(\"ap\", this);",
+            "  endfunction",
+            "",
+            "  virtual task run_phase(uvm_phase phase);",
+            "    my_txn tr;",
+            "    forever begin",
+            "      sample_bus(tr);",
+            "      // Broadcasts to all connected imps in 0 time",
+            "      ap.write(tr);",
+            "    end",
+            "  endtask",
+            "endclass"
+          ],
+          sb: [
+            "class my_scoreboard extends uvm_scoreboard;",
+            "  `uvm_component_utils(my_scoreboard)",
+            "  uvm_analysis_imp #(my_txn, my_scoreboard) sb_imp;",
+            "",
+            "  function new(string name, uvm_component parent);",
+            "    super.new(name, parent);",
+            "  endfunction",
+            "",
+            "  virtual function void build_phase(uvm_phase phase);",
+            "    super.build_phase(phase);",
+            "    sb_imp = new(\"sb_imp\", this);",
+            "  endfunction",
+            "",
+            "  // YOU define write(): runs in 0 simulation time",
+            "  virtual function void write(my_txn tr);",
+            "    `uvm_info(\"SB\", $sformatf(\"Checking addr=0x%0h\", tr.addr), UVM_LOW)",
+            "    check_transaction(tr);",
+            "  endfunction",
+            "endclass"
+          ],
+          cov: [
+            "class my_coverage extends uvm_subscriber #(my_txn);",
+            "  `uvm_component_utils(my_coverage)",
+            "  // uvm_subscriber provides built-in analysis_export",
+            "  my_txn tr;",
+            "",
+            "  covergroup cg_bus;",
+            "    cp_addr  : coverpoint tr.addr { bins low = {[0:127]}; bins high = {[128:255]}; }",
+            "    cp_wr_en : coverpoint tr.wr_en;",
+            "    cx_all   : cross cp_addr, cp_wr_en;",
+            "  endgroup",
+            "",
+            "  function new(string name, uvm_component parent);",
+            "    super.new(name, parent);",
+            "    cg_bus = new();",
+            "  endfunction",
+            "",
+            "  // YOU override pure virtual write() from uvm_subscriber",
+            "  virtual function void write(my_txn t);",
+            "    tr = t;",
+            "    cg_bus.sample();",
+            "  endfunction",
+            "endclass"
+          ],
+          env: [
+            "class my_env extends uvm_env;",
+            "  `uvm_component_utils(my_env)",
+            "  my_monitor    mon;",
+            "  my_scoreboard sb;",
+            "  my_coverage   cov;",
+            "",
+            "  function new(string name, uvm_component parent);",
+            "    super.new(name, parent);",
+            "  endfunction",
+            "",
+            "  virtual function void build_phase(uvm_phase phase);",
+            "    super.build_phase(phase);",
+            "    mon = my_monitor::type_id::create(\"mon\", this);",
+            "    sb  = my_scoreboard::type_id::create(\"sb\", this);",
+            "    cov = my_coverage::type_id::create(\"cov\", this);",
+            "  endfunction",
+            "",
+            "  virtual function void connect_phase(uvm_phase phase);",
+            "    // 1-to-Many broadcast fan-out directly to imps",
+            "    mon.ap.connect(sb.sb_imp);",
+            "    mon.ap.connect(cov.analysis_export);",
+            "  endfunction",
+            "endclass"
+          ]
+        }
+      },
 
-      // Determine Arbitration Order
-      function getArbitrationOrder() {
-        const policy = arbModeSelect.value;
-        if (policy === 'UVM_SEQ_ARB_FIFO') {
-          return {
-            shortName: 'FIFO',
-            first: 'seq_0',
-            second: 'seq_1',
-            reason: 'seq_0 arrived 1st in FIFO queue'
-          };
-        } else if (policy === 'UVM_SEQ_ARB_STRICT_FIFO') {
-          return {
-            shortName: 'STRICT_FIFO',
-            first: 'seq_1',
-            second: 'seq_0',
-            reason: 'seq_1 has higher priority (200 > 100)'
-          };
-        } else {
-          const second = randomFirstWinner === 'seq_0' ? 'seq_1' : 'seq_0';
-          return {
-            shortName: 'RANDOM',
-            first: randomFirstWinner,
-            second,
-            reason: `randomly picked ${randomFirstWinner}`
-          };
+      tlm_fifo: {
+        shortName: "TLM FIFO",
+        fullName: "TLM FIFO (2x put_port -> uvm_tlm_fifo -> get_port)",
+        cols: {
+          mon: [
+            "class my_monitor extends uvm_monitor;",
+            "  `uvm_component_utils(my_monitor)",
+            "  // Still needs 2 separate 1-to-1 put_ports",
+            "  uvm_nonblocking_put_port #(my_txn) sb_put_port;",
+            "  uvm_nonblocking_put_port #(my_txn) cov_put_port;",
+            "",
+            "  function new(string name, uvm_component parent);",
+            "    super.new(name, parent);",
+            "    sb_put_port  = new(\"sb_put_port\", this);",
+            "    cov_put_port = new(\"cov_put_port\", this);",
+            "  endfunction",
+            "",
+            "  virtual task run_phase(uvm_phase phase);",
+            "    my_txn tr;",
+            "    forever begin",
+            "      sample_bus(tr);",
+            "      // Pushes into FIFOs instead of directly to SB/Cov",
+            "      void'(sb_put_port.try_put(tr));",
+            "      void'(cov_put_port.try_put(tr));",
+            "    end",
+            "  endtask",
+            "endclass"
+          ],
+          sb: [
+            "class my_scoreboard extends uvm_scoreboard;",
+            "  `uvm_component_utils(my_scoreboard)",
+            "  uvm_blocking_get_port #(my_txn) get_port;",
+            "",
+            "  function new(string name, uvm_component parent);",
+            "    super.new(name, parent);",
+            "  endfunction",
+            "",
+            "  virtual function void build_phase(uvm_phase phase);",
+            "    super.build_phase(phase);",
+            "    get_port = new(\"get_port\", this);",
+            "  endfunction",
+            "",
+            "  // Active pull loop decoupled from monitor timing",
+            "  virtual task run_phase(uvm_phase phase);",
+            "    my_txn tr;",
+            "    forever begin",
+            "      get_port.get(tr);",
+            "      check_transaction(tr);",
+            "    end",
+            "  endtask",
+            "endclass"
+          ],
+          cov: [
+            "class my_coverage extends uvm_component;",
+            "  `uvm_component_utils(my_coverage)",
+            "  uvm_blocking_get_port #(my_txn) get_port;",
+            "  my_txn tr;",
+            "",
+            "  covergroup cg_bus;",
+            "    cp_addr  : coverpoint tr.addr { bins low = {[0:127]}; bins high = {[128:255]}; }",
+            "    cp_wr_en : coverpoint tr.wr_en;",
+            "    cx_all   : cross cp_addr, cp_wr_en;",
+            "  endgroup",
+            "",
+            "  function new(string name, uvm_component parent);",
+            "    super.new(name, parent);",
+            "    cg_bus = new();",
+            "  endfunction",
+            "",
+            "  virtual function void build_phase(uvm_phase phase);",
+            "    super.build_phase(phase);",
+            "    get_port = new(\"get_port\", this);",
+            "  endfunction",
+            "",
+            "  virtual task run_phase(uvm_phase phase);",
+            "    forever begin",
+            "      get_port.get(tr);",
+            "      cg_bus.sample();",
+            "    end",
+            "  endtask",
+            "endclass"
+          ],
+          env: [
+            "class my_env extends uvm_env;",
+            "  `uvm_component_utils(my_env)",
+            "  my_monitor    mon;",
+            "  my_scoreboard sb;",
+            "  my_coverage   cov;",
+            "  uvm_tlm_fifo #(my_txn) sb_fifo;",
+            "  uvm_tlm_fifo #(my_txn) cov_fifo;",
+            "",
+            "  virtual function void build_phase(uvm_phase phase);",
+            "    super.build_phase(phase);",
+            "    mon      = my_monitor::type_id::create(\"mon\", this);",
+            "    sb       = my_scoreboard::type_id::create(\"sb\", this);",
+            "    cov      = my_coverage::type_id::create(\"cov\", this);",
+            "    sb_fifo  = new(\"sb_fifo\", this);",
+            "    cov_fifo = new(\"cov_fifo\", this);",
+            "  endfunction",
+            "",
+            "  virtual function void connect_phase(uvm_phase phase);",
+            "    mon.sb_put_port.connect(sb_fifo.put_export);",
+            "    mon.cov_put_port.connect(cov_fifo.put_export);",
+            "    sb.get_port.connect(sb_fifo.get_export);",
+            "    cov.get_port.connect(cov_fifo.get_export);",
+            "  endfunction",
+            "endclass"
+          ]
+        }
+      },
+
+      analysis_fifo: {
+        shortName: "Analysis FIFO",
+        fullName: "Analysis FIFO (1x analysis_port -> uvm_tlm_analysis_fifo -> get_port)",
+        cols: {
+          mon: [
+            "class my_monitor extends uvm_monitor;",
+            "  `uvm_component_utils(my_monitor)",
+            "  // Single 1-to-N broadcast analysis port",
+            "  uvm_analysis_port #(my_txn) ap;",
+            "",
+            "  function new(string name, uvm_component parent);",
+            "    super.new(name, parent);",
+            "    ap = new(\"ap\", this);",
+            "  endfunction",
+            "",
+            "  virtual task run_phase(uvm_phase phase);",
+            "    my_txn tr;",
+            "    forever begin",
+            "      sample_bus(tr);",
+            "      // Calls write() inside both Analysis FIFOs",
+            "      ap.write(tr);",
+            "    end",
+            "  endtask",
+            "endclass"
+          ],
+          sb: [
+            "class my_scoreboard extends uvm_scoreboard;",
+            "  `uvm_component_utils(my_scoreboard)",
+            "  uvm_blocking_get_port #(my_txn) get_port;",
+            "",
+            "  function new(string name, uvm_component parent);",
+            "    super.new(name, parent);",
+            "  endfunction",
+            "",
+            "  virtual function void build_phase(uvm_phase phase);",
+            "    super.build_phase(phase);",
+            "    get_port = new(\"get_port\", this);",
+            "  endfunction",
+            "",
+            "  // No write() needed! FIFO implements write() internally",
+            "  virtual task run_phase(uvm_phase phase);",
+            "    my_txn tr;",
+            "    forever begin",
+            "      get_port.get(tr);",
+            "      check_transaction(tr);",
+            "    end",
+            "  endtask",
+            "endclass"
+          ],
+          cov: [
+            "class my_coverage extends uvm_component;",
+            "  `uvm_component_utils(my_coverage)",
+            "  uvm_blocking_get_port #(my_txn) get_port;",
+            "  my_txn tr;",
+            "",
+            "  covergroup cg_bus;",
+            "    cp_addr  : coverpoint tr.addr { bins low = {[0:127]}; bins high = {[128:255]}; }",
+            "    cp_wr_en : coverpoint tr.wr_en;",
+            "    cx_all   : cross cp_addr, cp_wr_en;",
+            "  endgroup",
+            "",
+            "  function new(string name, uvm_component parent);",
+            "    super.new(name, parent);",
+            "    cg_bus = new();",
+            "  endfunction",
+            "",
+            "  virtual function void build_phase(uvm_phase phase);",
+            "    super.build_phase(phase);",
+            "    get_port = new(\"get_port\", this);",
+            "  endfunction",
+            "",
+            "  // No write() needed! Pulls from FIFO at its own pace",
+            "  virtual task run_phase(uvm_phase phase);",
+            "    forever begin",
+            "      get_port.get(tr);",
+            "      cg_bus.sample();",
+            "    end",
+            "  endtask",
+            "endclass"
+          ],
+          env: [
+            "class my_env extends uvm_env;",
+            "  `uvm_component_utils(my_env)",
+            "  my_monitor    mon;",
+            "  my_scoreboard sb;",
+            "  my_coverage   cov;",
+            "  uvm_tlm_analysis_fifo #(my_txn) sb_fifo;",
+            "  uvm_tlm_analysis_fifo #(my_txn) cov_fifo;",
+            "",
+            "  virtual function void build_phase(uvm_phase phase);",
+            "    super.build_phase(phase);",
+            "    mon      = my_monitor::type_id::create(\"mon\", this);",
+            "    sb       = my_scoreboard::type_id::create(\"sb\", this);",
+            "    cov      = my_coverage::type_id::create(\"cov\", this);",
+            "    sb_fifo  = new(\"sb_fifo\", this);",
+            "    cov_fifo = new(\"cov_fifo\", this);",
+            "  endfunction",
+            "",
+            "  virtual function void connect_phase(uvm_phase phase);",
+            "    mon.ap.connect(sb_fifo.analysis_export);",
+            "    mon.ap.connect(cov_fifo.analysis_export);",
+            "    sb.get_port.connect(sb_fifo.get_export);",
+            "    cov.get_port.connect(cov_fifo.get_export);",
+            "  endfunction",
+            "endclass"
+          ]
         }
       }
+    };
 
-      function setBadge(el, text, variant) {
-        el.textContent = text;
-        const base = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border transition-all ';
-        const styles = {
-          idle: 'bg-slate-800 text-slate-300 border-slate-700',
-          blocked: 'bg-rose-500/20 text-rose-300 border-rose-500/50',
-          granted: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50',
-          driving: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/50',
-          done: 'bg-purple-500/20 text-purple-300 border-purple-500/50'
-        };
-        el.className = base + (styles[variant] || styles.idle);
-      }
+    // =========================================================================
+    // COMPACT HORIZONTAL SVG TOPOLOGY DIAGRAMS
+    // =========================================================================
+    const TOPOLOGY_SVGS = {
+      pure_tlm: `
+        <svg viewBox="0 0 380 68" width="100%" height="56">
+          <rect x="4" y="8" width="96" height="52" rx="6" fill="#0f172a" stroke="#22d3ee" stroke-width="1.4"/>
+          <text x="52" y="25" text-anchor="middle" fill="#e2e8f0" font-size="9" font-weight="bold" font-family="sans-serif">my_monitor</text>
+          <text x="52" y="38" text-anchor="middle" fill="#94a3b8" font-size="7.5" font-family="monospace">try_put() x2</text>
+          <rect x="95" y="18" width="8" height="8" fill="#0284c7" stroke="#22d3ee" stroke-width="1.2"/>
+          <rect x="95" y="42" width="8" height="8" fill="#0284c7" stroke="#22d3ee" stroke-width="1.2"/>
 
-      function clearHighlights() {
-        document.querySelectorAll('.code-line').forEach(l => l.classList.remove('active-exec', 'active-blocked'));
-        ['cardSeq0', 'cardSeq1', 'cardSequencer', 'cardDriver', 'cardVif'].forEach(id => {
-          document.getElementById(id).classList.remove('glow-cyan', 'glow-violet', 'glow-amber', 'glow-emerald', 'glow-rose');
-        });
-        ['animPipeSeq0', 'animPipeSeq1', 'animPipeTlm', 'animPipeVif'].forEach(id => {
-          const p = document.getElementById(id);
-          p.setAttribute('class', 'pipe-overlay');
-          p.removeAttribute('marker-end');
-        });
-      }
+          <line x1="103" y1="22" x2="254" y2="18" stroke="#fb7185" stroke-width="1.6"/>
+          <line x1="103" y1="46" x2="254" y2="50" stroke="#fb7185" stroke-width="1.6"/>
+          <text x="178" y="14" text-anchor="middle" fill="#fda4af" font-size="7.5" font-family="monospace">1-to-1 try_put()</text>
 
-      function hl(id, type = 'exec') {
-        const el = document.getElementById(id);
-        if (el) el.classList.add(type === 'blocked' ? 'active-blocked' : 'active-exec');
-      }
+          <rect x="258" y="4" width="118" height="27" rx="5" fill="#0f172a" stroke="#c084fc" stroke-width="1.4"/>
+          <circle cx="258" cy="18" r="4.5" fill="#10b981"/>
+          <text x="318" y="21" text-anchor="middle" fill="#e2e8f0" font-size="8.5" font-weight="bold" font-family="sans-serif">Scoreboard (put_imp)</text>
 
-      function renderDots() {
-        const dots = document.getElementById('stepDots');
-        dots.innerHTML = '';
-        for (let i = 0; i < totalSteps; i++) {
-          const b = document.createElement('button');
-          b.title = `Step ${i + 1}`;
-          b.className = `h-2 rounded-full transition-all cursor-pointer ${
-            i === currentStep
-              ? 'w-6 bg-emerald-400 shadow-sm shadow-emerald-400/50'
-              : i < currentStep
-              ? 'w-2 bg-emerald-700 hover:bg-emerald-500'
-              : 'w-2 bg-slate-800 hover:bg-slate-600'
-          }`;
-          b.addEventListener('click', () => {
-            stopAutoPlay();
-            currentStep = i;
-            render();
-          });
-          dots.appendChild(b);
-        }
-      }
+          <rect x="258" y="36" width="118" height="27" rx="5" fill="#0f172a" stroke="#e879f9" stroke-width="1.4"/>
+          <circle cx="258" cy="50" r="4.5" fill="#10b981"/>
+          <text x="318" y="53" text-anchor="middle" fill="#e2e8f0" font-size="8.5" font-weight="bold" font-family="sans-serif">Coverage (put_imp)</text>
+        </svg>
+      `,
+      direct_analysis: `
+        <svg viewBox="0 0 380 68" width="100%" height="56">
+          <rect x="4" y="8" width="96" height="52" rx="6" fill="#0f172a" stroke="#10b981" stroke-width="1.4"/>
+          <text x="52" y="26" text-anchor="middle" fill="#e2e8f0" font-size="9" font-weight="bold" font-family="sans-serif">my_monitor</text>
+          <text x="52" y="39" text-anchor="middle" fill="#6ee7b7" font-size="7.5" font-family="monospace">ap.write(tr)</text>
+          <polygon points="100,29 106,34 100,39 94,34" fill="#10b981" stroke="#6ee7b7" stroke-width="1.2"/>
 
-      function renderQueue(items) {
-        const list = document.getElementById('arbQueueList');
-        const pill = document.getElementById('queueCountPill');
-        pill.textContent = items.length;
-        if (items.length === 0) {
-          list.innerHTML = `<div class="text-center text-[11px] font-mono text-slate-500 border border-dashed border-slate-800 rounded-lg py-3">No pending start_item()</div>`;
-          return;
-        }
-        list.innerHTML = items.map((it, idx) => {
-          const isCyan = it.name === 'seq_0';
-          return `
-            <div class="px-2.5 py-1.5 rounded-lg border flex items-center justify-between text-[11px] font-mono transition-all ${
-              it.granted
-                ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-200'
-                : 'bg-slate-900 border-slate-700/80 text-slate-300'
-            }">
-              <div class="flex items-center gap-1.5">
-                <span class="text-[10px] text-slate-500">#${idx + 1}</span>
-                <span class="w-2 h-2 rounded-full ${isCyan ? 'bg-cyan-400' : 'bg-purple-400'}"></span>
-                <span class="font-bold">${it.name}</span>
-                <span class="text-[10px] text-slate-400">(P${it.prio})</span>
-              </div>
-              <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${
-                it.granted ? 'bg-emerald-400 text-slate-950' : 'bg-rose-500/20 text-rose-300'
-              }">
-                ${it.granted ? 'GRANTED' : 'WAITING'}
-              </span>
-            </div>
-          `;
-        }).join('');
-      }
+          <line x1="106" y1="34" x2="254" y2="18" stroke="#10b981" stroke-width="1.6"/>
+          <line x1="106" y1="34" x2="254" y2="50" stroke="#10b981" stroke-width="1.6"/>
+          <text x="178" y="14" text-anchor="middle" fill="#6ee7b7" font-size="7.5" font-family="monospace">1-to-N 0-time write()</text>
 
-      function updatePins(active, addr = "8'h00", data = "32'h0", write = "1'b0") {
-        const status = document.getElementById('vifStatusPill');
-        const card = document.getElementById('cardVif');
-        const rows = ['rowPsel', 'rowPenable', 'rowPwrite', 'rowPaddr', 'rowPwdata'];
+          <rect x="258" y="4" width="118" height="27" rx="5" fill="#0f172a" stroke="#c084fc" stroke-width="1.4"/>
+          <circle cx="258" cy="18" r="4.5" fill="#10b981"/>
+          <text x="318" y="21" text-anchor="middle" fill="#e2e8f0" font-size="8.5" font-weight="bold" font-family="sans-serif">Scoreboard (write)</text>
 
-        if (active) {
-          status.textContent = 'DRIVING';
-          status.className = 'px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-mono text-[9px] font-bold pin-pulsing';
-          card.classList.add('glow-emerald');
-          rows.forEach(r => document.getElementById(r).classList.add('border-emerald-500/40'));
+          <rect x="258" y="36" width="118" height="27" rx="5" fill="#0f172a" stroke="#e879f9" stroke-width="1.4"/>
+          <circle cx="258" cy="50" r="4.5" fill="#10b981"/>
+          <text x="318" y="53" text-anchor="middle" fill="#e2e8f0" font-size="8.5" font-weight="bold" font-family="sans-serif">Coverage (subscriber)</text>
+        </svg>
+      `,
+      tlm_fifo: `
+        <svg viewBox="0 0 380 68" width="100%" height="56">
+          <rect x="4" y="8" width="82" height="52" rx="6" fill="#0f172a" stroke="#22d3ee" stroke-width="1.4"/>
+          <text x="45" y="26" text-anchor="middle" fill="#e2e8f0" font-size="8.5" font-weight="bold" font-family="sans-serif">Monitor</text>
+          <text x="45" y="38" text-anchor="middle" fill="#94a3b8" font-size="7" font-family="monospace">try_put() x2</text>
+          <rect x="81" y="19" width="7" height="7" fill="#0284c7" stroke="#22d3ee"/>
+          <rect x="81" y="42" width="7" height="7" fill="#0284c7" stroke="#22d3ee"/>
 
-          document.getElementById('valPsel').textContent = "1'b1";
-          document.getElementById('valPsel').className = 'text-emerald-300 font-bold';
-          document.getElementById('wavePsel').setAttribute('d', 'M 0 11 L 15 11 L 15 3 L 85 3 L 85 11 L 100 11');
-          document.getElementById('wavePsel').setAttribute('stroke', '#10b981');
+          <line x1="88" y1="22" x2="136" y2="18" stroke="#f59e0b" stroke-width="1.5"/>
+          <line x1="88" y1="45" x2="136" y2="50" stroke="#f59e0b" stroke-width="1.5"/>
 
-          document.getElementById('valPenable').textContent = "1'b1";
-          document.getElementById('valPenable').className = 'text-emerald-300 font-bold';
-          document.getElementById('wavePenable').setAttribute('d', 'M 0 11 L 45 11 L 45 3 L 85 3 L 85 11 L 100 11');
-          document.getElementById('wavePenable').setAttribute('stroke', '#38bdf8');
+          <rect x="140" y="5" width="90" height="25" rx="5" fill="#1e1b4b" stroke="#f59e0b" stroke-width="1.4"/>
+          <circle cx="140" cy="18" r="4" fill="#0f172a" stroke="#f59e0b"/>
+          <circle cx="230" cy="18" r="4" fill="#0f172a" stroke="#f59e0b"/>
+          <text x="185" y="21" text-anchor="middle" fill="#fde68a" font-size="8" font-weight="bold" font-family="monospace">sb_tlm_fifo</text>
 
-          document.getElementById('valPwrite').textContent = write;
-          document.getElementById('valPwrite').className = 'text-amber-300 font-bold';
-          document.getElementById('wavePwrite').setAttribute('d', 'M 0 11 L 15 11 L 15 3 L 85 3 L 85 11 L 100 11');
-          document.getElementById('wavePwrite').setAttribute('stroke', '#f59e0b');
+          <rect x="140" y="37" width="90" height="25" rx="5" fill="#1e1b4b" stroke="#f59e0b" stroke-width="1.4"/>
+          <circle cx="140" cy="50" r="4" fill="#0f172a" stroke="#f59e0b"/>
+          <circle cx="230" cy="50" r="4" fill="#0f172a" stroke="#f59e0b"/>
+          <text x="185" y="53" text-anchor="middle" fill="#fde68a" font-size="8" font-weight="bold" font-family="monospace">cov_tlm_fifo</text>
 
-          document.getElementById('valPaddr').textContent = addr;
-          document.getElementById('valPaddr').className = 'text-cyan-300 font-bold';
-          document.getElementById('valPwdata').textContent = data;
-          document.getElementById('valPwdata').className = 'text-purple-300 font-bold';
-        } else {
-          status.textContent = 'IDLE';
-          status.className = 'px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-mono text-[9px] font-bold';
-          rows.forEach(r => document.getElementById(r).classList.remove('border-emerald-500/40'));
+          <line x1="234" y1="18" x2="274" y2="18" stroke="#22d3ee" stroke-width="1.5"/>
+          <line x1="234" y1="50" x2="274" y2="50" stroke="#22d3ee" stroke-width="1.5"/>
 
-          ['valPsel', 'valPenable', 'valPwrite'].forEach(id => {
-            const el = document.getElementById(id);
-            el.textContent = "1'b0";
-            el.className = 'text-slate-400 font-bold';
-          });
-          ['wavePsel', 'wavePenable', 'wavePwrite'].forEach(id => {
-            const w = document.getElementById(id);
-            w.setAttribute('d', 'M 0 11 L 100 11');
-            w.setAttribute('stroke', '#475569');
-          });
-          document.getElementById('valPaddr').textContent = "8'h00";
-          document.getElementById('valPaddr').className = 'text-slate-400 font-bold';
-          document.getElementById('valPwdata').textContent = "32'h0";
-          document.getElementById('valPwdata').className = 'text-slate-400 font-bold';
-        }
-      }
+          <rect x="278" y="5" width="98" height="25" rx="5" fill="#0f172a" stroke="#c084fc" stroke-width="1.4"/>
+          <rect x="274" y="14" width="7" height="7" fill="#0284c7" stroke="#22d3ee"/>
+          <text x="328" y="21" text-anchor="middle" fill="#e2e8f0" font-size="8" font-weight="bold" font-family="sans-serif">SB (get_port)</text>
 
-      function render() {
-        updateSvgConnectors();
-        clearHighlights();
-        renderDots();
+          <rect x="278" y="37" width="98" height="25" rx="5" fill="#0f172a" stroke="#e879f9" stroke-width="1.4"/>
+          <rect x="274" y="46" width="7" height="7" fill="#0284c7" stroke="#22d3ee"/>
+          <text x="328" y="53" text-anchor="middle" fill="#e2e8f0" font-size="8" font-weight="bold" font-family="sans-serif">Cov (get_port)</text>
+        </svg>
+      `,
+      analysis_fifo: `
+        <svg viewBox="0 0 380 68" width="100%" height="56">
+          <rect x="4" y="8" width="82" height="52" rx="6" fill="#0f172a" stroke="#10b981" stroke-width="1.4"/>
+          <text x="45" y="26" text-anchor="middle" fill="#e2e8f0" font-size="8.5" font-weight="bold" font-family="sans-serif">Monitor</text>
+          <text x="45" y="38" text-anchor="middle" fill="#6ee7b7" font-size="7" font-family="monospace">ap.write(tr)</text>
+          <polygon points="86,29 91,34 86,39 81,34" fill="#10b981" stroke="#6ee7b7" stroke-width="1.2"/>
 
-        const order = getArbitrationOrder();
-        const seqMeta = {
-          seq_0: { name: 'seq_0', req: 'req_0', prio: 100, addr: "8'h10", data: "32'hA501", wr: "1'b1", prefix: 's0', color: 'cyan', card: 'cardSeq0', pipe: 'animPipeSeq0', badge: 'badgeSeq0' },
-          seq_1: { name: 'seq_1', req: 'req_1', prio: 200, addr: "8'hFF", data: "32'hBEEF", wr: "1'b1", prefix: 's1', color: 'violet', card: 'cardSeq1', pipe: 'animPipeSeq1', badge: 'badgeSeq1' }
-        };
+          <line x1="91" y1="34" x2="136" y2="18" stroke="#10b981" stroke-width="1.5"/>
+          <line x1="91" y1="34" x2="136" y2="50" stroke="#10b981" stroke-width="1.5"/>
 
-        const first = seqMeta[order.first];
-        const second = seqMeta[order.second];
+          <rect x="140" y="5" width="90" height="25" rx="5" fill="#064e3b" fill-opacity="0.55" stroke="#10b981" stroke-width="1.4"/>
+          <circle cx="140" cy="18" r="4" fill="#0f172a" stroke="#10b981"/>
+          <circle cx="230" cy="18" r="4" fill="#0f172a" stroke="#f59e0b"/>
+          <text x="185" y="21" text-anchor="middle" fill="#a7f3d0" font-size="7.5" font-weight="bold" font-family="monospace">sb_ana_fifo</text>
 
-        // Update Top Bar & Sequencer Policy
-        document.getElementById('stepIndicator').textContent = `Step ${currentStep + 1} / ${totalSteps}`;
-        document.getElementById('seqrPolicyBadge').textContent = order.shortName;
-        btnPrev.disabled = currentStep === 0;
-        btnNext.disabled = currentStep === totalSteps - 1;
+          <rect x="140" y="37" width="90" height="25" rx="5" fill="#064e3b" fill-opacity="0.55" stroke="#10b981" stroke-width="1.4"/>
+          <circle cx="140" cy="50" r="4" fill="#0f172a" stroke="#10b981"/>
+          <circle cx="230" cy="50" r="4" fill="#0f172a" stroke="#f59e0b"/>
+          <text x="185" y="53" text-anchor="middle" fill="#a7f3d0" font-size="7.5" font-weight="bold" font-family="monospace">cov_ana_fifo</text>
 
-        const bannerTag = document.getElementById('bannerTag');
-        const narrative = document.getElementById('narrativeText');
-        const simTime = document.getElementById('simTimeVal');
-        const lockBadge = document.getElementById('seqrLockBadge');
-        const drvSlot = document.getElementById('drvReqSlot');
-        const badgeDrv = document.getElementById('badgeDriver');
+          <line x1="234" y1="18" x2="274" y2="18" stroke="#22d3ee" stroke-width="1.5"/>
+          <line x1="234" y1="50" x2="274" y2="50" stroke="#22d3ee" stroke-width="1.5"/>
 
-        // Default Payloads
-        let p0Text = 'addr: -- | data: -- | wr: -';
-        let p1Text = 'addr: -- | data: -- | wr: -';
-        let pinsActive = false;
-        let activePinMeta = first;
+          <rect x="278" y="5" width="98" height="25" rx="5" fill="#0f172a" stroke="#c084fc" stroke-width="1.4"/>
+          <rect x="274" y="14" width="7" height="7" fill="#0284c7" stroke="#22d3ee"/>
+          <text x="328" y="21" text-anchor="middle" fill="#e2e8f0" font-size="8" font-weight="bold" font-family="sans-serif">SB (get_port)</text>
 
-        switch (currentStep) {
-          case 0: // Step 1/11: Fork sequences & create items
-            simTime.textContent = '0 ns';
-            bannerTag.textContent = 'STEP 1 • FORK';
-            narrative.innerHTML = `Testbench forks <strong class="text-cyan-300">seq_0</strong> (Prio 100) and <strong class="text-purple-300">seq_1</strong> (Prio 200) concurrently; both create their transaction handles (<code class="text-slate-200">req_0</code>, <code class="text-slate-200">req_1</code>).`;
-            setBadge(document.getElementById('badgeSeq0'), 'CREATED', 'granted');
-            setBadge(document.getElementById('badgeSeq1'), 'CREATED', 'granted');
-            setBadge(badgeDrv, 'RUN_PHASE', 'granted');
-            lockBadge.textContent = 'NONE';
-            drvSlot.textContent = 'null';
-            hl('s0_l1', 'exec');
-            hl('s1_l1', 'exec');
-            hl('d_l1', 'exec');
-            renderQueue([]);
-            positionPacket(false);
-            break;
+          <rect x="278" y="37" width="98" height="25" rx="5" fill="#0f172a" stroke="#e879f9" stroke-width="1.4"/>
+          <rect x="274" y="46" width="7" height="7" fill="#0284c7" stroke="#22d3ee"/>
+          <text x="328" y="53" text-anchor="middle" fill="#e2e8f0" font-size="8" font-weight="bold" font-family="sans-serif">Cov (get_port)</text>
+        </svg>
+      `
+    };
 
-          case 1: // Step 2/11: Driver calls get_next_item(req)
-            simTime.textContent = '0 ns';
-            bannerTag.textContent = 'STEP 2 • PULL';
-            narrative.innerHTML = `<strong class="text-emerald-300">uvm_driver</strong> calls <code class="text-emerald-300">seq_item_port.get_next_item(req)</code> and <strong>blocks</strong>, waiting for the Sequencer to deliver an item.`;
-            setBadge(document.getElementById('badgeSeq0'), 'RUNNING', 'idle');
-            setBadge(document.getElementById('badgeSeq1'), 'RUNNING', 'idle');
-            setBadge(badgeDrv, 'BLOCKED: get_next_item', 'blocked');
-            document.getElementById('cardDriver').classList.add('glow-rose');
-            document.getElementById('animPipeTlm').setAttribute('class', 'pipe-overlay pipe-ack');
-            lockBadge.textContent = 'NONE';
-            drvSlot.textContent = 'waiting...';
-            hl('d_l2', 'blocked');
-            renderQueue([]);
-            positionPacket(false);
-            break;
-
-          case 2: // Step 3/11: Both sequences call start_item(req)
-            simTime.textContent = '0 ns';
-            bannerTag.textContent = 'STEP 3 • REQUEST';
-            narrative.innerHTML = `Both <strong class="text-cyan-300">seq_0</strong> and <strong class="text-purple-300">seq_1</strong> call <code class="text-amber-300">start_item(req)</code> and block in <strong class="text-amber-300">m_seqr</strong>'s arbitration queue.`;
-            setBadge(document.getElementById('badgeSeq0'), 'BLOCKED: start_item', 'blocked');
-            setBadge(document.getElementById('badgeSeq1'), 'BLOCKED: start_item', 'blocked');
-            setBadge(badgeDrv, 'BLOCKED: get_next_item', 'blocked');
-            document.getElementById('cardSeq0').classList.add('glow-rose');
-            document.getElementById('cardSeq1').classList.add('glow-rose');
-            document.getElementById('cardSequencer').classList.add('glow-amber');
-            document.getElementById('animPipeSeq0').setAttribute('class', 'pipe-overlay pipe-req');
-            document.getElementById('animPipeSeq1').setAttribute('class', 'pipe-overlay pipe-req');
-            lockBadge.textContent = 'ARBITRATING';
-            drvSlot.textContent = 'waiting...';
-            hl('s0_l2', 'blocked');
-            hl('s1_l2', 'blocked');
-            hl('d_l2', 'blocked');
-            renderQueue([
-              { name: 'seq_0', prio: 100, granted: false },
-              { name: 'seq_1', prio: 200, granted: false }
-            ]);
-            positionPacket(false);
-            break;
-
-          case 3: // Step 4/11: Sequencer arbitrates & grants winner
-            simTime.textContent = '0 ns';
-            bannerTag.textContent = 'STEP 4 • GRANT';
-            narrative.innerHTML = `Under <strong class="text-amber-300">${arbModeSelect.value}</strong> (${order.reason}), Sequencer grants lock to <strong class="text-emerald-300">${first.name}</strong>! <strong class="text-rose-300">${second.name}</strong> stays blocked.`;
-            setBadge(document.getElementById(first.badge), 'GRANTED / RANDOMIZING', 'granted');
-            setBadge(document.getElementById(second.badge), 'BLOCKED: start_item', 'blocked');
-            setBadge(badgeDrv, 'BLOCKED: get_next_item', 'blocked');
-            document.getElementById(first.card).classList.add(first.color === 'cyan' ? 'glow-cyan' : 'glow-violet');
-            document.getElementById('cardSequencer').classList.add('glow-amber');
-            document.getElementById(first.pipe).setAttribute('class', `pipe-overlay pipe-fwd-${first.color}`);
-            lockBadge.textContent = first.name;
-            drvSlot.textContent = 'waiting...';
-            hl(`${first.prefix}_l2`, 'exec');
-            hl(`${second.prefix}_l2`, 'blocked');
-            hl('d_l2', 'blocked');
-            renderQueue([
-              { name: first.name, prio: first.prio, granted: true },
-              { name: second.name, prio: second.prio, granted: false }
-            ]);
-            positionPacket(true, 'sequencer', `${first.name} GRANTED`, 'amber');
-            break;
-
-          case 4: // Step 5/11: Winner performs late randomization
-            simTime.textContent = '0 ns';
-            bannerTag.textContent = 'STEP 5 • RANDOMIZE';
-            narrative.innerHTML = `<strong class="text-emerald-300">${first.name}</strong> executes late <code class="text-emerald-300">${first.req}.randomize()</code> after grant, binding <code class="text-slate-200">addr=${first.addr}, data=${first.data}</code>.`;
-            if (first.name === 'seq_0') p0Text = `addr: 8'h10 | data: 32'hA501 | wr: 1`;
-            else p1Text = `addr: 8'hFF | data: 32'hBEEF | wr: 1`;
-            setBadge(document.getElementById(first.badge), 'GRANTED / RANDOMIZING', 'granted');
-            setBadge(document.getElementById(second.badge), 'BLOCKED: start_item', 'blocked');
-            setBadge(badgeDrv, 'BLOCKED: get_next_item', 'blocked');
-            document.getElementById(first.card).classList.add(first.color === 'cyan' ? 'glow-cyan' : 'glow-violet');
-            lockBadge.textContent = first.name;
-            drvSlot.textContent = 'waiting...';
-            hl(`${first.prefix}_l3`, 'exec');
-            hl(`${second.prefix}_l2`, 'blocked');
-            hl('d_l2', 'blocked');
-            renderQueue([
-              { name: first.name, prio: first.prio, granted: true },
-              { name: second.name, prio: second.prio, granted: false }
-            ]);
-            positionPacket(true, first.name, first.req, first.color);
-            break;
-
-          case 5: // Step 6/11: Winner calls finish_item(req) -> TLM pipe to Driver
-            simTime.textContent = '0 ns';
-            bannerTag.textContent = 'STEP 6 • TLM SEND';
-            narrative.innerHTML = `<strong class="text-emerald-300">${first.name}</strong> calls <code class="text-rose-300">finish_item(${first.req})</code> & blocks; <code class="text-cyan-300">${first.req}</code> flies across <code class="text-amber-300">seq_item_export</code> ↔ <code class="text-emerald-300">seq_item_port</code> into Driver!`;
-            if (first.name === 'seq_0') p0Text = `addr: 8'h10 | data: 32'hA501 | wr: 1`;
-            else p1Text = `addr: 8'hFF | data: 32'hBEEF | wr: 1`;
-            setBadge(document.getElementById(first.badge), 'BLOCKED: finish_item', 'blocked');
-            setBadge(document.getElementById(second.badge), 'BLOCKED: start_item', 'blocked');
-            setBadge(badgeDrv, 'ITEM RECEIVED', 'driving');
-            document.getElementById('cardDriver').classList.add('glow-emerald');
-            document.getElementById(first.pipe).setAttribute('class', `pipe-overlay pipe-fwd-${first.color}`);
-            document.getElementById('animPipeTlm').setAttribute('class', `pipe-overlay pipe-fwd-${first.color}`);
-            lockBadge.textContent = first.name;
-            drvSlot.textContent = `${first.req} (${first.addr})`;
-            hl(`${first.prefix}_l4`, 'blocked');
-            hl(`${second.prefix}_l2`, 'blocked');
-            hl('d_l2', 'exec');
-            renderQueue([
-              { name: first.name, prio: first.prio, granted: true },
-              { name: second.name, prio: second.prio, granted: false }
-            ]);
-            positionPacket(true, 'driver', first.req, first.color);
-            break;
-
-          case 6: // Step 7/11: Driver toggles virtual interface pins
-            simTime.textContent = '10 ns';
-            bannerTag.textContent = 'STEP 7 • DRIVE VIF';
-            narrative.innerHTML = `Driver executes <code class="text-emerald-300">drive_vif(${first.req})</code>, wiggling <code class="text-emerald-300">PSEL</code>, <code class="text-emerald-300">PENABLE</code>, <code class="text-cyan-300">PADDR=${first.addr}</code>, and <code class="text-purple-300">PWDATA=${first.data}</code> on the DUT bus.`;
-            if (first.name === 'seq_0') p0Text = `addr: 8'h10 | data: 32'hA501 | wr: 1`;
-            else p1Text = `addr: 8'hFF | data: 32'hBEEF | wr: 1`;
-            pinsActive = true;
-            activePinMeta = first;
-            setBadge(document.getElementById(first.badge), 'BLOCKED: finish_item', 'blocked');
-            setBadge(document.getElementById(second.badge), 'BLOCKED: start_item', 'blocked');
-            setBadge(badgeDrv, 'DRIVING VIF PINS', 'driving');
-            document.getElementById('cardDriver').classList.add('glow-emerald');
-            document.getElementById('animPipeVif').setAttribute('class', 'pipe-overlay pipe-fwd-emerald');
-            lockBadge.textContent = first.name;
-            drvSlot.textContent = `${first.req} (${first.addr})`;
-            hl(`${first.prefix}_l4`, 'blocked');
-            hl(`${second.prefix}_l2`, 'blocked');
-            hl('d_l3', 'exec');
-            renderQueue([
-              { name: first.name, prio: first.prio, granted: true },
-              { name: second.name, prio: second.prio, granted: false }
-            ]);
-            positionPacket(true, 'vif', `${first.addr} → DUT`, 'emerald');
-            break;
-
-          case 7: // Step 8/11: Driver calls item_done() -> unblocks first sequence
-            simTime.textContent = '20 ns';
-            bannerTag.textContent = 'STEP 8 • ITEM_DONE';
-            narrative.innerHTML = `Driver calls <code class="text-emerald-300">item_done()</code>, sending handshake ACK back through Sequencer to unblock <strong class="text-purple-300">${first.name}</strong>'s <code class="text-purple-300">finish_item()</code> and release the lock!`;
-            if (first.name === 'seq_0') p0Text = `addr: 8'h10 | data: 32'hA501 | wr: 1 ✓`;
-            else p1Text = `addr: 8'hFF | data: 32'hBEEF | wr: 1 ✓`;
-            setBadge(document.getElementById(first.badge), 'DONE', 'done');
-            setBadge(document.getElementById(second.badge), 'BLOCKED: start_item', 'blocked');
-            setBadge(badgeDrv, 'CALLING item_done()', 'driving');
-            document.getElementById('animPipeTlm').setAttribute('class', 'pipe-overlay pipe-ack');
-            document.getElementById(first.pipe).setAttribute('class', 'pipe-overlay pipe-ack');
-            lockBadge.textContent = 'RELEASED';
-            drvSlot.textContent = 'item_done()';
-            hl(`${first.prefix}_l5`, 'exec');
-            hl(`${second.prefix}_l2`, 'blocked');
-            hl('d_l4', 'exec');
-            renderQueue([
-              { name: second.name, prio: second.prio, granted: false }
-            ]);
-            positionPacket(true, 'tlmMid', 'item_done() ACK', 'amber');
-            break;
-
-          case 8: // Step 9/11: Sequencer grants waiting second sequence
-            simTime.textContent = '20 ns';
-            bannerTag.textContent = 'STEP 9 • NEXT GRANT';
-            narrative.innerHTML = `Driver loops back to <code class="text-rose-300">get_next_item(req)</code>; Sequencer immediately grants the lock to waiting <strong class="text-emerald-300">${second.name}</strong> and unblocks its <code class="text-emerald-300">start_item()</code>!`;
-            if (first.name === 'seq_0') p0Text = `addr: 8'h10 | data: 32'hA501 | wr: 1 ✓`;
-            else p1Text = `addr: 8'hFF | data: 32'hBEEF | wr: 1 ✓`;
-            setBadge(document.getElementById(first.badge), 'DONE', 'done');
-            setBadge(document.getElementById(second.badge), 'GRANTED / RANDOMIZING', 'granted');
-            setBadge(badgeDrv, 'BLOCKED: get_next_item', 'blocked');
-            document.getElementById(second.card).classList.add(second.color === 'cyan' ? 'glow-cyan' : 'glow-violet');
-            document.getElementById('cardSequencer').classList.add('glow-amber');
-            document.getElementById(second.pipe).setAttribute('class', `pipe-overlay pipe-fwd-${second.color}`);
-            lockBadge.textContent = second.name;
-            drvSlot.textContent = 'waiting...';
-            hl(`${second.prefix}_l2`, 'exec');
-            hl('d_l2', 'blocked');
-            renderQueue([
-              { name: second.name, prio: second.prio, granted: true }
-            ]);
-            positionPacket(true, 'sequencer', `${second.name} GRANTED`, 'amber');
-            break;
-
-          case 9: // Step 10/11: Second sequence randomizes & sends via finish_item
-            simTime.textContent = '20 ns';
-            bannerTag.textContent = 'STEP 10 • 2ND SEND';
-            narrative.innerHTML = `<strong class="text-emerald-300">${second.name}</strong> randomizes <code class="text-cyan-300">${second.req}</code> (<code class="text-slate-200">${second.addr}</code>) and sends it via <code class="text-rose-300">finish_item(${second.req})</code> to the Driver.`;
-            p0Text = `addr: 8'h10 | data: 32'hA501 | wr: 1${first.name === 'seq_0' ? ' ✓' : ''}`;
-            p1Text = `addr: 8'hFF | data: 32'hBEEF | wr: 1${first.name === 'seq_1' ? ' ✓' : ''}`;
-            setBadge(document.getElementById(first.badge), 'DONE', 'done');
-            setBadge(document.getElementById(second.badge), 'BLOCKED: finish_item', 'blocked');
-            setBadge(badgeDrv, 'ITEM RECEIVED', 'driving');
-            document.getElementById('cardDriver').classList.add('glow-emerald');
-            document.getElementById(second.pipe).setAttribute('class', `pipe-overlay pipe-fwd-${second.color}`);
-            document.getElementById('animPipeTlm').setAttribute('class', `pipe-overlay pipe-fwd-${second.color}`);
-            lockBadge.textContent = second.name;
-            drvSlot.textContent = `${second.req} (${second.addr})`;
-            hl(`${second.prefix}_l3`, 'exec');
-            hl(`${second.prefix}_l4`, 'blocked');
-            hl('d_l2', 'exec');
-            renderQueue([
-              { name: second.name, prio: second.prio, granted: true }
-            ]);
-            positionPacket(true, 'driver', second.req, second.color);
-            break;
-
-          case 10: // Step 11/11: Driver drives second transaction & calls item_done()
-            simTime.textContent = '40 ns';
-            bannerTag.textContent = 'STEP 11 • COMPLETE';
-            narrative.innerHTML = `Driver drives <code class="text-emerald-300">${second.req}</code> (<code class="text-slate-200">${second.addr}</code>) onto <code class="text-emerald-300">vif</code> and calls <code class="text-emerald-300">item_done()</code> — both sequences complete cleanly!`;
-            p0Text = `addr: 8'h10 | data: 32'hA501 | wr: 1 ✓`;
-            p1Text = `addr: 8'hFF | data: 32'hBEEF | wr: 1 ✓`;
-            pinsActive = true;
-            activePinMeta = second;
-            setBadge(document.getElementById('badgeSeq0'), 'DONE', 'done');
-            setBadge(document.getElementById('badgeSeq1'), 'DONE', 'done');
-            setBadge(badgeDrv, 'item_done() • ALL DONE', 'driving');
-            document.getElementById('animPipeVif').setAttribute('class', 'pipe-overlay pipe-fwd-emerald');
-            document.getElementById('animPipeTlm').setAttribute('class', 'pipe-overlay pipe-ack');
-            lockBadge.textContent = 'NONE (DONE)';
-            drvSlot.textContent = `${second.req} → done`;
-            hl('s0_l5', 'exec');
-            hl('s1_l5', 'exec');
-            hl('d_l3', 'exec');
-            hl('d_l4', 'exec');
-            renderQueue([]);
-            positionPacket(true, 'vif', `${second.addr} → DUT ✓`, 'emerald');
-            break;
-        }
-
-        document.getElementById('payloadSeq0').textContent = p0Text;
-        document.getElementById('payloadSeq1').textContent = p1Text;
-        updatePins(pinsActive, activePinMeta.addr, activePinMeta.data, activePinMeta.wr);
-      }
-
-      // Auto-Play Controls
-      function stopAutoPlay() {
-        if (autoPlayTimer) {
-          clearInterval(autoPlayTimer);
-          autoPlayTimer = null;
-        }
-        autoIcon.textContent = '▶';
-        autoText.textContent = 'Auto Play';
-      }
-
-      function toggleAutoPlay() {
-        if (autoPlayTimer) {
-          stopAutoPlay();
-        } else {
-          if (currentStep >= totalSteps - 1) currentStep = 0;
-          autoIcon.textContent = '⏸';
-          autoText.textContent = 'Pause';
-          render();
-          autoPlayTimer = setInterval(() => {
-            if (currentStep < totalSteps - 1) {
-              currentStep++;
-              render();
-            } else {
-              stopAutoPlay();
+    // =========================================================================
+    // 4 TABS WITH 2 SUB-SWITCHES EACH + LINE-LEVEL DIFF HIGHLIGHT MAPS
+    // =========================================================================
+    const TABS_CONFIG = [
+      {
+        id: 0,
+        badge: "1-to-1 vs 1-to-Many",
+        summary: "Pure TLM needs 2 separate 1-to-1 put_ports in Monitor & put_imp in receivers; Analysis (imp) broadcasts via 1 ap.write(tr) to 0-time write() functions.",
+        options: [
+          {
+            key: "pure_tlm",
+            label: "Pure TLM",
+            dotColor: "#fb7185",
+            highlights: {
+              mon: { mod: [4, 5, 9, 10, 18, 19] },
+              sb:  { mod: [3, 11, 15, 18] },
+              cov: { mod: [1, 3, 19, 22, 25] },
+              env: { mod: [20, 21] }
             }
-          }, 2100);
-        }
+          },
+          {
+            key: "direct_analysis",
+            label: "Analysis (imp)",
+            dotColor: "#10b981",
+            highlights: {
+              mon: { sim: [4, 8, 16] },
+              sb:  { mod: [3, 11, 15, 18] },
+              cov: { mod: [1, 3, 18, 21] },
+              env: { mod: [20, 21] }
+            }
+          }
+        ]
+      },
+      {
+        id: 1,
+        badge: "Sync Push -> Buffered FIFO",
+        summary: "Adding uvm_tlm_fifo decouples receiver timing: Monitor stays unchanged, while Scoreboard & Coverage switch from put_imp to active get_port.get(tr) loops.",
+        options: [
+          {
+            key: "pure_tlm",
+            label: "Pure TLM",
+            dotColor: "#fb7185",
+            highlights: {
+              mon: {},
+              sb:  { mod: [3, 11, 15, 18] },
+              cov: { mod: [3, 19, 22, 25] },
+              env: { mod: [20, 21] }
+            }
+          },
+          {
+            key: "tlm_fifo",
+            label: "TLM FIFO",
+            dotColor: "#f59e0b",
+            highlights: {
+              mon: {},
+              sb:  { mod: [3, 11, 15, 21], add: [16, 17, 18, 20] },
+              cov: { mod: [3, 19, 22, 27], add: [23, 24, 26] },
+              env: { add: [6, 7, 14, 15, 21, 22], mod: [19, 20] }
+            }
+          }
+        ]
+      },
+      {
+        id: 2,
+        badge: "2 Put Ports -> 1 Analysis Port",
+        summary: "Upgrading uvm_tlm_fifo to uvm_tlm_analysis_fifo simplifies Monitor to a single ap.write(tr) broadcast while Scoreboard & Coverage stay 100% identical.",
+        options: [
+          {
+            key: "tlm_fifo",
+            label: "TLM FIFO",
+            dotColor: "#f59e0b",
+            highlights: {
+              mon: { mod: [4, 5, 9, 10, 18, 19] },
+              sb:  {},
+              cov: {},
+              env: { mod: [6, 7, 19, 20] }
+            }
+          },
+          {
+            key: "analysis_fifo",
+            label: "Analysis FIFO",
+            dotColor: "#c084fc",
+            highlights: {
+              mon: { sim: [4, 8, 16] },
+              sb:  {},
+              cov: {},
+              env: { mod: [6, 7, 19, 20] }
+            }
+          }
+        ]
+      },
+      {
+        id: 3,
+        badge: "Your write() -> FIFO's write()",
+        summary: "Monitor is identical in both! Direct Analysis requires YOU to define function void write(tr); Analysis FIFO uses UVM's built-in write() so you pull via get().",
+        options: [
+          {
+            key: "direct_analysis",
+            label: "Analysis (imp)",
+            dotColor: "#22d3ee",
+            highlights: {
+              mon: {},
+              sb:  { mod: [3, 11, 15, 18] },
+              cov: { mod: [1, 3, 18, 21] },
+              env: { mod: [20, 21] }
+            }
+          },
+          {
+            key: "analysis_fifo",
+            label: "Analysis FIFO",
+            dotColor: "#10b981",
+            highlights: {
+              mon: {},
+              sb:  { mod: [3, 11, 15, 21], add: [16, 17, 18, 20] },
+              cov: { mod: [1, 3, 23, 27], add: [17, 18, 19, 20, 24, 26] },
+              env: { add: [6, 7, 14, 15, 21, 22], mod: [19, 20] }
+            }
+          }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // STATE & SINGLE-PASS TOKENIZER (ZERO HTML LEAKAGE)
+    // =========================================================================
+    let activeTabIndex = 0;
+    let activeSubIndex = 1;
+    let showDiffHighlights = true;
+
+    function renderTokenizedLine(codeElement, rawText) {
+      if (!rawText || rawText.trim() === '') {
+        codeElement.textContent = ' ';
+        return;
       }
 
-      // Event Bindings
-      btnNext.addEventListener('click', () => {
-        stopAutoPlay();
-        if (currentStep < totalSteps - 1) { currentStep++; render(); }
-      });
+      const tokenRegex =
+        /(\/\/.*$)|("(?:\\.|[^"\\])*")|(`uvm_[a-zA-Z0-9_]+)|\b(uvm_monitor|uvm_scoreboard|uvm_component|uvm_subscriber|uvm_env|uvm_phase|uvm_nonblocking_put_port|uvm_nonblocking_put_imp|uvm_blocking_get_port|uvm_tlm_fifo|uvm_tlm_analysis_fifo|uvm_analysis_port|uvm_analysis_imp|my_txn|my_monitor|my_scoreboard|my_coverage|my_env)\b|\b(class|extends|endclass|function|endfunction|task|endtask|virtual|void|bit|string|forever|begin|end|new|super|this|return|covergroup|endgroup|coverpoint|bins|cross)\b/g;
 
-      btnPrev.addEventListener('click', () => {
-        stopAutoPlay();
-        if (currentStep > 0) { currentStep--; render(); }
-      });
+      let lastIdx = 0;
+      let match;
 
-      btnAuto.addEventListener('click', toggleAutoPlay);
-
-      btnReset.addEventListener('click', () => {
-        stopAutoPlay();
-        randomFirstWinner = Math.random() < 0.5 ? 'seq_0' : 'seq_1';
-        currentStep = 0;
-        render();
-      });
-
-      arbModeSelect.addEventListener('change', () => {
-        if (arbModeSelect.value === 'UVM_SEQ_ARB_RANDOM') {
-          randomFirstWinner = Math.random() < 0.5 ? 'seq_0' : 'seq_1';
+      while ((match = tokenRegex.exec(rawText)) !== null) {
+        if (match.index > lastIdx) {
+          codeElement.appendChild(document.createTextNode(rawText.slice(lastIdx, match.index)));
         }
-        render();
-      });
 
-      // Keyboard Shortcuts: Right Arrow / Space -> Next Step, Left Arrow -> Prev Step
-      document.addEventListener('keydown', (e) => {
-        if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
-        if (e.key === 'ArrowRight' || e.key === ' ') {
-          e.preventDefault();
-          stopAutoPlay();
-          if (currentStep < totalSteps - 1) { currentStep++; render(); }
-        } else if (e.key === 'ArrowLeft') {
-          e.preventDefault();
-          stopAutoPlay();
-          if (currentStep > 0) { currentStep--; render(); }
+        const [full, comment, strLit, macro, uvmType, keyword] = match;
+        const span = document.createElement('span');
+        span.textContent = full;
+
+        if (comment !== undefined) {
+          span.className = 'tok-comment';
+        } else if (strLit !== undefined) {
+          span.className = 'tok-string';
+        } else if (macro !== undefined) {
+          span.className = 'tok-macro';
+        } else if (uvmType !== undefined) {
+          span.className = 'tok-type';
+        } else if (keyword !== undefined) {
+          span.className = 'tok-kw';
         }
+
+        codeElement.appendChild(span);
+        lastIdx = tokenRegex.lastIndex;
+      }
+
+      if (lastIdx < rawText.length) {
+        codeElement.appendChild(document.createTextNode(rawText.slice(lastIdx)));
+      }
+    }
+
+    function getLineDiffStatus(highlightMap, colKey, lineNumber1Based) {
+      if (!showDiffHighlights || !highlightMap || !highlightMap[colKey]) return null;
+      const cMap = highlightMap[colKey];
+      if (cMap.add && cMap.add.includes(lineNumber1Based)) return 'add';
+      if (cMap.mod && cMap.mod.includes(lineNumber1Based)) return 'mod';
+      if (cMap.sim && cMap.sim.includes(lineNumber1Based)) return 'sim';
+      return null;
+    }
+
+    function renderColumnLines(containerId, linesArray, highlightMap, colKey) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = '';
+
+      linesArray.forEach((rawLine, idx) => {
+        const lineNum = idx + 1;
+        const status = getLineDiffStatus(highlightMap, colKey, lineNum);
+
+        const row = document.createElement('div');
+        row.className = 'code-row' + (status ? ` diff-${status}` : '');
+
+        const numEl = document.createElement('span');
+        numEl.className = 'line-num';
+        numEl.textContent = String(lineNum).padStart(2, '0');
+
+        const symEl = document.createElement('span');
+        symEl.className = 'line-sym ' + (status ? `sym-${status}` : 'sym-norm');
+        symEl.textContent = status === 'add' ? '+' : status === 'mod' ? '~' : status === 'sim' ? '*' : ' ';
+
+        const codeEl = document.createElement('code');
+        codeEl.className = 'line-code';
+        renderTokenizedLine(codeEl, rawLine);
+
+        row.appendChild(numEl);
+        row.appendChild(symEl);
+        row.appendChild(codeEl);
+        container.appendChild(row);
+      });
+    }
+
+    function selectTab(tabIdx) {
+      activeTabIndex = tabIdx;
+      activeSubIndex = 1;
+      renderAll();
+    }
+
+    function selectSubOption(subIdx) {
+      activeSubIndex = subIdx;
+      renderAll();
+    }
+
+    function toggleDiffHighlights() {
+      showDiffHighlights = !showDiffHighlights;
+      renderAll();
+    }
+
+    function renderAll() {
+      const tabCfg = TABS_CONFIG[activeTabIndex];
+      const activeOpt = tabCfg.options[activeSubIndex];
+      const arch = CODE_TEMPLATES[activeOpt.key];
+
+      // 1. Update Main Tabs
+      TABS_CONFIG.forEach((t, idx) => {
+        const btn = document.getElementById(`tab-${idx}`);
+        btn.classList.toggle('active', idx === activeTabIndex);
       });
 
-      // Recalculate SVG connector anchor positions on window resize
-      window.addEventListener('resize', () => {
-        updateSvgConnectors();
-        render();
+      // 2. Update 2-Option Segmented Sub-Switch
+      [0, 1].forEach(sIdx => {
+        const opt = tabCfg.options[sIdx];
+        const sBtn = document.getElementById(`subSwitch-${sIdx}`);
+        const sDot = document.getElementById(`subDot-${sIdx}`);
+        const sLbl = document.getElementById(`subLabel-${sIdx}`);
+
+        sLbl.textContent = opt.label;
+        sDot.style.backgroundColor = opt.dotColor;
+        sBtn.classList.toggle('active', sIdx === activeSubIndex);
       });
 
-      // Initial render after fonts/layout settle
-      window.addEventListener('load', () => {
-        updateSvgConnectors();
-        render();
-      });
-      setTimeout(() => {
-        updateSvgConnectors();
-        render();
-      }, 60);
-    })();
+      // 3. Update Diff Toggle Button
+      const diffBtn = document.getElementById('diffToggleBtn');
+      const diffDot = document.getElementById('diffToggleDot');
+      const diffTxt = document.getElementById('diffToggleText');
+      diffBtn.classList.toggle('on', showDiffHighlights);
+      diffDot.style.backgroundColor = showDiffHighlights ? '#10b981' : '#64748b';
+      diffTxt.textContent = showDiffHighlights ? 'ON' : 'OFF';
+
+      // 4. Update Summary & SVG Topology
+      document.getElementById('compBadge').textContent = tabCfg.badge;
+      document.getElementById('compSummary').textContent = tabCfg.summary;
+      document.getElementById('topoActiveName').textContent = activeOpt.label;
+      document.getElementById('liveSvgBox').innerHTML = TOPOLOGY_SVGS[activeOpt.key];
+
+      // 5. Render All 4 Code Panels
+      renderColumnLines('col-mon', arch.cols.mon, activeOpt.highlights, 'mon');
+      renderColumnLines('col-sb', arch.cols.sb, activeOpt.highlights, 'sb');
+      renderColumnLines('col-cov', arch.cols.cov, activeOpt.highlights, 'cov');
+      renderColumnLines('col-env', arch.cols.env, activeOpt.highlights, 'env');
+    }
+
+    function copyColumnCode(colKey) {
+      const tabCfg = TABS_CONFIG[activeTabIndex];
+      const activeOpt = tabCfg.options[activeSubIndex];
+      const arch = CODE_TEMPLATES[activeOpt.key];
+      const text = arch.cols[colKey].join('\n');
+
+      const labels = {
+        mon: 'my_monitor.sv',
+        sb: 'my_scoreboard.sv',
+        cov: 'my_coverage.sv',
+        env: 'my_env.sv'
+      };
+      copyToClipboard(text, `Copied ${labels[colKey]} (${arch.shortName})`);
+    }
+
+    function copyAllCode() {
+      const tabCfg = TABS_CONFIG[activeTabIndex];
+      const activeOpt = tabCfg.options[activeSubIndex];
+      const arch = CODE_TEMPLATES[activeOpt.key];
+      const combined = [
+        `// === ${arch.fullName} ===\n`,
+        `// --- my_monitor.sv ---`,
+        ...arch.cols.mon,
+        `\n// --- my_scoreboard.sv ---`,
+        ...arch.cols.sb,
+        `\n// --- my_coverage.sv ---`,
+        ...arch.cols.cov,
+        `\n// --- my_env.sv ---`,
+        ...arch.cols.env
+      ].join('\n');
+      copyToClipboard(combined, `Copied all 4 files for ${arch.shortName}`);
+    }
+
+    function copyToClipboard(text, message) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(message);
+      } catch (e) {
+        showToast('Copy failed — please select text manually.');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove('show');
+      }, 2000);
+    }
+
+    renderAll();
   </script>
 </body>
 </html>
