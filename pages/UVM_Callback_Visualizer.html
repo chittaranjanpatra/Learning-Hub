@@ -1,0 +1,1379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>UVM Callback Visualizer</title>
+  <style>
+    /* =====================================================================
+       Design Tokens & Dark Developer Dashboard Theme (Zero External CDNs)
+       ===================================================================== */
+    :root {
+      --bg-base: #0b0f19;
+      --bg-surface: #111827;
+      --bg-elevated: #1e293b;
+      --bg-code: #0d1321;
+      --border: #283548;
+      --border-strong: #3b4d66;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+
+      --accent-blue: #38bdf8;
+      --accent-purple: #a78bfa;
+      --accent-emerald: #34d399;
+      --accent-amber: #fbbf24;
+      --accent-rose: #fb7185;
+      --accent-cyan: #22d3ee;
+
+      --glow-blue: rgba(56, 189, 248, 0.18);
+      --glow-purple: rgba(167, 139, 250, 0.22);
+      --glow-emerald: rgba(52, 211, 153, 0.18);
+      --glow-amber: rgba(251, 191, 36, 0.22);
+      --glow-rose: rgba(251, 113, 133, 0.2);
+
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      background-color: var(--bg-base);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Desktop Zero-Scroll App Shell */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      max-height: 100vh;
+      overflow: hidden;
+    }
+
+    /* =====================================================================
+       Top Header Bar & Navigation Tabs
+       ===================================================================== */
+    .top-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 18px;
+      background: linear-gradient(90deg, #0f172a 0%, #111827 100%);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: var(--radius-sm);
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(167, 139, 250, 0.25));
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--accent-blue);
+      box-shadow: 0 0 14px var(--glow-blue);
+    }
+
+    .brand-text h1 {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: #fff;
+      line-height: 1.2;
+    }
+
+    .brand-text p {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      line-height: 1.2;
+      margin-top: 2px;
+    }
+
+    .tab-nav {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(11, 15, 25, 0.75);
+      padding: 4px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      overflow-x: auto;
+      max-width: 100%;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.18s ease;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tab-btn:hover {
+      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .tab-btn.active {
+      color: #fff;
+      background: var(--bg-elevated);
+      border-color: var(--accent-blue);
+      box-shadow: 0 0 12px var(--glow-blue);
+    }
+
+    .tab-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 4px;
+      font-size: 10.5px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-muted);
+    }
+
+    .tab-btn.active .tab-num {
+      background: var(--accent-blue);
+      color: #0b0f19;
+      font-weight: 800;
+    }
+
+    /* =====================================================================
+       Main Content Viewport (Zero-Scroll Desktop)
+       ===================================================================== */
+    .main-viewport {
+      flex: 1;
+      min-height: 0;
+      padding: 14px 18px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .tab-panel {
+      display: none;
+      flex: 1;
+      min-height: 0;
+      flex-direction: column;
+      gap: 12px;
+      animation: fadeIn 0.2s ease;
+    }
+
+    .tab-panel.active {
+      display: flex;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* =====================================================================
+       Shared UI Components
+       ===================================================================== */
+    .callout-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 9px 14px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(90deg, rgba(56, 189, 248, 0.1) 0%, rgba(167, 139, 250, 0.1) 100%);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .callout-bar strong {
+      color: var(--accent-blue);
+    }
+
+    .callout-pill {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent-emerald);
+      background: rgba(52, 211, 153, 0.12);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      padding: 3px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    /* =====================================================================
+       TAB 1: Architecture & Interactive Flow Simulator
+       ===================================================================== */
+    .sim-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .sim-btn {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 13px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .sim-btn:hover {
+      color: #fff;
+      border-color: var(--accent-purple);
+    }
+
+    .sim-btn.active {
+      color: #fff;
+      background: rgba(167, 139, 250, 0.18);
+      border-color: var(--accent-purple);
+      box-shadow: 0 0 14px var(--glow-purple);
+    }
+
+    .sim-btn.danger.active {
+      background: rgba(251, 113, 133, 0.18);
+      border-color: var(--accent-rose);
+      box-shadow: 0 0 14px var(--glow-rose);
+    }
+
+    .arch-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr 310px;
+      gap: 12px;
+    }
+
+    .diagram-stage {
+      background: radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.06), transparent 60%), var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 0;
+      overflow-y: auto;
+      gap: 14px;
+    }
+
+    .flow-row {
+      display: grid;
+      grid-template-columns: 1fr 36px 1.2fr 36px 1.2fr;
+      align-items: stretch;
+      gap: 6px;
+    }
+
+    .node-box {
+      background: var(--bg-code);
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: all 0.25s ease;
+      position: relative;
+    }
+
+    .node-box.glow-blue {
+      border-color: var(--accent-blue);
+      box-shadow: 0 0 18px var(--glow-blue);
+    }
+
+    .node-box.glow-purple {
+      border-color: var(--accent-purple);
+      box-shadow: 0 0 18px var(--glow-purple);
+    }
+
+    .node-box.glow-emerald {
+      border-color: var(--accent-emerald);
+      box-shadow: 0 0 18px var(--glow-emerald);
+    }
+
+    .node-box.glow-amber {
+      border-color: var(--accent-amber);
+      box-shadow: 0 0 18px var(--glow-amber);
+    }
+
+    .node-box.glow-rose {
+      border-color: var(--accent-rose);
+      box-shadow: 0 0 18px var(--glow-rose);
+      opacity: 0.72;
+    }
+
+    .node-badge {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 2px 6px;
+      border-radius: 4px;
+      align-self: flex-start;
+    }
+
+    .badge-blue { background: rgba(56, 189, 248, 0.16); color: var(--accent-blue); }
+    .badge-purple { background: rgba(167, 139, 250, 0.16); color: var(--accent-purple); }
+    .badge-emerald { background: rgba(52, 211, 153, 0.16); color: var(--accent-emerald); }
+    .badge-amber { background: rgba(251, 191, 36, 0.16); color: var(--accent-amber); }
+    .badge-rose { background: rgba(251, 113, 133, 0.16); color: var(--accent-rose); }
+
+    .node-title {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .node-code {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      padding: 6px 8px;
+      border-radius: 5px;
+      line-height: 1.4;
+      word-break: break-word;
+    }
+
+    .flow-arrow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      color: var(--text-dim);
+      transition: all 0.25s ease;
+    }
+
+    .flow-arrow.active {
+      color: var(--accent-blue);
+      text-shadow: 0 0 10px var(--accent-blue);
+      transform: scale(1.15);
+    }
+
+    /* Dynamic Queue Visual */
+    .queue-slots {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .queue-slot {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 6px 9px;
+      border-radius: 5px;
+      border: 1px dashed var(--border-strong);
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: all 0.25s ease;
+    }
+
+    .queue-slot.filled-err {
+      border-style: solid;
+      border-color: var(--accent-rose);
+      background: rgba(251, 113, 133, 0.12);
+      color: #fecdd3;
+    }
+
+    .queue-slot.filled-delay {
+      border-style: solid;
+      border-color: var(--accent-amber);
+      background: rgba(251, 191, 36, 0.12);
+      color: #fde68a;
+    }
+
+    .queue-slot.deleted {
+      border-style: dashed;
+      border-color: var(--accent-rose);
+      background: rgba(251, 113, 133, 0.06);
+      color: var(--accent-rose);
+      text-decoration: line-through;
+    }
+
+    /* Execution Bottom Strip */
+    .derived-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    /* Side Telemetry / Live Output Card */
+    .telemetry-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+      overflow-y: auto;
+    }
+
+    .telemetry-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+
+    .metric-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .metric-box {
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 9px 10px;
+    }
+
+    .metric-label {
+      font-size: 10px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .metric-val {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      color: #fff;
+      margin-top: 3px;
+    }
+
+    .log-box {
+      flex: 1;
+      min-height: 110px;
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1.5;
+      color: #cbd5e1;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+
+    /* =====================================================================
+       TAB 2: Complete Code & Highlighted Critical Syntax
+       ===================================================================== */
+    .syntax-legend {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 11px;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .legend-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      padding: 3px 8px;
+      border-radius: 5px;
+      font-family: var(--font-mono);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    .code-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .code-card {
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .code-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px;
+      background: #141c2f;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .code-file {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .copy-btn {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      color: var(--text-muted);
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .copy-btn:hover {
+      color: #fff;
+      border-color: var(--accent-blue);
+    }
+
+    .code-body {
+      flex: 1;
+      overflow: auto;
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.55;
+      color: #e2e8f0;
+      white-space: pre;
+    }
+
+    /* Highlighted Critical Callback Lines */
+    .hl-line {
+      display: inline-block;
+      width: 100%;
+      padding: 1px 6px;
+      margin: 0 -6px;
+      border-radius: 4px;
+      cursor: help;
+      position: relative;
+      transition: filter 0.15s ease;
+    }
+
+    .hl-line:hover {
+      filter: brightness(1.18);
+    }
+
+    .hl-purple {
+      background: rgba(167, 139, 250, 0.18);
+      border-left: 3px solid var(--accent-purple);
+      box-shadow: inset 0 0 12px rgba(167, 139, 250, 0.12);
+    }
+
+    .hl-blue {
+      background: rgba(56, 189, 248, 0.16);
+      border-left: 3px solid var(--accent-blue);
+      box-shadow: inset 0 0 12px rgba(56, 189, 248, 0.12);
+    }
+
+    .hl-emerald {
+      background: rgba(52, 211, 153, 0.16);
+      border-left: 3px solid var(--accent-emerald);
+      box-shadow: inset 0 0 12px rgba(52, 211, 153, 0.12);
+    }
+
+    .hl-amber {
+      background: rgba(251, 191, 36, 0.16);
+      border-left: 3px solid var(--accent-amber);
+      box-shadow: inset 0 0 12px rgba(251, 191, 36, 0.12);
+    }
+
+    .hl-rose {
+      background: rgba(251, 113, 133, 0.15);
+      border-left: 3px solid var(--accent-rose);
+      box-shadow: inset 0 0 12px rgba(251, 113, 133, 0.1);
+    }
+
+    .kw { color: #c084fc; font-weight: 600; }
+    .ty { color: #38bdf8; }
+    .cm { color: #64748b; font-style: italic; }
+    .st { color: #34d399; }
+    .mc { color: #fbbf24; font-weight: 700; }
+
+    /* Tooltip Banner */
+    .tooltip-bar {
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      background: #141c2f;
+      border: 1px solid var(--border-strong);
+      font-size: 12px;
+      color: var(--text-main);
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* =====================================================================
+       TAB 3: uvm_callback vs Factory Override Table
+       ===================================================================== */
+    .table-wrap {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th, td {
+      padding: 13px 16px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      line-height: 1.45;
+    }
+
+    thead th {
+      position: sticky;
+      top: 0;
+      background: #141c2f;
+      color: #fff;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      z-index: 2;
+    }
+
+    tbody tr:hover {
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .col-feature {
+      font-weight: 700;
+      color: var(--text-main);
+      width: 22%;
+    }
+
+    .col-cb { color: #d1fae5; width: 39%; }
+    .col-fo { color: #e0f2fe; width: 39%; }
+
+    /* =====================================================================
+       TAB 4: Gotchas Checklist & Quick Reference
+       ===================================================================== */
+    .gotcha-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      overflow-y: auto;
+    }
+
+    .gotcha-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .gotcha-card:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-2px);
+    }
+
+    .gotcha-card.checked {
+      border-color: var(--accent-emerald);
+      background: linear-gradient(180deg, rgba(52, 211, 153, 0.08), var(--bg-surface));
+    }
+
+    .gotcha-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .check-box {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      border: 2px solid var(--border-strong);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 800;
+      color: transparent;
+      flex-shrink: 0;
+      transition: all 0.15s ease;
+    }
+
+    .gotcha-card.checked .check-box {
+      background: var(--accent-emerald);
+      border-color: var(--accent-emerald);
+      color: #0b0f19;
+    }
+
+    .gotcha-card h3 {
+      font-size: 14px;
+      color: #fff;
+      line-height: 1.3;
+    }
+
+    .gotcha-card p {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    /* =====================================================================
+       Responsive Adaptations (Tablet & Mobile)
+       ===================================================================== */
+    @media (max-width: 1024px) {
+      .app-shell {
+        height: auto;
+        max-height: none;
+        overflow: visible;
+      }
+      .main-viewport {
+        overflow: visible;
+      }
+      .arch-grid {
+        grid-template-columns: 1fr;
+      }
+      .flow-row {
+        grid-template-columns: 1fr;
+      }
+      .flow-arrow {
+        transform: rotate(90deg);
+        height: 24px;
+      }
+      .derived-row {
+        grid-template-columns: 1fr;
+      }
+      .code-grid {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto;
+      }
+      .code-body {
+        max-height: 240px;
+      }
+      .gotcha-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header Bar -->
+    <header class="top-header">
+      <div class="brand">
+        <div class="brand-icon">CB</div>
+        <div class="brand-text">
+          <h1>UVM Callback Visualizer</h1>
+          <p>Polymorphism + Callback Pool at a Glance</p>
+        </div>
+      </div>
+
+      <nav class="tab-nav" role="tablist">
+        <button class="tab-btn active" data-tab="tab-arch">
+          <span class="tab-num">1</span> Architecture &amp; Flow
+        </button>
+        <button class="tab-btn" data-tab="tab-code">
+          <span class="tab-num">2</span> Code &amp; Syntax
+        </button>
+        <button class="tab-btn" data-tab="tab-compare">
+          <span class="tab-num">3</span> Callback vs Factory
+        </button>
+        <button class="tab-btn" data-tab="tab-gotchas">
+          <span class="tab-num">4</span> Gotchas &amp; Lifecycle
+        </button>
+      </nav>
+    </header>
+
+    <!-- Main Viewport -->
+    <main class="main-viewport">
+      <!-- ==================== TAB 1: ARCHITECTURE & FLOW ==================== -->
+      <section id="tab-arch" class="tab-panel active">
+        <div class="callout-bar">
+          <div>
+            <strong>One-Glance Takeaway:</strong> At its core, <code>uvm_callback</code> = <strong>Polymorphism</strong> + a <strong>Dynamic Queue</strong> of hooks.
+          </div>
+          <span class="callout-pill">Driver code stays untouched</span>
+        </div>
+
+        <div class="sim-controls">
+          <span style="font-size:11.5px;color:var(--text-muted);font-weight:600;margin-right:4px;">SIMULATE:</span>
+          <button class="sim-btn active" data-mode="zero">0 Callbacks Attached</button>
+          <button class="sim-btn" data-mode="one">1 Callback (Error Inject)</button>
+          <button class="sim-btn" data-mode="two">2 Callbacks Stacked (Error + Delay)</button>
+          <button class="sim-btn danger" data-mode="del">Delete Mid-Sim (delete())</button>
+        </div>
+
+        <div class="arch-grid">
+          <!-- Interactive Flow Diagram -->
+          <div class="diagram-stage">
+            <div class="flow-row">
+              <!-- Test Node -->
+              <div class="node-box" id="node-test">
+                <span class="node-badge badge-emerald">Test (connect_phase)</span>
+                <div class="node-title">my_err_test</div>
+                <div class="node-code" id="test-code">
+// No callbacks attached
+// Default driver behavior
+                </div>
+              </div>
+
+              <div class="flow-arrow" id="arrow-1">➜</div>
+
+              <!-- Pool Node -->
+              <div class="node-box" id="node-pool">
+                <span class="node-badge badge-purple">Callback Pool (Queue)</span>
+                <div class="node-title">uvm_callbacks#(drv, cb)</div>
+                <div class="queue-slots" id="pool-slots">
+                  <div class="queue-slot">[ empty queue ]</div>
+                </div>
+              </div>
+
+              <div class="flow-arrow" id="arrow-2">➜</div>
+
+              <!-- Driver Node -->
+              <div class="node-box glow-blue" id="node-driver">
+                <span class="node-badge badge-blue">Driver (run_phase)</span>
+                <div class="node-title">my_driver</div>
+                <div class="node-code">
+`uvm_register_cb(my_driver, my_driver_cb)<br>
+...<br>
+<span style="color:var(--accent-amber);font-weight:700;">`uvm_do_callbacks(my_driver, my_driver_cb, pre_drive(req))</span><br>
+drive_to_vif(req);
+                </div>
+              </div>
+            </div>
+
+            <!-- Derived Polymorphic Callback Classes -->
+            <div class="derived-row">
+              <div class="node-box" id="node-err-cb">
+                <span class="node-badge badge-rose">Derived Callback #1</span>
+                <div class="node-title">err_inject_cb extends my_driver_cb</div>
+                <div class="node-code">
+virtual task pre_drive(my_tx req);<br>
+&nbsp;&nbsp;req.data ^= 32'h0000_0001; // Flip LSB<br>
+endtask
+                </div>
+              </div>
+
+              <div class="node-box" id="node-delay-cb">
+                <span class="node-badge badge-amber">Derived Callback #2</span>
+                <div class="node-title">delay_cb extends my_driver_cb</div>
+                <div class="node-code">
+virtual task pre_drive(my_tx req);<br>
+&nbsp;&nbsp;repeat (5) @(posedge vif.clk); // Stall<br>
+endtask
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Telemetry Panel -->
+          <aside class="telemetry-card">
+            <div class="telemetry-title">Live Transaction Trace</div>
+            <div class="metric-grid">
+              <div class="metric-box">
+                <div class="metric-label">Input req.data</div>
+                <div class="metric-val" style="color:var(--text-muted);">32'hA5A5_0010</div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-label">Driven req.data</div>
+                <div class="metric-val" id="val-data" style="color:var(--accent-emerald);">32'hA5A5_0010</div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-label">Extra Stall Cycles</div>
+                <div class="metric-val" id="val-cycles" style="color:var(--accent-blue);">0 clk</div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-label">Queue Size</div>
+                <div class="metric-val" id="val-qsize">0</div>
+              </div>
+            </div>
+
+            <div class="telemetry-title" style="margin-top:4px;">Execution Log</div>
+            <div class="log-box" id="sim-log"></div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: CODE & HIGHLIGHTED SYNTAX ==================== -->
+      <section id="tab-code" class="tab-panel">
+        <div class="syntax-legend">
+          <span><strong>Highlighted Critical Syntax</strong> (hover/click any colored line for tooltip):</span>
+          <span class="legend-chip"><span class="dot" style="background:var(--accent-purple)"></span>extends uvm_callback</span>
+          <span class="legend-chip"><span class="dot" style="background:var(--accent-blue)"></span>`uvm_register_cb</span>
+          <span class="legend-chip"><span class="dot" style="background:var(--accent-amber)"></span>`uvm_do_callbacks</span>
+          <span class="legend-chip"><span class="dot" style="background:var(--accent-emerald)"></span>::add()</span>
+          <span class="legend-chip"><span class="dot" style="background:var(--accent-rose)"></span>::delete()</span>
+        </div>
+
+        <div class="code-grid">
+          <!-- a) my_driver_cb.sv -->
+          <div class="code-card">
+            <div class="code-header">
+              <div class="code-file"><span style="color:var(--accent-purple);">a)</span> my_driver_cb.sv (Base Hook)</div>
+              <button class="copy-btn" data-copy="code-base">Copy</button>
+            </div>
+            <div class="code-body" id="code-base"><span class="hl-line hl-purple" data-tip="Base class must extend uvm_callback to define polymorphic hook methods."><span class="kw">class</span> <span class="ty">my_driver_cb</span> <span class="kw">extends</span> <span class="ty">uvm_callback</span>;</span>
+  <span class="mc">`uvm_object_utils</span>(<span class="ty">my_driver_cb</span>)
+
+  <span class="kw">function new</span>(<span class="kw">string</span> name = <span class="st">"my_driver_cb"</span>);
+    <span class="kw">super</span>.new(name);
+  <span class="kw">endfunction</span>
+
+  <span class="cm">// Empty virtual hook called right before driving</span>
+  <span class="kw">virtual task</span> pre_drive(<span class="ty">my_tx</span> req);
+  <span class="kw">endtask</span>
+<span class="kw">endclass</span></div>
+          </div>
+
+          <!-- b) my_driver.sv -->
+          <div class="code-card">
+            <div class="code-header">
+              <div class="code-file"><span style="color:var(--accent-blue);">b)</span> my_driver.sv (Registers &amp; Calls Hook)</div>
+              <button class="copy-btn" data-copy="code-drv">Copy</button>
+            </div>
+            <div class="code-body" id="code-drv"><span class="kw">class</span> <span class="ty">my_driver</span> <span class="kw">extends</span> <span class="ty">uvm_driver</span> #(<span class="ty">my_tx</span>);
+  <span class="mc">`uvm_component_utils</span>(<span class="ty">my_driver</span>)
+<span class="hl-line hl-blue" data-tip="REQUIRED inside the driver! Registers the (ComponentType, CallbackType) pair. Without it, callbacks silently never fire.">  <span class="mc">`uvm_register_cb</span>(<span class="ty">my_driver</span>, <span class="ty">my_driver_cb</span>)</span>
+
+  <span class="kw">function new</span>(<span class="kw">string</span> name, <span class="ty">uvm_component</span> parent);
+    <span class="kw">super</span>.new(name, parent);
+  <span class="kw">endfunction</span>
+
+  <span class="kw">task</span> run_phase(<span class="ty">uvm_phase</span> phase);
+    <span class="ty">my_tx</span> req;
+    <span class="kw">forever begin</span>
+      seq_item_port.get_next_item(req);
+<span class="hl-line hl-amber" data-tip="Loops through every callback handle in this driver's queue and invokes pre_drive(req) via polymorphism.">      <span class="mc">`uvm_do_callbacks</span>(<span class="ty">my_driver</span>, <span class="ty">my_driver_cb</span>, pre_drive(req))</span>
+      drive_to_vif(req);
+      seq_item_port.item_done();
+    <span class="kw">end</span>
+  <span class="kw">endtask</span>
+<span class="kw">endclass</span></div>
+          </div>
+
+          <!-- c) err_inject_cb.sv -->
+          <div class="code-card">
+            <div class="code-header">
+              <div class="code-file"><span style="color:var(--accent-rose);">c)</span> err_inject_cb.sv (Derived Override)</div>
+              <button class="copy-btn" data-copy="code-err">Copy</button>
+            </div>
+            <div class="code-body" id="code-err"><span class="kw">class</span> <span class="ty">err_inject_cb</span> <span class="kw">extends</span> <span class="ty">my_driver_cb</span>;
+  <span class="mc">`uvm_object_utils</span>(<span class="ty">err_inject_cb</span>)
+
+  <span class="kw">function new</span>(<span class="kw">string</span> name = <span class="st">"err_inject_cb"</span>);
+    <span class="kw">super</span>.new(name);
+  <span class="kw">endfunction</span>
+
+  <span class="cm">// Overrides hook to flip LSB of req.data</span>
+  <span class="kw">virtual task</span> pre_drive(<span class="ty">my_tx</span> req);
+    <span class="mc">`uvm_info</span>(<span class="st">"CB_ERR"</span>, <span class="st">"Flipping LSB!"</span>, UVM_LOW)
+    req.data ^= 32'h0000_0001;
+  <span class="kw">endtask</span>
+<span class="kw">endclass</span></div>
+          </div>
+
+          <!-- d) my_err_test.sv -->
+          <div class="code-card">
+            <div class="code-header">
+              <div class="code-file"><span style="color:var(--accent-emerald);">d)</span> my_err_test.sv (Dynamic Attach / Detach)</div>
+              <button class="copy-btn" data-copy="code-test">Copy</button>
+            </div>
+            <div class="code-body" id="code-test"><span class="kw">class</span> <span class="ty">my_err_test</span> <span class="kw">extends</span> <span class="ty">uvm_test</span>;
+  <span class="mc">`uvm_component_utils</span>(<span class="ty">my_err_test</span>)
+  <span class="ty">my_env</span> env;
+  <span class="ty">err_inject_cb</span> cb;
+
+  <span class="kw">function void</span> connect_phase(<span class="ty">uvm_phase</span> phase);
+    cb = <span class="ty">err_inject_cb</span>::type_id::create(<span class="st">"cb"</span>);
+    <span class="kw">super</span>.connect_phase(phase);
+<span class="hl-line hl-emerald" data-tip="Attaches cb into env.agent.drv's callback pool at runtime. Driver code is completely untouched.">    <span class="ty">uvm_callbacks</span>#(<span class="ty">my_driver</span>, <span class="ty">my_driver_cb</span>)::add(env.agent.drv, cb);</span>
+  <span class="kw">endfunction</span>
+
+  <span class="cm">// Optional: remove mid-simulation</span>
+<span class="hl-line hl-rose" data-tip="Removes cb from the pool mid-simulation so subsequent transactions drive cleanly with no error.">  <span class="cm">// uvm_callbacks#(my_driver, my_driver_cb)::delete(env.agent.drv, cb);</span></span>
+<span class="kw">endclass</span></div>
+          </div>
+        </div>
+
+        <div class="tooltip-bar" id="tooltip-bar">
+          <span style="color:var(--accent-amber);font-weight:700;">ℹ TIP:</span>
+          <span id="tooltip-text">Hover or click any highlighted line in the code panels above to inspect what that macro or method does.</span>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: CALLBACK VS FACTORY OVERRIDE ==================== -->
+      <section id="tab-compare" class="tab-panel">
+        <div class="callout-bar">
+          <div>
+            <strong>When to pick which:</strong> Use <strong>Callbacks</strong> for mix-and-match runtime hooks (error injection, stalls). Use <strong>Factory Override</strong> to swap an entire class implementation.
+          </div>
+          <span class="callout-pill">Both rely on Polymorphism</span>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Feature</th>
+                <th style="color:var(--accent-emerald);">uvm_callback</th>
+                <th style="color:var(--accent-blue);">Factory Override</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="col-feature">What it does</td>
+                <td class="col-cb"><strong>Hooks into</strong> an existing class to add or modify behavior at specific points (e.g., <code>pre_drive</code>, <code>post_drive</code>).</td>
+                <td class="col-fo"><strong>Replaces</strong> the entire component or object with a derived subclass during <code>create()</code>.</td>
+              </tr>
+              <tr>
+                <td class="col-feature">Original code untouched?</td>
+                <td class="col-cb">Yes — place <code>`uvm_do_callbacks</code> hooks in the base driver once and extend from tests.</td>
+                <td class="col-fo">Yes — override the type or instance from the test via the UVM factory.</td>
+              </tr>
+              <tr>
+                <td class="col-feature">Can stack multiple?</td>
+                <td class="col-cb"><strong>Yes</strong> — attach error injection + latency delay + logging to the <em>same</em> driver at the same time.</td>
+                <td class="col-fo"><strong>No</strong> — one component instance can only be overridden by a single derived class.</td>
+              </tr>
+              <tr>
+                <td class="col-feature">When it takes effect</td>
+                <td class="col-cb"><strong>Dynamically at runtime</strong> — takes effect whenever <code>add()</code> is called.</td>
+                <td class="col-fo"><strong>Statically at creation time</strong> (during <code>build_phase</code> / before <code>create()</code>).</td>
+              </tr>
+              <tr>
+                <td class="col-feature">Dynamic mid-sim toggle</td>
+                <td class="col-cb"><strong>Yes</strong> — call <code>delete()</code> or <code>callback_mode(0)</code> mid-test to disable it cleanly.</td>
+                <td class="col-fo"><strong>No</strong> — once constructed, the overridden component stays for the entire simulation.</td>
+              </tr>
+              <tr>
+                <td class="col-feature">Typical use case</td>
+                <td class="col-cb">NVMe/AXI bit-flip error injection, random stall cycles, packet snooping, or drop hooks.</td>
+                <td class="col-fo">Swapping a standard <code>axi_driver</code> with a <code>low_power_axi_driver</code> for the full test.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 4: GOTCHAS & LIFECYCLE ==================== -->
+      <section id="tab-gotchas" class="tab-panel">
+        <div class="callout-bar">
+          <div>
+            <strong>Interactive Pre-Flight Checklist:</strong> Click each card to mark it reviewed before adding <code>uvm_callback</code> to your testbench.
+          </div>
+          <span class="callout-pill" id="check-progress">0 / 3 Reviewed</span>
+        </div>
+
+        <div class="gotcha-grid">
+          <div class="gotcha-card" data-gotcha="1">
+            <div class="gotcha-top">
+              <span class="node-badge badge-rose">Pitfall #1</span>
+              <div class="check-box">✓</div>
+            </div>
+            <h3>Forgetting <code>`uvm_register_cb</code></h3>
+            <p>If you forget <code>`uvm_register_cb(my_driver, my_driver_cb)</code> inside the driver class, your code may still compile cleanly — yet your callback will <strong>silently never fire</strong> at runtime.</p>
+            <div class="node-code" style="margin-top:auto;">
+`uvm_component_utils(my_driver)<br>
+<span style="color:var(--accent-blue);font-weight:700;">`uvm_register_cb(my_driver, my_driver_cb)</span>
+            </div>
+          </div>
+
+          <div class="gotcha-card" data-gotcha="2">
+            <div class="gotcha-top">
+              <span class="node-badge badge-amber">Pitfall #2</span>
+              <div class="check-box">✓</div>
+            </div>
+            <h3>Macro Argument Order</h3>
+            <p>Both registration and invocation macros strictly expect <strong><code>(ComponentType, CallbackType)</code></strong> in that exact order. Swapping them triggers compilation or factory registration errors.</p>
+            <div class="node-code" style="margin-top:auto;">
+<span style="color:var(--accent-emerald);">// Correct order:</span><br>
+`uvm_do_callbacks(my_driver, my_driver_cb, pre_drive(req))
+            </div>
+          </div>
+
+          <div class="gotcha-card" data-gotcha="3">
+            <div class="gotcha-top">
+              <span class="node-badge badge-purple">Pitfall #3</span>
+              <div class="check-box">✓</div>
+            </div>
+            <h3>Disabling Mid-Simulation</h3>
+            <p>To stop a callback mid-test without rebuilding, use <code>delete()</code> to remove it from the pool, <code>callback_mode(0)</code> to mute a single handle, or iterate manually with <code>uvm_callback_iter</code>.</p>
+            <div class="node-code" style="margin-top:auto;">
+uvm_callbacks#(drv, cb)::delete(drv_h, cb_h);<br>
+<span style="color:var(--text-dim);">// or mute without deleting:</span><br>
+cb_h.callback_mode(0);
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      // -------------------------------------------------------------------
+      // 1. Top Navigation Tab Switching
+      // -------------------------------------------------------------------
+      const tabBtns = document.querySelectorAll('.tab-btn');
+      const tabPanels = document.querySelectorAll('.tab-panel');
+
+      tabBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const targetId = btn.getAttribute('data-tab');
+          tabBtns.forEach(b => b.classList.remove('active'));
+          tabPanels.forEach(p => p.classList.remove('active'));
+          btn.classList.add('active');
+          document.getElementById(targetId).classList.add('active');
+        });
+      });
+
+      // -------------------------------------------------------------------
+      // 2. Interactive Flow Simulator (Tab 1)
+      // -------------------------------------------------------------------
+      const simBtns = document.querySelectorAll('.sim-btn');
+      const nodeTest = document.getElementById('node-test');
+      const nodePool = document.getElementById('node-pool');
+      const nodeErr = document.getElementById('node-err-cb');
+      const nodeDelay = document.getElementById('node-delay-cb');
+      const arrow1 = document.getElementById('arrow-1');
+      const arrow2 = document.getElementById('arrow-2');
+      const testCode = document.getElementById('test-code');
+      const poolSlots = document.getElementById('pool-slots');
+      const valData = document.getElementById('val-data');
+      const valCycles = document.getElementById('val-cycles');
+      const valQsize = document.getElementById('val-qsize');
+      const simLog = document.getElementById('sim-log');
+
+      const modes = {
+        zero: {
+          testText: '// No callbacks attached\n// Default driver behavior',
+          slotsHtml: '<div class="queue-slot">[ empty queue ]</div>',
+          data: "32'hA5A5_0010",
+          dataColor: 'var(--accent-emerald)',
+          cycles: '0 clk',
+          qsize: '0',
+          log: `[0ns] Driver calls \`uvm_do_callbacks(...)\n[0ns] Queue is empty -> loop runs 0 times.\n[0ns] Driving clean req.data = 32'hA5A5_0010\n[0ns] item_done()`
+        },
+        one: {
+          testText: 'uvm_callbacks#(my_driver, my_driver_cb)\n  ::add(env.agent.drv, err_cb);',
+          slotsHtml: '<div class="queue-slot filled-err"><span>[0] err_inject_cb</span><span>ACTIVE</span></div>',
+          data: "32'hA5A5_0011",
+          dataColor: 'var(--accent-rose)',
+          cycles: '0 clk',
+          qsize: '1',
+          log: `[0ns] Test: add(env.agent.drv, err_cb)\n[10ns] Driver calls \`uvm_do_callbacks(...)\n[10ns] [CB_ERR] err_inject_cb::pre_drive()\n       LSB flipped: 0x...0010 -> 0x...0011\n[10ns] Driving corrupted req.data = 32'hA5A5_0011\n[10ns] item_done()`
+        },
+        two: {
+          testText: '::add(env.agent.drv, err_cb);\n::add(env.agent.drv, delay_cb);',
+          slotsHtml: '<div class="queue-slot filled-err"><span>[0] err_inject_cb</span><span>ACTIVE</span></div>' +
+                     '<div class="queue-slot filled-delay"><span>[1] delay_cb</span><span>ACTIVE</span></div>',
+          data: "32'hA5A5_0011",
+          dataColor: 'var(--accent-rose)',
+          cycles: '5 clk',
+          qsize: '2',
+          log: `[0ns] Test: added err_cb & delay_cb to pool\n[10ns] Driver calls \`uvm_do_callbacks(...)\n[10ns] [0] err_inject_cb::pre_drive() -> LSB flipped\n[10ns] [1] delay_cb::pre_drive() -> wait 5 clk\n[15ns] Driving req.data = 32'hA5A5_0011 (+5 clk stall)\n[15ns] item_done()`
+        },
+        del: {
+          testText: '// Mid-sim removal:\nuvm_callbacks#(my_driver, my_driver_cb)\n  ::delete(env.agent.drv, err_cb);',
+          slotsHtml: '<div class="queue-slot deleted"><span>[0] err_inject_cb</span><span>REMOVED</span></div>',
+          data: "32'hA5A5_0010",
+          dataColor: 'var(--accent-emerald)',
+          cycles: '0 clk',
+          qsize: '0',
+          log: `[50ns] Test: delete(env.agent.drv, err_cb)\n[60ns] Driver calls \`uvm_do_callbacks(...)\n[60ns] Queue is now empty -> hook skipped.\n[60ns] Driving clean req.data = 32'hA5A5_0010\n[60ns] item_done()`
+        }
+      };
+
+      function applyMode(modeKey) {
+        const m = modes[modeKey];
+        if (!m) return;
+
+        // Reset node glows
+        [nodeTest, nodePool, nodeErr, nodeDelay].forEach(n => {
+          n.classList.remove('glow-emerald', 'glow-purple', 'glow-rose', 'glow-amber');
+        });
+        [arrow1, arrow2].forEach(a => a.classList.remove('active'));
+
+        if (modeKey === 'one') {
+          nodeTest.classList.add('glow-emerald');
+          nodePool.classList.add('glow-purple');
+          nodeErr.classList.add('glow-rose');
+          arrow1.classList.add('active');
+          arrow2.classList.add('active');
+        } else if (modeKey === 'two') {
+          nodeTest.classList.add('glow-emerald');
+          nodePool.classList.add('glow-purple');
+          nodeErr.classList.add('glow-rose');
+          nodeDelay.classList.add('glow-amber');
+          arrow1.classList.add('active');
+          arrow2.classList.add('active');
+        } else if (modeKey === 'del') {
+          nodeTest.classList.add('glow-rose');
+          nodePool.classList.add('glow-rose');
+          nodeErr.classList.add('glow-rose');
+        }
+
+        testCode.textContent = m.testText;
+        poolSlots.innerHTML = m.slotsHtml;
+        valData.textContent = m.data;
+        valData.style.color = m.dataColor;
+        valCycles.textContent = m.cycles;
+        valQsize.textContent = m.qsize;
+        simLog.textContent = m.log;
+      }
+
+      simBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          simBtns.forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          applyMode(btn.getAttribute('data-mode'));
+        });
+      });
+
+      // Initialize Tab 1 state
+      applyMode('zero');
+
+      // -------------------------------------------------------------------
+      // 3. Syntax Highlight Tooltips (Tab 2)
+      // -------------------------------------------------------------------
+      const tooltipText = document.getElementById('tooltip-text');
+      document.querySelectorAll('.hl-line').forEach(line => {
+        const showTip = () => {
+          tooltipText.textContent = line.getAttribute('data-tip');
+        };
+        line.addEventListener('mouseenter', showTip);
+        line.addEventListener('click', showTip);
+      });
+
+      // Copy Code buttons (iFrame-safe execCommand fallback)
+      document.querySelectorAll('.copy-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const targetId = btn.getAttribute('data-copy');
+          const el = document.getElementById(targetId);
+          if (!el) return;
+          const text = el.innerText;
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          try {
+            document.execCommand('copy');
+            const orig = btn.textContent;
+            btn.textContent = 'Copied!';
+            setTimeout(() => { btn.textContent = orig; }, 1200);
+          } catch (e) {
+            btn.textContent = 'Error';
+          }
+          document.body.removeChild(ta);
+        });
+      });
+
+      // -------------------------------------------------------------------
+      // 4. Gotchas Interactive Checklist (Tab 4)
+      // -------------------------------------------------------------------
+      const gotchaCards = document.querySelectorAll('.gotcha-card');
+      const progressPill = document.getElementById('check-progress');
+
+      gotchaCards.forEach(card => {
+        card.addEventListener('click', () => {
+          card.classList.toggle('checked');
+          const count = document.querySelectorAll('.gotcha-card.checked').length;
+          progressPill.textContent = `${count} / ${gotchaCards.length} Reviewed`;
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
