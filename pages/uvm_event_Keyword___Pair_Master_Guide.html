@@ -1,0 +1,1365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>uvm_event Keyword &amp; Pair Master Guide</title>
+<style>
+  :root {
+    --bg: #0b0f17;
+    --panel: #121826;
+    --panel-2: #182132;
+    --border: #26324a;
+    --text: #e6edf7;
+    --muted: #93a4c3;
+    --accent: #38bdf8;
+    --green: #34d399;
+    --amber: #fbbf24;
+    --red: #f87171;
+    --purple: #a78bfa;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    overflow: hidden;
+  }
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    width: 100vw;
+    padding: 8px 12px;
+    gap: 8px;
+  }
+
+  /* Header */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 7px 14px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 9px; }
+  .badge {
+    background: rgba(56, 189, 248, 0.14);
+    color: var(--accent);
+    border: 1px solid rgba(56, 189, 248, 0.4);
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+  }
+  .badge-green { background: rgba(52, 211, 153, 0.14); color: var(--green); border-color: rgba(52, 211, 153, 0.4); }
+  .badge-amber { background: rgba(251, 191, 36, 0.14); color: var(--amber); border-color: rgba(251, 191, 36, 0.4); }
+  .badge-purple { background: rgba(167, 139, 250, 0.14); color: var(--purple); border-color: rgba(167, 139, 250, 0.4); }
+  .badge-red { background: rgba(248, 113, 113, 0.14); color: var(--red); border-color: rgba(248, 113, 113, 0.4); }
+  h1 { font-size: 14.5px; font-weight: 700; letter-spacing: -0.1px; }
+
+  .mode-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .mode-tab {
+    background: var(--panel-2);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    padding: 5px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .mode-tab:hover { color: var(--text); border-color: var(--accent); }
+  .mode-tab.active {
+    background: rgba(56, 189, 248, 0.18);
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  /* Main Layout */
+  main { flex: 1; min-height: 0; position: relative; }
+  .view { display: none; height: 100%; gap: 8px; }
+  .view.active { display: grid; grid-template-columns: 265px 1fr; }
+
+  /* Sidebar */
+  .sidebar {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+    gap: 8px;
+  }
+  .cat-group { display: flex; flex-direction: column; gap: 4px; }
+  .cat-title {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--muted);
+    padding: 2px 6px;
+  }
+  .nav-item {
+    width: 100%;
+    text-align: left;
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 6px 9px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .nav-item:hover { border-color: var(--accent); background: rgba(56, 189, 248, 0.08); }
+  .nav-item.active {
+    border-color: var(--accent);
+    background: rgba(56, 189, 248, 0.16);
+    color: var(--accent);
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+  .nav-pair-title {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 11.8px;
+    font-weight: 700;
+  }
+  .nav-pair-sub {
+    font-size: 9.8px;
+    color: var(--muted);
+    line-height: 1.25;
+  }
+  .nav-item.active .nav-pair-sub { color: #bae6fd; }
+
+  /* Content Column */
+  .content {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+    min-width: 0;
+  }
+
+  /* Explanation Panel (Mode 1) */
+  .info-bar {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 9px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  .info-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .sig {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12.2px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .summary {
+    font-size: 12px;
+    font-weight: 600;
+    color: #f1f5f9;
+  }
+  .detail-box {
+    background: #0d1320;
+    border-left: 3px solid var(--accent);
+    border-radius: 6px;
+    padding: 6px 9px;
+    font-size: 11.6px;
+    line-height: 1.44;
+    color: #cbd5e1;
+  }
+  .gotcha-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 11.2px;
+    color: var(--amber);
+  }
+
+  /* Shared my_tx bar */
+  .tx-compact-bar {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 5px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+  .tx-compact-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px;
+    color: #dbeafe;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+
+  /* Flow Banner & Walkthrough Box (Mode 2) */
+  .flow-banner {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 7px 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+  }
+  .step-pill {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 4px 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .step-num {
+    background: var(--accent);
+    color: #0b0f17;
+    font-size: 11px;
+    font-weight: 800;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .step-fn {
+    font-family: ui-monospace, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .step-arrow { color: var(--green); font-weight: 900; font-size: 13px; }
+
+  .walkthrough-box {
+    background: rgba(52, 211, 153, 0.08);
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    border-radius: 9px;
+    padding: 8px 11px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .walkthrough-title {
+    font-size: 10.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--green);
+  }
+  .walkthrough-text {
+    font-size: 11.7px;
+    line-height: 1.44;
+    color: #d1fae5;
+  }
+
+  /* Code Grids */
+  .code-grid-2 {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .code-grid-2.with-cb {
+    grid-template-columns: 1fr 1fr 0.95fr;
+  }
+  .code-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .card-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 5px;
+    flex-shrink: 0;
+    gap: 6px;
+  }
+  .card-label {
+    font-size: 10.8px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--muted);
+  }
+  .copy-btn {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 2px 8px;
+    font-size: 10.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.12s ease;
+  }
+  .copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  pre {
+    background: #090d16;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 8px 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px;
+    line-height: 1.44;
+    overflow: auto;
+    color: #dbeafe;
+    flex: 1;
+    min-height: 0;
+    white-space: pre;
+  }
+
+  /* Syntax Highlighting */
+  .kw { color: #c084fc; font-weight: 600; }
+  .fn { color: #38bdf8; }
+  .str { color: #34d399; }
+  .cm { color: #64748b; font-style: italic; }
+  .hl {
+    background: rgba(56, 189, 248, 0.16);
+    border-left: 3px solid var(--accent);
+    display: inline-block;
+    width: 100%;
+    padding-left: 4px;
+    margin-left: -4px;
+  }
+  .hl-g {
+    background: rgba(52, 211, 153, 0.15);
+    border-left: 3px solid var(--green);
+    display: inline-block;
+    width: 100%;
+    padding-left: 4px;
+    margin-left: -4px;
+  }
+  .hl-a {
+    background: rgba(251, 191, 36, 0.14);
+    border-left: 3px solid var(--amber);
+    display: inline-block;
+    width: 100%;
+    padding-left: 4px;
+    margin-left: -4px;
+  }
+  .sn {
+    display: inline-block;
+    background: var(--accent);
+    color: #0b0f17;
+    font-weight: 800;
+    font-size: 10px;
+    border-radius: 4px;
+    padding: 0 4px;
+    margin-right: 4px;
+  }
+  .sn-g { background: var(--green); }
+  .sn-a { background: var(--amber); }
+
+  @media (max-width: 1024px) {
+    html, body { overflow: auto; }
+    .app { height: auto; min-height: 100vh; }
+    .view.active { grid-template-columns: 1fr; }
+    .sidebar { max-height: 210px; }
+    .code-grid-2, .code-grid-2.with-cb { grid-template-columns: 1fr; }
+    pre { max-height: 260px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <span class="badge">UVM</span>
+      <h1>uvm_event Keyword &amp; Pair Master Guide</h1>
+    </div>
+    <div class="mode-tabs">
+      <button class="mode-tab active" id="tab-btn-kw" onclick="switchMode('kw')">1. Keywords Explorer</button>
+      <button class="mode-tab" id="tab-btn-pair" onclick="switchMode('pair')">2. Ordered Keyword Pairs</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- MODE 1: KEYWORDS EXPLORER -->
+    <section id="view-kw" class="view active">
+      <aside class="sidebar" id="kw-sidebar"></aside>
+      <div class="content">
+        <div class="info-bar">
+          <div class="info-top">
+            <span class="sig" id="kw-sig"></span>
+            <span class="badge" id="kw-cat"></span>
+          </div>
+          <div class="summary" id="kw-summary"></div>
+          <div class="detail-box" id="kw-detail"></div>
+          <div class="gotcha-row">
+            <span class="badge badge-amber" id="kw-badge-type">TIP</span>
+            <span id="kw-gotcha"></span>
+          </div>
+        </div>
+
+        <div class="tx-compact-bar">
+          <span class="badge badge-purple">SHARED my_tx</span>
+          <span class="tx-compact-code">class my_tx extends uvm_object; rand bit [7:0] addr, data; endclass</span>
+          <button class="copy-btn" onclick="copyText(BASE_TX_PLAIN, this)">Copy Full my_tx</button>
+        </div>
+
+        <div class="code-grid-2">
+          <div class="code-card">
+            <div class="card-hdr">
+              <span class="card-label">my_producer (Driver / Monitor)</span>
+              <button class="copy-btn" onclick="copyEl('code-prod', this)">Copy</button>
+            </div>
+            <pre id="code-prod"></pre>
+          </div>
+          <div class="code-card">
+            <div class="card-hdr">
+              <span class="card-label">my_consumer (Scoreboard / Sequence)</span>
+              <button class="copy-btn" onclick="copyEl('code-cons', this)">Copy</button>
+            </div>
+            <pre id="code-cons"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODE 2: ORDERED KEYWORD PAIRS -->
+    <section id="view-pair" class="view">
+      <aside class="sidebar" id="pair-sidebar"></aside>
+      <div class="content">
+        <div class="flow-banner" id="pair-flow"></div>
+
+        <div class="walkthrough-box">
+          <div class="walkthrough-title">What You Are Observing (Handshake Walkthrough)</div>
+          <div class="walkthrough-text" id="pair-walkthrough"></div>
+        </div>
+
+        <div class="tx-compact-bar">
+          <span class="badge badge-purple">SHARED my_tx</span>
+          <span class="tx-compact-code">class my_tx extends uvm_object; rand bit [7:0] addr, data; endclass</span>
+          <button class="copy-btn" onclick="copyText(BASE_TX_PLAIN, this)">Copy Full my_tx</button>
+        </div>
+
+        <div class="code-grid-2" id="pair-code-grid">
+          <div class="code-card">
+            <div class="card-hdr">
+              <span class="card-label">my_producer</span>
+              <button class="copy-btn" onclick="copyEl('pair-prod', this)">Copy</button>
+            </div>
+            <pre id="pair-prod"></pre>
+          </div>
+          <div class="code-card">
+            <div class="card-hdr">
+              <span class="card-label">my_consumer</span>
+              <button class="copy-btn" onclick="copyEl('pair-cons', this)">Copy</button>
+            </div>
+            <pre id="pair-cons"></pre>
+          </div>
+          <div class="code-card" id="pair-cb-card" style="display:none;">
+            <div class="card-hdr">
+              <span class="card-label">my_ev_cb (uvm_event_callback)</span>
+              <button class="copy-btn" onclick="copyEl('pair-cb', this)">Copy</button>
+            </div>
+            <pre id="pair-cb"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+var BASE_TX_PLAIN =
+  'class my_tx extends uvm_object;\n' +
+  '  `uvm_object_utils(my_tx)\n' +
+  '  rand bit [7:0] addr;\n' +
+  '  rand bit [7:0] data;\n' +
+  '  function new(string name = "my_tx");\n' +
+  '    super.new(name);\n' +
+  '  endfunction\n' +
+  'endclass';
+
+var KEYWORDS = [
+  // Trigger & State
+  {
+    id: 'trigger', cat: 'Trigger & State', label: 'trigger(data)',
+    sig: 'virtual function void trigger(uvm_object data = null)', badgeCls: 'badge',
+    summary: 'Fires the event, saves the latest data handle, and unblocks all waiting processes.',
+    detail: 'Internally, trigger() first invokes all registered pre_trigger() callbacks; if any returns 1, the trigger is aborted. Otherwise it sets the internal state flag (on = 1), timestamps trigger_time = $realtime, copies the object handle (NOT the object bytes) into trigger_data, and pulses the native SystemVerilog event -> m_event. In simulation you observe every blocked waiter wake up immediately while holding access to that exact same handle.',
+    tipType: 'GOTCHA',
+    gotcha: 'Single slot only: calling trigger(tx2) before consumers read tx1 overwrites trigger_data forever.',
+    prod:
+      '<span class="kw">class</span> my_producer <span class="kw">extends</span> uvm_component;\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '    ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"IRQ_EV"</span>);\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '    my_tx info = my_tx::type_id::create(<span class="str">"info"</span>);\n' +
+      '    info.addr = 8\'hA5; #20ns;\n' +
+      '<span class="hl">    ev.<span class="fn">trigger</span>(info); <span class="cm">// Stores handle &amp; wakes waiters</span></span>\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>',
+    cons:
+      '<span class="kw">class</span> my_consumer <span class="kw">extends</span> uvm_component;\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '    ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"IRQ_EV"</span>);\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '    uvm_object d; my_tx rx;\n' +
+      '<span class="hl-g">    ev.<span class="fn">wait_ptrigger_data</span>(d);</span>\n' +
+      '    <span class="kw">if</span> ($cast(rx, d))\n' +
+      '      &#96;uvm_info(<span class="str">"CONS"</span>, $sformatf(<span class="str">"addr=0x%0h"</span>, rx.addr), UVM_LOW)\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>'
+  },
+  {
+    id: 'get_trigger_time', cat: 'Trigger & State', label: 'get_trigger_time()',
+    sig: 'virtual function time get_trigger_time()', badgeCls: 'badge',
+    summary: 'Returns the exact simulation timestamp of the most recent trigger() call.',
+    detail: 'Whenever trigger() executes, UVM snapshots $realtime into an internal protected variable named trigger_time. Calling get_trigger_time() simply reads that cached value without blocking or modifying the event state. In simulation this lets scoreboards compute precise latency deltas between two events even if the consumer wakes up later.',
+    tipType: 'TIP',
+    gotcha: 'Returns 0 if the event has never been triggered yet or was cleared by reset().',
+    prod:
+      '<span class="kw">class</span> my_producer <span class="kw">extends</span> uvm_component;\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '    ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"IRQ_EV"</span>);\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '    #35ns; ev.<span class="fn">trigger</span>();\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>',
+    cons:
+      '<span class="kw">class</span> my_consumer <span class="kw">extends</span> uvm_component;\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '    ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"IRQ_EV"</span>);\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '    ev.<span class="fn">wait_ptrigger</span>();\n' +
+      '<span class="hl">    &#96;uvm_info(<span class="str">"CONS"</span>, $sformatf(<span class="str">"t=%0t"</span>, ev.<span class="fn">get_trigger_time</span>()), UVM_LOW)</span>\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>'
+  },
+  {
+    id: 'get_trigger_data', cat: 'Trigger & State', label: 'get_trigger_data()',
+    sig: 'virtual function uvm_object get_trigger_data()', badgeCls: 'badge',
+    summary: 'Returns the stored uvm_object handle passed to the last trigger(data) call.',
+    detail: 'No data is ever copied or serialized when calling get_trigger_data()—it literally returns the internal trigger_data pointer saved during trigger(info). Because the return type is the base class uvm_object, you pass it into $cast(rx, ev.get_trigger_data()) to perform a runtime type check and unlock child fields like rx.addr. In simulation both producer info and consumer rx point to the exact same object in memory.',
+    tipType: 'TIP',
+    gotcha: 'Passing ev.get_trigger_data() straight into $cast() lets you skip declaring a temporary uvm_object variable.',
+    prod:
+      '<span class="kw">class</span> my_producer <span class="kw">extends</span> uvm_component;\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '    ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"IRQ_EV"</span>);\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '    my_tx info = my_tx::type_id::create(<span class="str">"info"</span>);\n' +
+      '    info.addr = 8\'hA5; ev.<span class="fn">trigger</span>(info);\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>',
+    cons:
+      '<span class="kw">class</span> my_consumer <span class="kw">extends</span> uvm_component;\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '    ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"IRQ_EV"</span>);\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '    my_tx rx; ev.<span class="fn">wait_ptrigger</span>();\n' +
+      '<span class="hl">    <span class="kw">if</span> ($cast(rx, ev.<span class="fn">get_trigger_data</span>()))</span>\n' +
+      '      &#96;uvm_info(<span class="str">"CONS"</span>, $sformatf(<span class="str">"0x%0h"</span>, rx.addr), UVM_LOW)\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>'
+  },
+  {
+    id: 'is_on', cat: 'Trigger & State', label: 'is_on()',
+    sig: 'virtual function bit is_on()', badgeCls: 'badge',
+    summary: 'Non-blocking query that returns 1 if the event is currently in the ON state.',
+    detail: 'Internally, is_on() reads the boolean state flag (on) without suspending the calling process or modifying trigger_data. The flag turns 1 when trigger() fires and stays 1 across future simulation time-steps until reset() is explicitly called. In simulation this is ideal for polling milestone flags like LINK_UP inside a branch or assertion check.',
+    tipType: 'TIP',
+    gotcha: 'If the event is pulsed repeatedly without calling reset(), is_on() will permanently read 1 after the first trigger.',
+    prod:
+      '<span class="kw">class</span> my_producer <span class="kw">extends</span> uvm_component;\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '    ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"LINK_UP"</span>);\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '    #15ns; ev.<span class="fn">trigger</span>();\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>',
+    cons:
+      '<span class="kw">class</span> my_consumer <span class="kw">extends</span> uvm_component;\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '    ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"LINK_UP"</span>);\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '    #20ns;\n' +
+      '<span class="hl">    <span class="kw">if</span> (ev.<span class="fn">is_on</span>()) &#96;uvm_info(<span class="str">"CONS"</span>, <span class="str">"Link UP"</span>, UVM_LOW)</span>\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>'
+  },
+  {
+    id: 'is_off', cat: 'Trigger & State', label: 'is_off()',
+    sig: 'virtual function bit is_off()', badgeCls: 'badge',
+    summary: 'Non-blocking query that returns 1 if the event is currently in the OFF state.',
+    detail: 'is_off() returns the exact logical inverse (!on) of the internal state flag without blocking execution. Every newly constructed uvm_event starts in the OFF state until its first trigger(), and returns to OFF whenever reset() is called. In simulation it provides a clean guard to check whether a resource or handshake window is still idle.',
+    tipType: 'TIP',
+    gotcha: 'Does not indicate whether waiters are blocked—use get_num_waiters() for waiter counts.',
+    prod:
+      '<span class="kw">class</span> my_producer <span class="kw">extends</span> uvm_component;\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '    ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"BUSY_EV"</span>);\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '<span class="hl">    <span class="kw">if</span> (ev.<span class="fn">is_off</span>()) ev.<span class="fn">trigger</span>();</span>\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>',
+    cons:
+      '<span class="kw">class</span> my_consumer <span class="kw">extends</span> uvm_component;\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '    ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"BUSY_EV"</span>);\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '<span class="hl-g">    <span class="kw">if</span> (ev.<span class="fn">is_off</span>()) &#96;uvm_info(<span class="str">"CONS"</span>, <span class="str">"Idle"</span>, UVM_LOW)</span>\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>'
+  },
+  {
+    id: 'reset', cat: 'Trigger & State', label: 'reset(wakeup)',
+    sig: 'virtual function void reset(bit wakeup = 0)', badgeCls: 'badge',
+    summary: 'Clears the event state back to OFF and optionally wakes blocked waiters.',
+    detail: 'Calling reset() clears the internal on flag to 0, resets trigger_time to 0, and clears trigger_data to null so the event behaves like a fresh instance. If wakeup=1 is passed, any processes currently blocked inside wait_trigger()/wait_on() are immediately unblocked before the internal waiter count is cleared. In simulation you observe wait_off() unblock as soon as reset() executes.',
+    tipType: 'GOTCHA',
+    gotcha: 'Always call reset() between phases if you reuse the same event with wait_on().',
+    prod:
+      '<span class="kw">class</span> my_producer <span class="kw">extends</span> uvm_component;\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '    ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"RST_EV"</span>);\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '    ev.<span class="fn">trigger</span>(); #50ns;\n' +
+      '<span class="hl">    ev.<span class="fn">reset</span>(0); <span class="cm">// Clears state -&gt; OFF</span></span>\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>',
+    cons:
+      '<span class="kw">class</span> my_consumer <span class="kw">extends</span> uvm_component;\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '    ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"RST_EV"</span>);\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '    ev.<span class="fn">wait_on</span>();\n' +
+      '<span class="hl-g">    ev.<span class="fn">wait_off</span>(); <span class="cm">// Unblocks on reset()</span></span>\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>'
+  },
+
+  // Waiting Methods
+  {
+    id: 'wait_trigger', cat: 'Waiting Methods', label: 'wait_trigger()',
+    sig: 'virtual task wait_trigger()', badgeCls: 'badge-green',
+    summary: 'Blocks the calling process until a future trigger() event occurs.',
+    detail: 'wait_trigger() increments num_waiters and suspends on the native SystemVerilog event @m_event. Because it is strictly edge-sensitive, if trigger() already fired earlier in the exact same simulation delta cycle, wait_trigger() completely misses it and hangs waiting for the next trigger. In simulation it only unblocks when a brand-new trigger() call arrives after the waiter is already parked.',
+    tipType: 'GOTCHA',
+    gotcha: 'Vulnerable to same-delta races—prefer wait_ptrigger() for safe handshakes.',
+    prod:
+      '<span class="kw">class</span> my_producer <span class="kw">extends</span> uvm_component;\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '    ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"IRQ_EV"</span>);\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '    #20ns; ev.<span class="fn">trigger</span>();\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>',
+    cons:
+      '<span class="kw">class</span> my_consumer <span class="kw">extends</span> uvm_component;\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '    ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"IRQ_EV"</span>);\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '<span class="hl">    ev.<span class="fn">wait_trigger</span>(); <span class="cm">// Future trigger only</span></span>\n' +
+      '    &#96;uvm_info(<span class="str">"CONS"</span>, <span class="str">"Woke up"</span>, UVM_LOW)\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>'
+  },
+  {
+    id: 'wait_ptrigger', cat: 'Waiting Methods', label: 'wait_ptrigger()',
+    sig: 'virtual task wait_ptrigger()', badgeCls: 'badge-green',
+    summary: 'Race-safe wait that returns immediately if triggered in the current time-slice.',
+    detail: 'Unlike wait_trigger(), wait_ptrigger() first checks whether m_event.triggered is already active in the current simulation time-step before deciding to block. If trigger() ran earlier in the same delta cycle, wait_ptrigger() falls straight through without suspending; otherwise it blocks until trigger() fires. In simulation this eliminates scheduler-order race hangs between producer and consumer.',
+    tipType: 'TIP',
+    gotcha: 'Recommended default wait method for cycle-accurate UVM handshakes.',
+    prod:
+      '<span class="kw">class</span> my_producer <span class="kw">extends</span> uvm_component;\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '    ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"IRQ_EV"</span>);\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '    ev.<span class="fn">trigger</span>(); <span class="cm">// Even same delta</span>\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>',
+    cons:
+      '<span class="kw">class</span> my_consumer <span class="kw">extends</span> uvm_component;\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '    ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"IRQ_EV"</span>);\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '<span class="hl-g">    ev.<span class="fn">wait_ptrigger</span>(); <span class="cm">// Race-safe!</span></span>\n' +
+      '    &#96;uvm_info(<span class="str">"CONS"</span>, <span class="str">"Woke safely"</span>, UVM_LOW)\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>'
+  },
+  {
+    id: 'wait_on', cat: 'Waiting Methods', label: 'wait_on()',
+    sig: 'virtual task wait_on(bit delta = 0)', badgeCls: 'badge-green',
+    summary: 'Level-sensitive wait that returns immediately if the event state is already ON.',
+    detail: 'wait_on() checks the persistent internal on flag rather than the transient edge of m_event. If trigger() occurred at 10ns and the consumer arrives at 50ns, wait_on() still returns immediately without blocking until reset() clears the flag. In simulation you use this for one-time milestones like reset release or link initialization.',
+    tipType: 'GOTCHA',
+    gotcha: 'Will spin in a zero-time loop if placed inside a forever block without reset().',
+    prod:
+      '<span class="kw">class</span> my_producer <span class="kw">extends</span> uvm_component;\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '    ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"RST_DONE"</span>);\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '    #10ns; ev.<span class="fn">trigger</span>();\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>',
+    cons:
+      '<span class="kw">class</span> my_consumer <span class="kw">extends</span> uvm_component;\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '    ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"RST_DONE"</span>);\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '    #50ns;\n' +
+      '<span class="hl-g">    ev.<span class="fn">wait_on</span>(); <span class="cm">// Immediate at 50ns</span></span>\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>'
+  },
+  {
+    id: 'wait_off', cat: 'Waiting Methods', label: 'wait_off()',
+    sig: 'virtual task wait_off(bit delta = 0)', badgeCls: 'badge-green',
+    summary: 'Level-sensitive wait that returns immediately if OFF, else waits for reset().',
+    detail: 'wait_off() checks the internal on flag and returns right away when it is 0; if the event is currently ON, it blocks until another component invokes reset(). In simulation this pairs naturally with wait_on() to track the start and end of an active state window (such as busy or reset-active periods).',
+    tipType: 'TIP',
+    gotcha: 'Only reset() (not trigger()) can transition an ON event back to OFF.',
+    prod:
+      '<span class="kw">class</span> my_producer <span class="kw">extends</span> uvm_component;\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '    ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"ACTIVE_EV"</span>);\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '    ev.<span class="fn">trigger</span>(); #30ns; ev.<span class="fn">reset</span>();\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>',
+    cons:
+      '<span class="kw">class</span> my_consumer <span class="kw">extends</span> uvm_component;\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '    ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"ACTIVE_EV"</span>);\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '    ev.<span class="fn">wait_on</span>();\n' +
+      '<span class="hl">    ev.<span class="fn">wait_off</span>(); <span class="cm">// Waits for reset</span></span>\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>'
+  },
+  {
+    id: 'wait_trigger_data', cat: 'Waiting Methods', label: 'wait_trigger_data(d)',
+    sig: 'virtual task wait_trigger_data(output uvm_object data)', badgeCls: 'badge-green',
+    summary: 'Convenience task combining wait_trigger() and get_trigger_data().',
+    detail: 'wait_trigger_data() first calls wait_trigger() to block for a future trigger, then immediately assigns the internal trigger_data handle to the output argument data. Because it delegates to wait_trigger(), it carries the same same-delta race risk if the producer triggers first. In simulation you follow it with $cast(rx, data) to access child-class fields.',
+    tipType: 'GOTCHA',
+    gotcha: 'Output argument must be base type uvm_object—passing my_tx directly fails compilation.',
+    prod:
+      '<span class="kw">class</span> my_producer <span class="kw">extends</span> uvm_component;\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '    ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"IRQ_EV"</span>);\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '    my_tx info = my_tx::type_id::create(<span class="str">"info"</span>);\n' +
+      '    #20ns; ev.<span class="fn">trigger</span>(info);\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>',
+    cons:
+      '<span class="kw">class</span> my_consumer <span class="kw">extends</span> uvm_component;\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '    ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"IRQ_EV"</span>);\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '    uvm_object d; my_tx rx;\n' +
+      '<span class="hl">    ev.<span class="fn">wait_trigger_data</span>(d);</span>\n' +
+      '    <span class="kw">if</span> ($cast(rx, d)) &#96;uvm_info(<span class="str">"CONS"</span>, $sformatf(<span class="str">"0x%0h"</span>, rx.addr), UVM_LOW)\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>'
+  },
+  {
+    id: 'wait_ptrigger_data', cat: 'Waiting Methods', label: 'wait_ptrigger_data(d)',
+    sig: 'virtual task wait_ptrigger_data(output uvm_object data)', badgeCls: 'badge-green',
+    summary: 'Race-safe one-call task combining wait_ptrigger() and get_trigger_data().',
+    detail: 'This task executes wait_ptrigger() to catch triggers occurring in the same delta cycle, then assigns trigger_data straight to the output handle d. No memory copying takes place—d and the producer info handle point to the exact same object in memory. In simulation this is the cleanest, safest pattern for passing a payload object on non-parameterized uvm_event.',
+    tipType: 'TIP',
+    gotcha: 'In UVM 1.2+, parameterized uvm_event#(my_tx) lets you pass my_tx rx directly without $cast.',
+    prod:
+      '<span class="kw">class</span> my_producer <span class="kw">extends</span> uvm_component;\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '    ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"IRQ_EV"</span>);\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '    my_tx info = my_tx::type_id::create(<span class="str">"info"</span>);\n' +
+      '    info.addr = 8\'hA5; ev.<span class="fn">trigger</span>(info);\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>',
+    cons:
+      '<span class="kw">class</span> my_consumer <span class="kw">extends</span> uvm_component;\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '    ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"IRQ_EV"</span>);\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '    uvm_object d; my_tx rx;\n' +
+      '<span class="hl-g">    ev.<span class="fn">wait_ptrigger_data</span>(d);</span>\n' +
+      '    <span class="kw">if</span> ($cast(rx, d)) &#96;uvm_info(<span class="str">"CONS"</span>, $sformatf(<span class="str">"0x%0h"</span>, rx.addr), UVM_LOW)\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>'
+  },
+
+  // Control & Info
+  {
+    id: 'get_num_waiters', cat: 'Control & Info', label: 'get_num_waiters()',
+    sig: 'virtual function int get_num_waiters()', badgeCls: 'badge-amber',
+    summary: 'Returns how many processes are currently blocked waiting on this event.',
+    detail: 'Every wait_* task increments an internal integer counter (num_waiters) right before suspending and decrements it when unblocked. Calling get_num_waiters() reads that counter non-blockingly so a producer or debug monitor can verify whether consumers are actually listening. In simulation it is especially handy for catching deadlocks or missing listeners before firing a critical trigger.',
+    tipType: 'TIP',
+    gotcha: 'If a blocked wait is killed with disable fork, call cancel() to keep this count accurate.',
+    prod:
+      '<span class="kw">class</span> my_producer <span class="kw">extends</span> uvm_component;\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '    ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"IRQ_EV"</span>);\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '    #5ns;\n' +
+      '<span class="hl-a">    <span class="kw">if</span> (ev.<span class="fn">get_num_waiters</span>() &gt; 0) ev.<span class="fn">trigger</span>();</span>\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>',
+    cons:
+      '<span class="kw">class</span> my_consumer <span class="kw">extends</span> uvm_component;\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '    ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"IRQ_EV"</span>);\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '    ev.<span class="fn">wait_trigger</span>(); <span class="cm">// Increments count to 1</span>\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>'
+  },
+  {
+    id: 'cancel', cat: 'Control & Info', label: 'cancel()',
+    sig: 'virtual function void cancel()', badgeCls: 'badge-amber',
+    summary: 'Decrements the internal waiter counter after an aborted/killed wait call.',
+    detail: 'When a consumer uses fork...join_any with a timeout and executes disable fork, the killed wait_trigger() task never gets a chance to decrement num_waiters. Calling cancel() immediately after disabling the fork manually decrements that counter by 1 so the event bookkeeping remains consistent. In simulation this prevents stale, inflated waiter counts from misleading producers.',
+    tipType: 'GOTCHA',
+    gotcha: 'Only call cancel() when you know a waiting process was actually terminated before waking.',
+    prod:
+      '<span class="kw">class</span> my_producer <span class="kw">extends</span> uvm_component;\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '    #15ns;\n' +
+      '    &#96;uvm_info(<span class="str">"PROD"</span>, $sformatf(<span class="str">"waiters=%0d"</span>, ev.<span class="fn">get_num_waiters</span>()), UVM_LOW)\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>',
+    cons:
+      '<span class="kw">class</span> my_consumer <span class="kw">extends</span> uvm_component;\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '    <span class="kw">fork</span> ev.<span class="fn">wait_trigger</span>(); #10ns; <span class="kw">join_any</span>\n' +
+      '    <span class="kw">disable fork</span>;\n' +
+      '<span class="hl-a">    ev.<span class="fn">cancel</span>(); <span class="cm">// Fix stale waiter count</span></span>\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>'
+  },
+  {
+    id: 'add_callback', cat: 'Control & Info', label: 'add_callback()',
+    sig: 'virtual function void add_callback(uvm_event_callback cb, bit append = 1)', badgeCls: 'badge-amber',
+    summary: 'Registers a uvm_event_callback object directly on this uvm_event instance.',
+    detail: 'uvm_event maintains its own internal queue of uvm_event_callback handles. Calling add_callback(cb) appends (or prepends if append=0) your callback object so that every future trigger() automatically invokes cb.pre_trigger() before waking waiters and cb.post_trigger() after. In simulation this lets tests inject logging, coverage, or trigger cancellation without touching producer code.',
+    tipType: 'TIP',
+    gotcha: 'Return 1 inside pre_trigger() to cancel the trigger, or 0 to let it proceed normally.',
+    prod:
+      '<span class="kw">class</span> my_producer <span class="kw">extends</span> uvm_component;\n' +
+      '  uvm_event ev; my_ev_cb cb;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '    ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"IRQ_EV"</span>);\n' +
+      '    cb = my_ev_cb::type_id::create(<span class="str">"cb"</span>);\n' +
+      '<span class="hl-a">    ev.<span class="fn">add_callback</span>(cb);</span>\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase); ev.<span class="fn">trigger</span>(); <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>',
+    cons:
+      '<span class="kw">class</span> my_ev_cb <span class="kw">extends</span> uvm_event_callback;\n' +
+      '  <span class="kw">virtual function bit</span> <span class="fn">pre_trigger</span>(uvm_event e, uvm_object d=<span class="kw">null</span>);\n' +
+      '    <span class="kw">return</span> 0; <span class="cm">// 0=allow, 1=cancel</span>\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">virtual function void</span> <span class="fn">post_trigger</span>(uvm_event e, uvm_object d=<span class="kw">null</span>);\n' +
+      '    &#96;uvm_info(<span class="str">"CB"</span>, <span class="str">"Fired!"</span>, UVM_LOW)\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '<span class="kw">endclass</span>'
+  },
+  {
+    id: 'delete_callback', cat: 'Control & Info', label: 'delete_callback()',
+    sig: 'virtual function void delete_callback(uvm_event_callback cb)', badgeCls: 'badge-amber',
+    summary: 'Removes a previously registered uvm_event_callback handle from this event.',
+    detail: 'delete_callback(cb) searches the internal callback queue on the uvm_event instance and removes the matching handle. Subsequent trigger() calls will no longer invoke that callback\'s pre_trigger() or post_trigger() methods. In simulation this is useful when a test enables temporary error-injection or trigger masking for one phase and cleanly restores normal behavior afterward.',
+    tipType: 'TIP',
+    gotcha: 'Safe to call even if cb was already removed; it simply becomes a no-op.',
+    prod:
+      '<span class="kw">class</span> my_producer <span class="kw">extends</span> uvm_component;\n' +
+      '  uvm_event ev; my_ev_cb cb;\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '    ev.<span class="fn">trigger</span>(); <span class="cm">// cb runs</span>\n' +
+      '<span class="hl-a">    ev.<span class="fn">delete_callback</span>(cb);</span>\n' +
+      '    ev.<span class="fn">trigger</span>(); <span class="cm">// cb skipped</span>\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>',
+    cons:
+      '<span class="kw">class</span> my_consumer <span class="kw">extends</span> uvm_component;\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '    ev.<span class="fn">wait_ptrigger</span>();\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>'
+  },
+
+  // Pool & Sharing
+  {
+    id: 'get_global', cat: 'Pool & Sharing', label: 'uvm_event_pool::get_global',
+    sig: 'static function uvm_event get_global(string name)', badgeCls: 'badge-purple',
+    summary: 'Creates or retrieves a shared uvm_event handle from a global string dictionary.',
+    detail: 'uvm_event_pool wraps a single static associative array indexed by string keys. The first component calling get_global("IRQ_EV") allocates a new uvm_event object and stores its handle; every subsequent caller passing the exact same string receives that identical handle with zero connect_phase() wiring. In simulation both driver and scoreboard silently point to the same address—watch out for typos or hardcoded keys in multi-agent environments.',
+    tipType: 'GOTCHA',
+    gotcha: 'Prefix keys with get_parent().get_full_name() when running multiple agent instances.',
+    prod:
+      '<span class="kw">class</span> my_producer <span class="kw">extends</span> uvm_component;\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '<span class="hl">    ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"IRQ_EV"</span>);</span>\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase); ev.<span class="fn">trigger</span>(); <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>',
+    cons:
+      '<span class="kw">class</span> my_consumer <span class="kw">extends</span> uvm_component;\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '<span class="hl-g">    ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"IRQ_EV"</span>);</span>\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase); ev.<span class="fn">wait_ptrigger</span>(); <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>'
+  },
+  {
+    id: 'config_db', cat: 'Pool & Sharing', label: 'uvm_config_db#(uvm_event)',
+    sig: 'uvm_config_db#(uvm_event)::set/get(cntxt, inst, field, val)', badgeCls: 'badge-purple',
+    summary: 'Shares a scoped uvm_event handle explicitly across components without global collisions.',
+    detail: 'Instead of relying on a global string pool, the enclosing env creates irq_ev = new("irq_ev") once and publishes its handle to both the driver and scoreboard via uvm_config_db#(uvm_event)::set(). During build_phase(), each component fetches that scoped handle with get(). In simulation, multiple agent instances (agent_0, agent_1) remain completely isolated with zero risk of accidental key collisions.',
+    tipType: 'TIP',
+    gotcha: 'Best-practice sharing mechanism for reusable, multi-instance VIPs.',
+    prod:
+      '<span class="kw">class</span> my_env <span class="kw">extends</span> uvm_env;\n' +
+      '  uvm_event irq_ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '    irq_ev = <span class="kw">new</span>(<span class="str">"irq_ev"</span>);\n' +
+      '<span class="hl">    uvm_config_db#(uvm_event)::<span class="fn">set</span>(<span class="kw">this</span>, <span class="str">"prod"</span>, <span class="str">"ev"</span>, irq_ev);</span>\n' +
+      '<span class="hl">    uvm_config_db#(uvm_event)::<span class="fn">set</span>(<span class="kw">this</span>, <span class="str">"cons"</span>, <span class="str">"ev"</span>, irq_ev);</span>\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '<span class="kw">endclass</span>',
+    cons:
+      '<span class="kw">class</span> my_consumer <span class="kw">extends</span> uvm_component;\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '<span class="hl-g">    <span class="kw">if</span> (!uvm_config_db#(uvm_event)::<span class="fn">get</span>(<span class="kw">this</span>, <span class="str">""</span>, <span class="str">"ev"</span>, ev))</span>\n' +
+      '      &#96;uvm_fatal(<span class="str">"CFG"</span>, <span class="str">"uvm_event not found"</span>)\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '<span class="kw">endclass</span>'
+  }
+];
+
+var PAIRS = [
+  {
+    id: 'p1', title: '1. Basic Sync', sub: 'get_global -> trigger -> wait_trigger',
+    hasCb: false,
+    steps: ['get_global()', 'trigger()', 'wait_trigger()'],
+    walkthrough: 'In build_phase(), both producer and consumer look up "IRQ_EV" in the global pool and receive the exact same memory handle—no connect_phase() wiring is needed. At runtime, the consumer must already be parked inside wait_trigger() before the producer executes trigger() at 20ns. If the scheduler happens to run trigger() first in the same delta cycle, wait_trigger() misses the pulse and hangs waiting for a future trigger.',
+    prod:
+      '<span class="kw">class</span> my_producer <span class="kw">extends</span> uvm_component;\n' +
+      '  &#96;uvm_component_utils(my_producer)\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '    <span class="kw">super</span>.build_phase(phase);\n' +
+      '<span class="hl"><span class="sn">1</span>ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"IRQ_EV"</span>);</span>\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '    #20ns;\n' +
+      '<span class="hl"><span class="sn">2</span>ev.<span class="fn">trigger</span>();</span>\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>',
+    cons:
+      '<span class="kw">class</span> my_consumer <span class="kw">extends</span> uvm_component;\n' +
+      '  &#96;uvm_component_utils(my_consumer)\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '    <span class="kw">super</span>.build_phase(phase);\n' +
+      '<span class="hl"><span class="sn">1</span>ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"IRQ_EV"</span>);</span>\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '<span class="hl-g"><span class="sn sn-g">3</span>ev.<span class="fn">wait_trigger</span>();</span>\n' +
+      '    &#96;uvm_info(<span class="str">"CONS"</span>, <span class="str">"Woke up from wait_trigger!"</span>, UVM_LOW)\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>'
+  },
+  {
+    id: 'p2', title: '2. Race-Safe Handshake', sub: 'get_global -> trigger -> wait_ptrigger -> get_trigger_data',
+    hasCb: false,
+    steps: ['get_global()', 'trigger(info)', 'wait_ptrigger()', 'get_trigger_data()'],
+    walkthrough: 'After both components fetch the shared handle in build_phase(), the producer assigns info.addr and calls trigger(info), storing only the object handle inside ev.trigger_data. Even if trigger(info) fires earlier in the same delta cycle, wait_ptrigger() sees m_event.triggered is active and returns immediately without hanging. Passing ev.get_trigger_data() straight into $cast(rx, ...) checks the runtime type and points rx to that exact same my_tx object with zero copying.',
+    prod:
+      '<span class="kw">class</span> my_producer <span class="kw">extends</span> uvm_component;\n' +
+      '  &#96;uvm_component_utils(my_producer)\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '<span class="hl"><span class="sn">1</span>ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"IRQ_EV"</span>);</span>\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '    my_tx info = my_tx::type_id::create(<span class="str">"info"</span>);\n' +
+      '    info.addr = 8\'hA5;\n' +
+      '<span class="hl"><span class="sn">2</span>ev.<span class="fn">trigger</span>(info);</span>\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>',
+    cons:
+      '<span class="kw">class</span> my_consumer <span class="kw">extends</span> uvm_component;\n' +
+      '  &#96;uvm_component_utils(my_consumer)\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '<span class="hl"><span class="sn">1</span>ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"IRQ_EV"</span>);</span>\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '    my_tx rx;\n' +
+      '<span class="hl-g"><span class="sn sn-g">3</span>ev.<span class="fn">wait_ptrigger</span>();</span>\n' +
+      '<span class="hl-g"><span class="sn sn-g">4</span><span class="kw">if</span> ($cast(rx, ev.<span class="fn">get_trigger_data</span>()))</span>\n' +
+      '      &#96;uvm_info(<span class="str">"CONS"</span>, $sformatf(<span class="str">"addr=0x%0h"</span>, rx.addr), UVM_LOW)\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>'
+  },
+  {
+    id: 'p3', title: '3. One-Call Data Sync', sub: 'get_global -> trigger -> wait_ptrigger_data -> $cast',
+    hasCb: false,
+    steps: ['get_global()', 'trigger(info)', 'wait_ptrigger_data(d)', '$cast(rx, d)'],
+    walkthrough: 'This compact pattern replaces separate wait_ptrigger() and get_trigger_data() calls with a single race-safe wait_ptrigger_data(data) call. Because its signature requires an output uvm_object handle, the temporary base-class variable data catches the pointer to the producer\'s my_tx object without duplicating any bytes. Finally, $cast(rx, data) verifies the object type at runtime and grants typed access to rx.addr on that single shared memory address.',
+    prod:
+      '<span class="kw">class</span> my_producer <span class="kw">extends</span> uvm_component;\n' +
+      '  &#96;uvm_component_utils(my_producer)\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '<span class="hl"><span class="sn">1</span>ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"IRQ_EV"</span>);</span>\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '    my_tx info = my_tx::type_id::create(<span class="str">"info"</span>);\n' +
+      '    info.addr = 8\'h5A;\n' +
+      '<span class="hl"><span class="sn">2</span>ev.<span class="fn">trigger</span>(info);</span>\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>',
+    cons:
+      '<span class="kw">class</span> my_consumer <span class="kw">extends</span> uvm_component;\n' +
+      '  &#96;uvm_component_utils(my_consumer)\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '<span class="hl"><span class="sn">1</span>ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"IRQ_EV"</span>);</span>\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '    uvm_object data; my_tx rx;\n' +
+      '<span class="hl-g"><span class="sn sn-g">3</span>ev.<span class="fn">wait_ptrigger_data</span>(data);</span>\n' +
+      '<span class="hl-g"><span class="sn sn-g">4</span><span class="kw">if</span> ($cast(rx, data))</span>\n' +
+      '      &#96;uvm_info(<span class="str">"CONS"</span>, $sformatf(<span class="str">"addr=0x%0h"</span>, rx.addr), UVM_LOW)\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>'
+  },
+  {
+    id: 'p4', title: '4. Persistent Milestone', sub: 'trigger -> wait_on -> reset -> wait_off',
+    hasCb: false,
+    steps: ['trigger()', 'wait_on()', 'reset()', 'wait_off()'],
+    walkthrough: 'Unlike transient trigger pulses, this handshake treats uvm_event as a level-sensitive state latch (ON vs OFF). When the producer calls trigger() at 10ns, the internal state stays ON across time-steps so a consumer arriving late at 20ns immediately passes wait_on() without blocking. Later, calling reset() transitions the latch back to OFF and immediately releases wait_off(), allowing the event to be cleanly reused for the next cycle or phase.',
+    prod:
+      '<span class="kw">class</span> my_producer <span class="kw">extends</span> uvm_component;\n' +
+      '  &#96;uvm_component_utils(my_producer)\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '    ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"RST_DONE"</span>);\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '    #10ns;\n' +
+      '<span class="hl"><span class="sn">1</span>ev.<span class="fn">trigger</span>(); <span class="cm">// State -&gt; ON</span></span>\n' +
+      '    #30ns;\n' +
+      '<span class="hl"><span class="sn">3</span>ev.<span class="fn">reset</span>(0);  <span class="cm">// State -&gt; OFF</span></span>\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>',
+    cons:
+      '<span class="kw">class</span> my_consumer <span class="kw">extends</span> uvm_component;\n' +
+      '  &#96;uvm_component_utils(my_consumer)\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '    ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"RST_DONE"</span>);\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '    #20ns;\n' +
+      '<span class="hl-g"><span class="sn sn-g">2</span>ev.<span class="fn">wait_on</span>();  <span class="cm">// Immediate pass at 20ns!</span></span>\n' +
+      '<span class="hl-g"><span class="sn sn-g">4</span>ev.<span class="fn">wait_off</span>(); <span class="cm">// Unblocks at 40ns reset</span></span>\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>'
+  },
+  {
+    id: 'p5', title: '5. Callback Lifecycle', sub: 'add_callback -> pre_trigger -> trigger -> post_trigger',
+    hasCb: true,
+    steps: ['add_callback()', 'pre_trigger()', 'trigger()', 'post_trigger()'],
+    walkthrough: 'In build_phase(), add_callback(cb) registers a uvm_event_callback handle directly onto the shared event without modifying the consumer at all. When the producer invokes trigger(), UVM automatically executes pre_trigger() first—returning 0 allows the trigger to proceed and wake blocked consumers, while returning 1 suppresses the trigger completely. Immediately after waiters are unblocked, post_trigger() fires for non-intrusive logging, coverage sampling, or scoreboard checks.',
+    prod:
+      '<span class="kw">class</span> my_producer <span class="kw">extends</span> uvm_component;\n' +
+      '  uvm_event ev; my_ev_cb cb;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '    ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"IRQ_EV"</span>);\n' +
+      '    cb = my_ev_cb::type_id::create(<span class="str">"cb"</span>);\n' +
+      '<span class="hl"><span class="sn">1</span>ev.<span class="fn">add_callback</span>(cb);</span>\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '<span class="hl"><span class="sn">3</span>ev.<span class="fn">trigger</span>();</span>\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>',
+    cons:
+      '<span class="kw">class</span> my_consumer <span class="kw">extends</span> uvm_component;\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '    ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"IRQ_EV"</span>);\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '<span class="hl-g">ev.<span class="fn">wait_ptrigger</span>();</span>\n' +
+      '    &#96;uvm_info(<span class="str">"CONS"</span>, <span class="str">"Woke up!"</span>, UVM_LOW)\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>',
+    cb:
+      '<span class="kw">class</span> my_ev_cb <span class="kw">extends</span> uvm_event_callback;\n' +
+      '  &#96;uvm_object_utils(my_ev_cb)\n' +
+      '<span class="hl"><span class="sn">2</span><span class="kw">virtual function bit</span> <span class="fn">pre_trigger</span>(uvm_event e, uvm_object d=<span class="kw">null</span>);</span>\n' +
+      '    <span class="kw">return</span> 0; <span class="cm">// 0=allow, 1=cancel</span>\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '<span class="hl-g"><span class="sn sn-g">4</span><span class="kw">virtual function void</span> <span class="fn">post_trigger</span>(uvm_event e, uvm_object d=<span class="kw">null</span>);</span>\n' +
+      '    &#96;uvm_info(<span class="str">"CB"</span>, <span class="str">"post_trigger"</span>, UVM_LOW)\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '<span class="kw">endclass</span>'
+  },
+  {
+    id: 'p6', title: '6. Inspection & Cancel', sub: 'trigger -> get_num_waiters -> cancel',
+    hasCb: false,
+    steps: ['get_num_waiters()', 'trigger()', 'cancel()'],
+    walkthrough: 'Before pulsing an event, the producer inspects get_num_waiters() to verify whether any consumer is currently parked inside wait_trigger() and avoid wasting a trigger. On the consumer side, if a wait times out inside a fork...join_any block and is terminated by disable fork, the aborted task never decrements the waiter counter automatically. Calling cancel() right after disable fork restores the accurate count so future get_num_waiters() checks stay trustworthy.',
+    prod:
+      '<span class="kw">class</span> my_producer <span class="kw">extends</span> uvm_component;\n' +
+      '  &#96;uvm_component_utils(my_producer)\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '    ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"IRQ_EV"</span>);\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '    #5ns;\n' +
+      '<span class="hl-a"><span class="sn sn-a">1</span><span class="kw">if</span> (ev.<span class="fn">get_num_waiters</span>() &gt; 0)</span>\n' +
+      '<span class="hl"><span class="sn">2</span>  ev.<span class="fn">trigger</span>();</span>\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>',
+    cons:
+      '<span class="kw">class</span> my_consumer <span class="kw">extends</span> uvm_component;\n' +
+      '  &#96;uvm_component_utils(my_consumer)\n' +
+      '  uvm_event ev;\n' +
+      '  <span class="kw">function void</span> build_phase(uvm_phase phase);\n' +
+      '    ev = uvm_event_pool::<span class="fn">get_global</span>(<span class="str">"IRQ_EV"</span>);\n' +
+      '  <span class="kw">endfunction</span>\n' +
+      '  <span class="kw">task</span> run_phase(uvm_phase phase);\n' +
+      '    <span class="kw">fork</span> ev.<span class="fn">wait_trigger</span>(); #10ns; <span class="kw">join_any</span>\n' +
+      '    <span class="kw">disable fork</span>;\n' +
+      '<span class="hl-a"><span class="sn sn-a">3</span>ev.<span class="fn">cancel</span>(); <span class="cm">// Decrements stale waiter count</span></span>\n' +
+      '  <span class="kw">endtask</span>\n' +
+      '<span class="kw">endclass</span>'
+  }
+];
+
+function buildKwSidebar() {
+  var sb = document.getElementById('kw-sidebar');
+  var groups = {};
+  KEYWORDS.forEach(function(k) {
+    if (!groups[k.cat]) groups[k.cat] = [];
+    groups[k.cat].push(k);
+  });
+  var html = '';
+  Object.keys(groups).forEach(function(cat) {
+    html += '<div class="cat-group"><div class="cat-title">' + cat + '</div>';
+    groups[cat].forEach(function(k) {
+      html += '<button class="nav-item" id="kw-btn-' + k.id + '" onclick="selectKw(\'' + k.id + '\')">' + k.label + '</button>';
+    });
+    html += '</div>';
+  });
+  sb.innerHTML = html;
+}
+
+function selectKw(id) {
+  var k = KEYWORDS.find(function(x) { return x.id === id; });
+  if (!k) return;
+  document.querySelectorAll('#kw-sidebar .nav-item').forEach(function(el) { el.classList.remove('active'); });
+  var btn = document.getElementById('kw-btn-' + id);
+  if (btn) btn.classList.add('active');
+
+  document.getElementById('kw-sig').textContent = k.sig;
+  var catEl = document.getElementById('kw-cat');
+  catEl.textContent = k.cat;
+  catEl.className = 'badge ' + k.badgeCls;
+  document.getElementById('kw-summary').textContent = k.summary;
+  document.getElementById('kw-detail').textContent = k.detail;
+  var bType = document.getElementById('kw-badge-type');
+  bType.textContent = k.tipType;
+  bType.className = 'badge ' + (k.tipType === 'GOTCHA' ? 'badge-red' : 'badge-amber');
+  document.getElementById('kw-gotcha').textContent = k.gotcha;
+  document.getElementById('code-prod').innerHTML = k.prod;
+  document.getElementById('code-cons').innerHTML = k.cons;
+}
+
+function buildPairSidebar() {
+  var sb = document.getElementById('pair-sidebar');
+  var html = '<div class="cat-group"><div class="cat-title">Ordered Flows</div>';
+  PAIRS.forEach(function(p) {
+    html += '<button class="nav-item" id="pair-btn-' + p.id + '" onclick="selectPair(\'' + p.id + '\')">' +
+            '<span class="nav-pair-title">' + p.title + '</span>' +
+            '<span class="nav-pair-sub">' + p.sub + '</span></button>';
+  });
+  html += '</div>';
+  sb.innerHTML = html;
+}
+
+function selectPair(id) {
+  var p = PAIRS.find(function(x) { return x.id === id; });
+  if (!p) return;
+  document.querySelectorAll('#pair-sidebar .nav-item').forEach(function(el) { el.classList.remove('active'); });
+  var btn = document.getElementById('pair-btn-' + id);
+  if (btn) btn.classList.add('active');
+
+  var fHtml = '';
+  p.steps.forEach(function(s, i) {
+    if (i > 0) fHtml += '<span class="step-arrow">&rarr;</span>';
+    fHtml += '<div class="step-pill"><span class="step-num">' + (i + 1) + '</span>' +
+             '<span class="step-fn">' + s + '</span></div>';
+  });
+  document.getElementById('pair-flow').innerHTML = fHtml;
+  document.getElementById('pair-walkthrough').textContent = p.walkthrough;
+
+  var grid = document.getElementById('pair-code-grid');
+  var cbCard = document.getElementById('pair-cb-card');
+  if (p.hasCb) {
+    grid.classList.add('with-cb');
+    cbCard.style.display = 'flex';
+    document.getElementById('pair-cb').innerHTML = p.cb;
+  } else {
+    grid.classList.remove('with-cb');
+    cbCard.style.display = 'none';
+  }
+  document.getElementById('pair-prod').innerHTML = p.prod;
+  document.getElementById('pair-cons').innerHTML = p.cons;
+}
+
+function switchMode(mode) {
+  document.getElementById('tab-btn-kw').classList.toggle('active', mode === 'kw');
+  document.getElementById('tab-btn-pair').classList.toggle('active', mode === 'pair');
+  document.getElementById('view-kw').classList.toggle('active', mode === 'kw');
+  document.getElementById('view-pair').classList.toggle('active', mode === 'pair');
+}
+
+function copyText(text, btn) {
+  var ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try {
+    document.execCommand('copy');
+    var old = btn.textContent;
+    btn.textContent = 'Copied!';
+    setTimeout(function() { btn.textContent = old; }, 1100);
+  } catch (e) {
+    btn.textContent = 'Error';
+  }
+  document.body.removeChild(ta);
+}
+
+function copyEl(id, btn) {
+  var el = document.getElementById(id);
+  if (!el) return;
+  copyText(el.innerText, btn);
+}
+
+window.addEventListener('DOMContentLoaded', function() {
+  buildKwSidebar();
+  buildPairSidebar();
+  selectKw('trigger');
+  selectPair('p1');
+});
+</script>
+</body>
+</html>
