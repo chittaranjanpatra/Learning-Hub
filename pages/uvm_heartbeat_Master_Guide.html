@@ -1,0 +1,1224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>uvm_heartbeat Master Guide</title>
+<style>
+  :root {
+    --bg: #070b14;
+    --panel: #0f172a;
+    --panel-2: #131c31;
+    --border: #1e293b;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --cyan: #22d3ee;
+    --emerald: #10b981;
+    --amber: #f59e0b;
+    --rose: #fb7185;
+    --indigo: #818cf8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    overflow: hidden;
+  }
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    width: 100vw;
+    padding: 6px 10px;
+    gap: 6px;
+  }
+
+  /* Header */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 5px 12px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+  }
+  .brand { display: flex; align-items: center; gap: 8px; }
+  h1 { font-size: 14px; font-weight: 700; letter-spacing: -0.1px; }
+
+  .badge {
+    background: rgba(34, 211, 238, 0.14);
+    color: var(--cyan);
+    border: 1px solid rgba(34, 211, 238, 0.42);
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+  }
+  .badge-emerald { background: rgba(16, 185, 129, 0.15); color: var(--emerald); border-color: rgba(16, 185, 129, 0.45); }
+  .badge-amber { background: rgba(245, 158, 11, 0.15); color: var(--amber); border-color: rgba(245, 158, 11, 0.45); }
+  .badge-rose { background: rgba(251, 113, 133, 0.16); color: var(--rose); border-color: rgba(251, 113, 133, 0.48); }
+  .badge-indigo { background: rgba(129, 140, 248, 0.15); color: var(--indigo); border-color: rgba(129, 140, 248, 0.45); }
+
+  .mode-tabs { display: flex; gap: 5px; flex-wrap: wrap; }
+  .mode-tab {
+    background: var(--panel-2);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    padding: 4px 10px;
+    border-radius: 7px;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+  .mode-tab:hover { color: var(--text); border-color: var(--cyan); }
+  .mode-tab.active {
+    background: rgba(34, 211, 238, 0.16);
+    color: var(--cyan);
+    border-color: var(--cyan);
+    box-shadow: 0 0 12px rgba(34, 211, 238, 0.22);
+  }
+
+  /* Main Layout */
+  main { flex: 1; min-height: 0; position: relative; }
+  .view { display: none; height: 100%; gap: 6px; }
+  .view.active-grid { display: grid; grid-template-columns: 245px 1fr; }
+  .view.active-flex { display: flex; flex-direction: column; gap: 6px; height: 100%; min-height: 0; }
+
+  /* Sidebar */
+  .sidebar {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 7px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+    gap: 7px;
+  }
+  .cat-group { display: flex; flex-direction: column; gap: 3px; }
+  .cat-title {
+    font-size: 9.8px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--muted);
+    padding: 2px 5px;
+  }
+  .nav-item {
+    width: 100%;
+    text-align: left;
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+  .nav-item:hover { border-color: var(--cyan); background: rgba(34, 211, 238, 0.08); }
+  .nav-item.active {
+    border-color: var(--cyan);
+    background: rgba(34, 211, 238, 0.15);
+    color: var(--cyan);
+    box-shadow: inset 3px 0 0 var(--cyan), 0 0 10px rgba(34, 211, 238, 0.14);
+  }
+
+  /* Content Column */
+  .content {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+    min-width: 0;
+  }
+
+  /* Info Bar */
+  .info-bar {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 8px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  .info-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .sig {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12.2px;
+    font-weight: 700;
+    color: var(--cyan);
+  }
+  .summary { font-size: 12px; font-weight: 600; color: var(--text); }
+  .detail-box {
+    background: #090f1d;
+    border-left: 3px solid var(--cyan);
+    border-radius: 5px;
+    padding: 6px 9px;
+    font-size: 11.5px;
+    line-height: 1.44;
+    color: #cbd5e1;
+  }
+  .when-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.2px;
+    color: var(--emerald);
+  }
+
+  /* Interactive Control Strip / Timeline */
+  .ctrl-strip {
+    background: var(--panel);
+    border: 1px solid rgba(34, 211, 238, 0.3);
+    border-radius: 9px;
+    padding: 6px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  .ctrl-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .btn-group { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .grp-lbl {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--muted);
+    margin-right: 2px;
+  }
+  .t-btn {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 3px 9px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+  .t-btn:hover { border-color: var(--cyan); }
+  .t-btn.active-cy {
+    background: rgba(34, 211, 238, 0.18);
+    border-color: var(--cyan);
+    color: var(--cyan);
+    box-shadow: 0 0 10px rgba(34, 211, 238, 0.2);
+  }
+  .t-btn.active-am {
+    background: rgba(245, 158, 11, 0.18);
+    border-color: var(--amber);
+    color: #fef3c7;
+    box-shadow: 0 0 10px rgba(245, 158, 11, 0.2);
+  }
+  .t-btn.active-em {
+    background: rgba(16, 185, 129, 0.18);
+    border-color: var(--emerald);
+    color: #d1fae5;
+    box-shadow: 0 0 10px rgba(16, 185, 129, 0.22);
+  }
+  .t-btn.active-rs {
+    background: rgba(251, 113, 133, 0.18);
+    border-color: var(--rose);
+    color: #ffe4e6;
+    box-shadow: 0 0 10px rgba(251, 113, 133, 0.22);
+  }
+
+  .status-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .c-pill {
+    padding: 2px 7px;
+    border-radius: 5px;
+    font-family: ui-monospace, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    color: var(--muted);
+  }
+  .c-pill.ok { background: rgba(16, 185, 129, 0.16); border-color: var(--emerald); color: var(--emerald); }
+  .c-pill.miss { background: rgba(251, 113, 133, 0.18); border-color: var(--rose); color: var(--rose); }
+  .c-pill.paused { background: rgba(245, 158, 11, 0.16); border-color: var(--amber); color: var(--amber); }
+
+  .verdict {
+    padding: 3px 9px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+  }
+  .verdict.pass { background: rgba(16, 185, 129, 0.2); border: 1px solid var(--emerald); color: #6ee7b7; }
+  .verdict.fail { background: rgba(251, 113, 133, 0.22); border: 1px solid var(--rose); color: #fda4af; }
+
+  .tl-note {
+    background: #090f1d;
+    border-left: 3px solid var(--emerald);
+    border-radius: 5px;
+    padding: 4px 8px;
+    font-size: 11.2px;
+    line-height: 1.38;
+    color: #d1fae5;
+  }
+  .tl-note.warn { border-left-color: var(--rose); color: #ffe4e6; }
+  .tl-note.amber { border-left-color: var(--amber); color: #fef3c7; }
+
+  /* Code Grids */
+  .code-grid-2 { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .code-grid-3 { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .code-grid-2x2 {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .code-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 7px 9px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    flex: 1;
+  }
+  .card-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 5px;
+    flex-shrink: 0;
+    gap: 6px;
+  }
+  .card-label {
+    font-size: 10.6px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--muted);
+  }
+  .copy-btn {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 2px 8px;
+    font-size: 10.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.12s ease;
+  }
+  .copy-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+
+  pre {
+    background: #060a14;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 9px 11px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12.6px;
+    line-height: 1.5;
+    overflow: auto;
+    color: #e2e8f0;
+    flex: 1;
+    min-height: 0;
+    white-space: pre;
+  }
+  .sim-log {
+    background: #050911;
+    border: 1px solid rgba(16, 185, 129, 0.35);
+    border-radius: 7px;
+    padding: 9px 11px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.5;
+    color: #6ee7b7;
+    overflow: auto;
+    flex: 1;
+    min-height: 0;
+    white-space: pre;
+  }
+  .sim-log.fail { border-color: rgba(251, 113, 133, 0.45); color: #fda4af; }
+
+  /* Drawer */
+  .drawer {
+    background: var(--panel);
+    border: 1px solid rgba(129, 140, 248, 0.4);
+    border-radius: 9px;
+    padding: 7px 9px;
+    display: none;
+    flex-direction: column;
+    gap: 5px;
+    height: 155px;
+    flex-shrink: 0;
+  }
+  .drawer.open { display: flex; }
+
+  /* Placement Guide Cards (Tab 4) */
+  .guide-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 11px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .guide-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .guide-block {
+    background: #090f1d;
+    border-left: 3px solid var(--cyan);
+    border-radius: 6px;
+    padding: 7px 9px;
+    font-size: 11.7px;
+    line-height: 1.44;
+    color: #cbd5e1;
+  }
+  .guide-block.rose { border-left-color: var(--rose); }
+  .guide-block strong { color: var(--text); }
+
+  .rule-bar {
+    background: rgba(245, 158, 11, 0.1);
+    border: 1px solid rgba(245, 158, 11, 0.4);
+    border-radius: 8px;
+    padding: 7px 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    color: #fef3c7;
+    flex-shrink: 0;
+  }
+
+  /* Syntax Highlighting & Glowing Pills */
+  .kw { color: #818cf8; font-weight: 600; }
+  .str { color: #34d399; }
+  .cm { color: #64748b; font-style: italic; }
+
+  .pill-type {
+    display: inline-block;
+    padding: 0 5px;
+    border-radius: 4px;
+    font-weight: 700;
+    color: var(--indigo);
+    background: rgba(129, 140, 248, 0.16);
+    border: 1px solid rgba(129, 140, 248, 0.45);
+    box-shadow: 0 0 8px rgba(129, 140, 248, 0.18);
+  }
+  .pill-var {
+    display: inline-block;
+    padding: 0 5px;
+    border-radius: 4px;
+    font-weight: 700;
+    color: var(--amber);
+    background: rgba(245, 158, 11, 0.16);
+    border: 1px solid rgba(245, 158, 11, 0.45);
+    box-shadow: 0 0 8px rgba(245, 158, 11, 0.18);
+  }
+  .pill-api {
+    display: inline-block;
+    padding: 0 5px;
+    border-radius: 4px;
+    font-weight: 700;
+    color: var(--emerald);
+    background: rgba(16, 185, 129, 0.16);
+    border: 1px solid rgba(16, 185, 129, 0.48);
+    box-shadow: 0 0 8px rgba(16, 185, 129, 0.2);
+  }
+  .pill-ctrl {
+    display: inline-block;
+    padding: 0 5px;
+    border-radius: 4px;
+    font-weight: 700;
+    color: var(--cyan);
+    background: rgba(34, 211, 238, 0.16);
+    border: 1px solid rgba(34, 211, 238, 0.48);
+    box-shadow: 0 0 8px rgba(34, 211, 238, 0.2);
+  }
+  .pill-mode {
+    display: inline-block;
+    padding: 0 5px;
+    border-radius: 4px;
+    font-weight: 700;
+    color: var(--rose);
+    background: rgba(251, 113, 133, 0.16);
+    border: 1px solid rgba(251, 113, 133, 0.48);
+    box-shadow: 0 0 8px rgba(251, 113, 133, 0.22);
+  }
+
+  @media (max-width: 1024px) {
+    html, body { overflow: auto; }
+    .app { height: auto; min-height: 100vh; }
+    .view.active-grid { grid-template-columns: 1fr; }
+    .sidebar { max-height: 220px; }
+    .code-grid-2, .code-grid-3, .code-grid-2x2 { grid-template-columns: 1fr; grid-template-rows: auto; }
+    pre, .sim-log { max-height: 280px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <span class="badge">UVM</span>
+      <h1>uvm_heartbeat Master Guide</h1>
+    </div>
+    <div class="mode-tabs">
+      <button class="mode-tab" id="tab-btn-kw" onclick="switchMode('kw')">1. Keywords Explorer</button>
+      <button class="mode-tab active" id="tab-btn-mc" onclick="switchMode('mc')">2. Multi-Component (drv + mon + sb)</button>
+      <button class="mode-tab" id="tab-btn-pr" onclick="switchMode('pr')">3. Pause &amp; Resume (Reset/Idle)</button>
+      <button class="mode-tab" id="tab-btn-pg" onclick="switchMode('pg')">4. Placement &amp; Hang Guide</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- TAB 1: KEYWORDS EXPLORER -->
+    <section id="view-kw" class="view">
+      <aside class="sidebar" id="kw-sidebar"></aside>
+      <div class="content">
+        <div class="info-bar">
+          <div class="info-top">
+            <span class="sig" id="kw-sig"></span>
+            <span class="badge" id="kw-cat"></span>
+          </div>
+          <div class="summary" id="kw-summary"></div>
+          <div class="detail-box" id="kw-detail"></div>
+          <div class="when-row">
+            <span class="badge badge-emerald">WHEN TO USE</span>
+            <span id="kw-when"></span>
+          </div>
+        </div>
+
+        <div class="code-card" style="flex:1;">
+          <div class="card-hdr">
+            <span class="card-label" id="kw-code-label">SystemVerilog Example</span>
+            <button class="copy-btn" onclick="copyEl('kw-code', this)">Copy</button>
+          </div>
+          <pre id="kw-code"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: MULTI-COMPONENT (drv + mon + sb) [DEFAULT ACTIVE] -->
+    <section id="view-mc" class="view active-flex">
+      <div class="ctrl-strip">
+        <div class="ctrl-row">
+          <div class="btn-group">
+            <span class="grp-lbl">Mode:</span>
+            <button class="t-btn active-rs" id="mc-mode-all" onclick="setMcMode('ALL')">UVM_ALL_ACTIVE</button>
+            <button class="t-btn" id="mc-mode-any" onclick="setMcMode('ANY')">UVM_ANY_ACTIVE</button>
+            <span class="grp-lbl" style="margin-left:8px;">Window:</span>
+            <button class="t-btn active-cy" id="mc-win-1" onclick="setMcWin(1)">Window 1 (0&ndash;50ns): All 3 Beat</button>
+            <button class="t-btn" id="mc-win-2" onclick="setMcWin(2)">Window 2 (50&ndash;100ns): Only drv Beats</button>
+          </div>
+          <div class="status-pills">
+            <span class="c-pill ok" id="st-drv">drv: BEAT</span>
+            <span class="c-pill ok" id="st-mon">mon: BEAT</span>
+            <span class="c-pill ok" id="st-sb">sb: BEAT</span>
+            <span class="verdict pass" id="mc-verdict">PASS</span>
+            <button class="copy-btn" id="mc-log-btn" onclick="toggleMcDrawer()">Show Expected Log</button>
+          </div>
+        </div>
+        <div class="tl-note" id="mc-note"></div>
+      </div>
+
+      <div class="code-grid-2x2">
+        <div class="code-card" style="border-color: rgba(34, 211, 238, 0.45);">
+          <div class="card-hdr">
+            <span class="card-label" style="color: var(--cyan);">my_env (Creates hb_obj, hb_ev, hb &bull; ::set &bull; 50ns Timer)</span>
+            <button class="copy-btn" onclick="copyEl('mc-env-code', this)">Copy</button>
+          </div>
+          <pre id="mc-env-code"></pre>
+        </div>
+        <div class="code-card">
+          <div class="card-hdr">
+            <span class="card-label">my_driver (Gets hb_obj &bull; Beats @ 10ns &amp; 70ns)</span>
+            <button class="copy-btn" onclick="copyEl('mc-drv-code', this)">Copy</button>
+          </div>
+          <pre id="mc-drv-code"></pre>
+        </div>
+        <div class="code-card">
+          <div class="card-hdr">
+            <span class="card-label">my_monitor (Gets hb_obj &bull; Beats @ 20ns, Silent in W2)</span>
+            <button class="copy-btn" onclick="copyEl('mc-mon-code', this)">Copy</button>
+          </div>
+          <pre id="mc-mon-code"></pre>
+        </div>
+        <div class="code-card">
+          <div class="card-hdr">
+            <span class="card-label">my_scoreboard (Gets hb_obj &bull; Beats @ 30ns, Silent in W2)</span>
+            <button class="copy-btn" onclick="copyEl('mc-sb-code', this)">Copy</button>
+          </div>
+          <pre id="mc-sb-code"></pre>
+        </div>
+      </div>
+
+      <div class="drawer" id="mc-drawer">
+        <div class="card-hdr" style="margin-bottom:0;">
+          <span class="card-label" id="mc-log-title">Expected Simulation Log</span>
+          <div class="btn-group">
+            <button class="copy-btn" onclick="copyEl('mc-log-box', this)">Copy</button>
+            <button class="copy-btn" onclick="toggleMcDrawer()">Close</button>
+          </div>
+        </div>
+        <div class="sim-log" id="mc-log-box"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: PAUSE & RESUME (RESET / IDLE) -->
+    <section id="view-pr" class="view">
+      <div class="ctrl-strip">
+        <div class="ctrl-row">
+          <div class="btn-group">
+            <span class="grp-lbl">Phase:</span>
+            <button class="t-btn active-am" id="pr-btn-0" onclick="setPrPhase(0)">0&ndash;100ns: RESET (hb.stop())</button>
+            <button class="t-btn" id="pr-btn-1" onclick="setPrPhase(1)">100&ndash;200ns: ACTIVE (hb.start(hb_ev))</button>
+            <button class="t-btn" id="pr-btn-2" onclick="setPrPhase(2)">200&ndash;300ns: IDLE (hb.stop())</button>
+          </div>
+          <div class="status-pills">
+            <span class="c-pill paused" id="pr-state-pill">WATCHDOG: PAUSED</span>
+            <span class="c-pill ok" id="pr-drv-pill">drv: SILENT (OK)</span>
+          </div>
+        </div>
+        <div class="tl-note amber" id="pr-note"></div>
+      </div>
+
+      <div class="code-grid-2">
+        <div class="code-card">
+          <div class="card-hdr">
+            <span class="card-label">my_driver (Silent in Reset &amp; Idle, Beats Every 20ns When Active)</span>
+            <button class="copy-btn" onclick="copyEl('pr-drv-code', this)">Copy</button>
+          </div>
+          <pre id="pr-drv-code"></pre>
+        </div>
+        <div class="code-card" style="border-color: rgba(34, 211, 238, 0.4);">
+          <div class="card-hdr">
+            <span class="card-label" style="color: var(--cyan);">my_env (Calls hb.stop() / hb.start(hb_ev) Around Phases)</span>
+            <button class="copy-btn" onclick="copyEl('pr-env-code', this)">Copy</button>
+          </div>
+          <pre id="pr-env-code"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: PLACEMENT & HANG GUIDE -->
+    <section id="view-pg" class="view">
+      <div class="code-grid-3">
+        <div class="guide-card">
+          <div class="guide-title">
+            <span style="color: var(--cyan);">1. Driver</span>
+            <span class="badge">STIMULUS PATH</span>
+          </div>
+          <div class="guide-block">
+            <strong>Where to place:</strong> Right after finishing a bus transaction / handshake (just before or right after <code>seq_item_port.item_done()</code>).
+          </div>
+          <div class="guide-block rose">
+            <strong>Hangs it catches:</strong> AXI <code>AWREADY</code> stall, forgotten <code>item_done()</code>, stuck sequence, or deadlocked arbiter.
+          </div>
+          <div class="card-hdr" style="margin-bottom:0;">
+            <span class="card-label">Exact Placement</span>
+            <button class="copy-btn" onclick="copyEl('pg-drv-code', this)">Copy</button>
+          </div>
+          <pre id="pg-drv-code"></pre>
+        </div>
+
+        <div class="guide-card">
+          <div class="guide-title">
+            <span style="color: var(--emerald);">2. Monitor</span>
+            <span class="badge badge-emerald">RESPONSE PATH</span>
+          </div>
+          <div class="guide-block">
+            <strong>Where to place:</strong> Right after observing a complete valid transfer on the interface (right next to <code>ap.write(tr)</code>).
+          </div>
+          <div class="guide-block rose">
+            <strong>Hangs it catches:</strong> Silent/deadlocked DUT that accepts requests but never drives valid outputs back on the bus.
+          </div>
+          <div class="card-hdr" style="margin-bottom:0;">
+            <span class="card-label">Exact Placement</span>
+            <button class="copy-btn" onclick="copyEl('pg-mon-code', this)">Copy</button>
+          </div>
+          <pre id="pg-mon-code"></pre>
+        </div>
+
+        <div class="guide-card">
+          <div class="guide-title">
+            <span style="color: var(--amber);">3. Scoreboard</span>
+            <span class="badge badge-amber">CHECKING PATH</span>
+          </div>
+          <div class="guide-block">
+            <strong>Where to place:</strong> Right after popping and checking a transaction (inside <code>write()</code> or after comparing expected vs. actual in <code>run_phase()</code>).
+          </div>
+          <div class="guide-block rose">
+            <strong>Hangs it catches:</strong> Stuck analysis FIFO, dropped completion entry, or mismatched queue where comparisons stopped happening.
+          </div>
+          <div class="card-hdr" style="margin-bottom:0;">
+            <span class="card-label">Exact Placement</span>
+            <button class="copy-btn" onclick="copyEl('pg-sb-code', this)">Copy</button>
+          </div>
+          <pre id="pg-sb-code"></pre>
+        </div>
+      </div>
+
+      <div class="rule-bar">
+        <span class="badge badge-amber">QUICK RULE</span>
+        <span><strong>Beat on actual transaction progress</strong> (one completed transfer / check)—never inside an idle <code>forever @(posedge clk)</code> polling loop, or a hung DUT will falsely appear alive.</span>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+// Safe SINGLE-PASS tokenizer so HTML tags, class="..." attributes, strings, and comments NEVER collide
+function highlightHB(raw) {
+  var h = raw
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+
+  var tokenRe = /(\/\/[^\n]*|"[^"]*"|\b(?:UVM_ALL_ACTIVE|UVM_ANY_ACTIVE|UVM_ONE_ACTIVE|uvm_callbacks_objection|uvm_heartbeat|uvm_event|set_heartbeat|set_mode|raise_objection|drop_objection|trigger|start|stop|add|hb_obj|hb_ev|hb|class|extends|endclass|function|endfunction|task|endtask|void|int|bit|string|new|super|this|if|else|begin|end|forever|repeat|fork|join_none|initial|module|endmodule)\b)/g;
+
+  return h.replace(tokenRe, function(m) {
+    if (m.indexOf('//') === 0) return '<span class="cm">' + m + '</span>';
+    if (m.charAt(0) === '"') return '<span class="str">' + m + '</span>';
+    if (m === 'UVM_ALL_ACTIVE' || m === 'UVM_ANY_ACTIVE' || m === 'UVM_ONE_ACTIVE') {
+      return '<span class="pill-mode">' + m + '</span>';
+    }
+    if (m === 'uvm_heartbeat' || m === 'uvm_callbacks_objection' || m === 'uvm_event') {
+      return '<span class="pill-type">' + m + '</span>';
+    }
+    if (m === 'hb' || m === 'hb_obj' || m === 'hb_ev') {
+      return '<span class="pill-var">' + m + '</span>';
+    }
+    if (m === 'set_heartbeat' || m === 'set_mode' || m === 'raise_objection' || m === 'drop_objection' || m === 'add') {
+      return '<span class="pill-api">' + m + '</span>';
+    }
+    if (m === 'start' || m === 'stop' || m === 'trigger') {
+      return '<span class="pill-ctrl">' + m + '</span>';
+    }
+    return '<span class="kw">' + m + '</span>';
+  });
+}
+
+var KEYWORDS = [
+  {
+    id: 'uvm_heartbeat', cat: 'Core Setup', label: 'uvm_heartbeat',
+    sig: 'class uvm_heartbeat extends uvm_object', badgeCls: 'badge-indigo',
+    summary: 'Built-in UVM deadlock/hang watchdog that monitors component activity across periodic event windows.',
+    detail: 'Unlike uvm_top.set_timeout() which only tells you the entire simulation timed out, uvm_heartbeat monitors a registered list of components and immediately raises a UVM_FATAL [HBFAIL] identifying which component stopped beating during the current window. It attaches internally to a uvm_callbacks_objection handle.',
+    when: 'Attach in my_env to monitor long-running driver, monitor, and scoreboard components during active traffic.',
+    code:
+      'uvm_heartbeat            hb;\n' +
+      'uvm_callbacks_objection  hb_obj;\n' +
+      'uvm_event                hb_ev;\n\n' +
+      'function void build_phase(uvm_phase phase);\n' +
+      '  super.build_phase(phase);\n' +
+      '  hb_obj = new("hb_obj");\n' +
+      '  hb_ev  = new("hb_ev");\n' +
+      '  hb     = new("hb", this, hb_obj);\n' +
+      'endfunction'
+  },
+  {
+    id: 'uvm_callbacks_objection', cat: 'Core Setup', label: 'uvm_callbacks_objection',
+    sig: 'class uvm_callbacks_objection extends uvm_objection', badgeCls: 'badge-indigo',
+    summary: 'Special objection object with callbacks enabled so uvm_heartbeat can count raised/dropped events.',
+    detail: 'uvm_heartbeat works by registering an internal callback on hb_obj to record every raise_objection(this) and drop_objection(this) call inside the active window. A standard phase objection does not fire heartbeat callbacks, so you must share a uvm_callbacks_objection instance via uvm_config_db.',
+    when: 'Share one hb_obj handle from my_env to drv, mon, and sb via uvm_config_db#(uvm_callbacks_objection)::set().',
+    code:
+      '// In my_env::build_phase\n' +
+      'hb_obj = new("hb_obj");\n' +
+      'uvm_config_db#(uvm_callbacks_objection)::set(\n' +
+      '  this, "*", "hb_obj", hb_obj);\n\n' +
+      '// In my_driver / my_monitor / my_scoreboard\n' +
+      'hb_obj.raise_objection(this);\n' +
+      'hb_obj.drop_objection(this);'
+  },
+  {
+    id: 'set_heartbeat', cat: 'Core Setup', label: 'set_heartbeat(ev, comps)',
+    sig: 'function void set_heartbeat(uvm_event e, ref uvm_component comps[$])', badgeCls: 'badge-emerald',
+    summary: 'Binds the window-trigger event and registers the initial list of monitored components, then starts monitoring.',
+    detail: 'Calling hb.set_heartbeat(hb_ev, \'{drv, mon, sb}) attaches the heartbeat watchdog to hb_ev, adds all listed components, and automatically invokes start(). You can call hb.add(comp) later if you need to register additional components dynamically.',
+    when: 'Call in start_of_simulation_phase() after all child components have been constructed.',
+    code:
+      'function void start_of_simulation_phase(uvm_phase phase);\n' +
+      '  super.start_of_simulation_phase(phase);\n' +
+      '  hb.set_mode(UVM_ALL_ACTIVE);\n' +
+      '  hb.set_heartbeat(hb_ev, \'{drv, mon, sb});\n' +
+      'endfunction'
+  },
+  {
+    id: 'set_mode', cat: 'Core Setup', label: 'set_mode(mode)',
+    sig: 'function uvm_heartbeat_modes set_mode(uvm_heartbeat_modes mode = UVM_NO_HB_MODE)', badgeCls: 'badge-emerald',
+    summary: 'Selects how strictly components must beat inside each hb_ev checking window.',
+    detail: 'Configures the pass/fail rule evaluated whenever hb_ev.trigger() fires. Choose UVM_ALL_ACTIVE for tightly coupled pipelines, UVM_ANY_ACTIVE for multi-agent setups where some agents can be idle, or UVM_ONE_ACTIVE for mutually exclusive protocols.',
+    when: 'Call before set_heartbeat() or anytime you switch verification modes between phases.',
+    code:
+      '// Tightly coupled drv -> mon -> sb pipeline\n' +
+      'hb.set_mode(UVM_ALL_ACTIVE);\n\n' +
+      '// Asymmetric multi-agent environment\n' +
+      'hb.set_mode(UVM_ANY_ACTIVE);'
+  },
+  {
+    id: 'UVM_ALL_ACTIVE', cat: 'Modes', label: 'UVM_ALL_ACTIVE',
+    sig: 'enum uvm_heartbeat_modes::UVM_ALL_ACTIVE', badgeCls: 'badge-rose',
+    summary: 'Every registered component must raise/drop hb_obj at least once during each window.',
+    detail: 'This is the strictest and most commonly used mode for a single agent pipeline. If even one component (for example my_monitor or my_scoreboard) stays silent for a full hb_ev window, uvm_heartbeat raises UVM_FATAL [HBFAIL] at the end of that window.',
+    when: 'Use for a single AXI/NVMe agent chain where driver traffic must produce monitor and scoreboard activity.',
+    code:
+      'hb.set_mode(UVM_ALL_ACTIVE);\n' +
+      'hb.set_heartbeat(hb_ev, \'{drv, mon, sb});\n' +
+      '// PASS only if drv, mon, AND sb all beat in every 50ns window.'
+  },
+  {
+    id: 'UVM_ANY_ACTIVE', cat: 'Modes', label: 'UVM_ANY_ACTIVE',
+    sig: 'enum uvm_heartbeat_modes::UVM_ANY_ACTIVE', badgeCls: 'badge-rose',
+    summary: 'At least one registered component must beat during each window for the check to pass.',
+    detail: 'As long as any single monitored component updates hb_obj before hb_ev.trigger() fires, the entire window passes. A UVM_FATAL is thrown only if all registered components go silent simultaneously during the same window.',
+    when: 'Use in multi-port SoCs where Agent A may legitimately sit idle while Agent B is running traffic.',
+    code:
+      'hb.set_mode(UVM_ANY_ACTIVE);\n' +
+      'hb.set_heartbeat(hb_ev, \'{drv, mon, sb});\n' +
+      '// PASS if at least ONE component beats per 50ns window.'
+  },
+  {
+    id: 'UVM_ONE_ACTIVE', cat: 'Modes', label: 'UVM_ONE_ACTIVE',
+    sig: 'enum uvm_heartbeat_modes::UVM_ONE_ACTIVE', badgeCls: 'badge-rose',
+    summary: 'Exactly one registered component must beat per window (0 or more than 1 fails).',
+    detail: 'Enforces mutual exclusion across monitored components. If zero components beat (hang) or two or more components beat in the same window (unexpected overlap), uvm_heartbeat flags a fatal error.',
+    when: 'Use for single-master-at-a-time or ping-pong arbitration checks.',
+    code:
+      'hb.set_mode(UVM_ONE_ACTIVE);\n' +
+      'hb.set_heartbeat(hb_ev, \'{master_a, master_b});\n' +
+      '// Exactly ONE master must be active per window.'
+  },
+  {
+    id: 'start', cat: 'Control & Trigger', label: 'hb.start(ev)',
+    sig: 'function void start(uvm_event e = null)', badgeCls: 'badge',
+    summary: 'Resumes heartbeat monitoring on the given event and clears stale beat counts.',
+    detail: 'Re-enables window checking after a previous hb.stop() call. Passing hb_ev binds to that event (or leaving it null reuses the previously bound event). Starting resets the counter so components get a clean full window.',
+    when: 'Call right after reset deasserts or right when active traffic resumes after an idle gap.',
+    code:
+      '// After reset completes at 100ns\n' +
+      '#100ns;\n' +
+      'hb.start(hb_ev);\n' +
+      '&#96;uvm_info("ENV", "Heartbeat STARTED for active traffic.", UVM_LOW)'
+  },
+  {
+    id: 'stop', cat: 'Control & Trigger', label: 'hb.stop()',
+    sig: 'function void stop()', badgeCls: 'badge',
+    summary: 'Pauses heartbeat monitoring immediately so hb_ev.trigger() calls are ignored.',
+    detail: 'Detaches the watchdog evaluation from hb_ev without deleting your registered component list. This prevents false UVM_FATAL [HBFAIL] errors during reset, power-down, or intentional quiet gaps between traffic bursts.',
+    when: 'Call at time 0 if simulation starts in reset, and right before entering any idle phase.',
+    code:
+      '// Pause at time 0 during reset\n' +
+      'hb.set_heartbeat(hb_ev, \'{drv});\n' +
+      'hb.stop();\n' +
+      '&#96;uvm_info("ENV", "Heartbeat PAUSED for reset.", UVM_LOW)'
+  },
+  {
+    id: 'trigger', cat: 'Control & Trigger', label: 'hb_ev.trigger()',
+    sig: 'virtual function void trigger(uvm_object data = null)', badgeCls: 'badge',
+    summary: 'Closes the current checking window and forces uvm_heartbeat to evaluate all beats.',
+    detail: 'uvm_heartbeat does not contain its own internal clock or timer. Instead, your environment drives hb_ev.trigger() periodically (either every fixed time like #50ns or every N clock cycles) to define the exact checking window.',
+    when: 'Run inside a background fork...join_none loop in my_env::run_phase().',
+    code:
+      'task run_phase(uvm_phase phase);\n' +
+      '  fork\n' +
+      '    forever begin\n' +
+      '      #50ns;\n' +
+      '      hb_ev.trigger(); // Evaluates beats in the last 50ns\n' +
+      '    end\n' +
+      '  join_none\n' +
+      'endtask'
+  }
+];
+
+function buildKwSidebar() {
+  var sb = document.getElementById('kw-sidebar');
+  var groups = {};
+  KEYWORDS.forEach(function(k) {
+    if (!groups[k.cat]) groups[k.cat] = [];
+    groups[k.cat].push(k);
+  });
+  var html = '';
+  Object.keys(groups).forEach(function(cat) {
+    html += '<div class="cat-group"><div class="cat-title">' + cat + '</div>';
+    groups[cat].forEach(function(k) {
+      html += '<button class="nav-item" id="kw-btn-' + k.id + '" onclick="selectKw(\'' + k.id + '\')">' + k.label + '</button>';
+    });
+    html += '</div>';
+  });
+  sb.innerHTML = html;
+}
+
+function selectKw(id) {
+  var k = KEYWORDS.find(function(x) { return x.id === id; });
+  if (!k) return;
+  document.querySelectorAll('#kw-sidebar .nav-item').forEach(function(el) { el.classList.remove('active'); });
+  document.getElementById('kw-btn-' + id).classList.add('active');
+
+  document.getElementById('kw-sig').textContent = k.sig;
+  var catEl = document.getElementById('kw-cat');
+  catEl.textContent = k.cat;
+  catEl.className = 'badge ' + k.badgeCls;
+  document.getElementById('kw-summary').textContent = k.summary;
+  document.getElementById('kw-detail').textContent = k.detail;
+  document.getElementById('kw-when').textContent = k.when;
+  document.getElementById('kw-code').innerHTML = highlightHB(k.code);
+}
+
+// TAB 2: Multi-Component (drv + mon + sb)
+var mcMode = 'ALL';
+var mcWin = 1;
+
+function populateMultiComponent() {
+  var modeToken = mcMode === 'ALL' ? 'UVM_ALL_ACTIVE' : 'UVM_ANY_ACTIVE';
+  document.getElementById('mc-env-code').innerHTML = highlightHB(
+    'class my_env extends uvm_env;\n' +
+    '  &#96;uvm_component_utils(my_env)\n' +
+    '  my_driver drv; my_monitor mon; my_scoreboard sb;\n' +
+    '  uvm_heartbeat hb; uvm_callbacks_objection hb_obj; uvm_event hb_ev;\n' +
+    '  function void build_phase(uvm_phase phase);\n' +
+    '    super.build_phase(phase);\n' +
+    '    drv = my_driver::type_id::create("drv", this);\n' +
+    '    mon = my_monitor::type_id::create("mon", this);\n' +
+    '    sb  = my_scoreboard::type_id::create("sb", this);\n' +
+    '    hb_obj = new("hb_obj"); hb_ev = new("hb_ev");\n' +
+    '    hb = new("hb", this, hb_obj);\n' +
+    '    uvm_config_db#(uvm_callbacks_objection)::set(this, "*", "hb_obj", hb_obj);\n' +
+    '  endfunction\n' +
+    '  function void start_of_simulation_phase(uvm_phase phase);\n' +
+    '    hb.set_mode(' + modeToken + ');\n' +
+    '    hb.set_heartbeat(hb_ev, \'{drv, mon, sb});\n' +
+    '  endfunction\n' +
+    '  task run_phase(uvm_phase phase);\n' +
+    '    forever begin #50ns; hb_ev.trigger(); end\n' +
+    '  endtask\n' +
+    'endclass'
+  );
+
+  document.getElementById('mc-drv-code').innerHTML = highlightHB(
+    'class my_driver extends uvm_component;\n' +
+    '  &#96;uvm_component_utils(my_driver)\n' +
+    '  uvm_callbacks_objection hb_obj;\n' +
+    '  function void build_phase(uvm_phase phase);\n' +
+    '    super.build_phase(phase);\n' +
+    '    void\'(uvm_config_db#(uvm_callbacks_objection)::get(\n' +
+    '      this, "", "hb_obj", hb_obj));\n' +
+    '  endfunction\n' +
+    '  task run_phase(uvm_phase phase);\n' +
+    '    // Window 1 (0-50ns): Beat at 10ns\n' +
+    '    #10ns;\n' +
+    '    hb_obj.raise_objection(this);\n' +
+    '    hb_obj.drop_objection(this);\n' +
+    '    // Window 2 (50-100ns): Beat at 70ns\n' +
+    '    #60ns;\n' +
+    '    hb_obj.raise_objection(this);\n' +
+    '    hb_obj.drop_objection(this);\n' +
+    '  endtask\n' +
+    'endclass'
+  );
+
+  document.getElementById('mc-mon-code').innerHTML = highlightHB(
+    'class my_monitor extends uvm_component;\n' +
+    '  &#96;uvm_component_utils(my_monitor)\n' +
+    '  uvm_callbacks_objection hb_obj;\n' +
+    '  function void build_phase(uvm_phase phase);\n' +
+    '    super.build_phase(phase);\n' +
+    '    void\'(uvm_config_db#(uvm_callbacks_objection)::get(\n' +
+    '      this, "", "hb_obj", hb_obj));\n' +
+    '  endfunction\n' +
+    '  task run_phase(uvm_phase phase);\n' +
+    '    // Window 1 (0-50ns): Beat at 20ns\n' +
+    '    #20ns;\n' +
+    '    hb_obj.raise_objection(this);\n' +
+    '    hb_obj.drop_objection(this);\n' +
+    '    // Window 2 (50-100ns): Goes silent!\n' +
+    '    &#96;uvm_info("MON", "Going silent in W2...", UVM_LOW)\n' +
+    '  endtask\n' +
+    'endclass'
+  );
+
+  document.getElementById('mc-sb-code').innerHTML = highlightHB(
+    'class my_scoreboard extends uvm_component;\n' +
+    '  &#96;uvm_component_utils(my_scoreboard)\n' +
+    '  uvm_callbacks_objection hb_obj;\n' +
+    '  function void build_phase(uvm_phase phase);\n' +
+    '    super.build_phase(phase);\n' +
+    '    void\'(uvm_config_db#(uvm_callbacks_objection)::get(\n' +
+    '      this, "", "hb_obj", hb_obj));\n' +
+    '  endfunction\n' +
+    '  task run_phase(uvm_phase phase);\n' +
+    '    // Window 1 (0-50ns): Beat at 30ns\n' +
+    '    #30ns;\n' +
+    '    hb_obj.raise_objection(this);\n' +
+    '    hb_obj.drop_objection(this);\n' +
+    '    // Window 2 (50-100ns): Goes silent!\n' +
+    '    &#96;uvm_info("SB", "Going silent in W2...", UVM_LOW)\n' +
+    '  endtask\n' +
+    'endclass'
+  );
+
+  updateMcStatus();
+}
+
+function setMcMode(m) {
+  mcMode = m;
+  document.getElementById('mc-mode-all').className = 't-btn' + (m === 'ALL' ? ' active-rs' : '');
+  document.getElementById('mc-mode-any').className = 't-btn' + (m === 'ANY' ? ' active-em' : '');
+  populateMultiComponent();
+}
+
+function setMcWin(w) {
+  mcWin = w;
+  document.getElementById('mc-win-1').className = 't-btn' + (w === 1 ? ' active-cy' : '');
+  document.getElementById('mc-win-2').className = 't-btn' + (w === 2 ? ' active-am' : '');
+  updateMcStatus();
+}
+
+function updateMcStatus() {
+  var sDrv = document.getElementById('st-drv');
+  var sMon = document.getElementById('st-mon');
+  var sSb = document.getElementById('st-sb');
+  var vEl = document.getElementById('mc-verdict');
+  var note = document.getElementById('mc-note');
+  var logBox = document.getElementById('mc-log-box');
+  var logTitle = document.getElementById('mc-log-title');
+
+  sDrv.textContent = 'drv: BEAT'; sDrv.className = 'c-pill ok';
+
+  if (mcWin === 1) {
+    sMon.textContent = 'mon: BEAT'; sMon.className = 'c-pill ok';
+    sSb.textContent = 'sb: BEAT'; sSb.className = 'c-pill ok';
+    vEl.textContent = 'PASS'; vEl.className = 'verdict pass';
+    note.className = 'tl-note';
+    note.textContent = 'Window 1 (0–50ns): drv beat @ 10ns, mon beat @ 20ns, sb beat @ 30ns. Both UVM_ALL_ACTIVE and UVM_ANY_ACTIVE PASS at 50ns.';
+  } else {
+    sMon.textContent = 'mon: SILENT'; sMon.className = 'c-pill miss';
+    sSb.textContent = 'sb: SILENT'; sSb.className = 'c-pill miss';
+    if (mcMode === 'ALL') {
+      vEl.textContent = 'UVM_FATAL [HBFAIL]'; vEl.className = 'verdict fail';
+      note.className = 'tl-note warn';
+      note.textContent = 'Window 2 (50–100ns) with UVM_ALL_ACTIVE: Only drv beat @ 70ns. mon and sb stayed silent -> UVM_FATAL [HBFAIL] at 100ns!';
+    } else {
+      vEl.textContent = 'PASS'; vEl.className = 'verdict pass';
+      note.className = 'tl-note';
+      note.textContent = 'Window 2 (50–100ns) with UVM_ANY_ACTIVE: mon and sb are silent, but drv beat @ 70ns -> PASS at 100ns!';
+    }
+  }
+
+  if (mcMode === 'ALL') {
+    logTitle.textContent = 'Expected Log (UVM_ALL_ACTIVE)';
+    logBox.className = 'sim-log fail';
+    logBox.textContent =
+      'UVM_INFO @ 10ns:  [DRV] Drove TX #1 -> beating\n' +
+      'UVM_INFO @ 20ns:  [MON] Observed TX #1 -> beating\n' +
+      'UVM_INFO @ 30ns:  [SB]  Checked TX #1 -> beating\n' +
+      'UVM_INFO @ 50ns:  [ENV] hb_ev.trigger() -> PASS (all 3 active)\n' +
+      'UVM_INFO @ 70ns:  [DRV] Drove TX #2 -> beating\n' +
+      'UVM_INFO @ 100ns: [ENV] hb_ev.trigger()\n' +
+      'UVM_FATAL @ 100ns: [HBFAIL] Did not receive an update of hb_obj on mon / sb';
+  } else {
+    logTitle.textContent = 'Expected Log (UVM_ANY_ACTIVE)';
+    logBox.className = 'sim-log';
+    logBox.textContent =
+      'UVM_INFO @ 10ns:  [DRV] Drove TX #1 -> beating\n' +
+      'UVM_INFO @ 20ns:  [MON] Observed TX #1 -> beating\n' +
+      'UVM_INFO @ 30ns:  [SB]  Checked TX #1 -> beating\n' +
+      'UVM_INFO @ 50ns:  [ENV] hb_ev.trigger() -> PASS (all 3 active)\n' +
+      'UVM_INFO @ 70ns:  [DRV] Drove TX #2 -> beating\n' +
+      'UVM_INFO @ 100ns: [ENV] hb_ev.trigger() -> PASS (drv was active)';
+  }
+}
+
+function toggleMcDrawer() {
+  var d = document.getElementById('mc-drawer');
+  var open = d.classList.toggle('open');
+  document.getElementById('mc-log-btn').textContent = open ? 'Hide Expected Log' : 'Show Expected Log';
+}
+
+// TAB 3: Pause & Resume (Reset / Idle)
+function populatePauseResume() {
+  document.getElementById('pr-drv-code').innerHTML = highlightHB(
+    'class my_driver extends uvm_component;\n' +
+    '  &#96;uvm_component_utils(my_driver)\n' +
+    '  uvm_callbacks_objection hb_obj;\n' +
+    '  function void build_phase(uvm_phase phase);\n' +
+    '    super.build_phase(phase);\n' +
+    '    void\'(uvm_config_db#(uvm_callbacks_objection)::get(\n' +
+    '      this, "", "hb_obj", hb_obj));\n' +
+    '  endfunction\n' +
+    '  task run_phase(uvm_phase phase);\n' +
+    '    // 1. 0-100ns RESET: silent (hb is stopped)\n' +
+    '    &#96;uvm_info("DRV", "In RESET (silent)", UVM_LOW)\n' +
+    '    #100ns;\n' +
+    '    // 2. 100-200ns ACTIVE: beat every 20ns\n' +
+    '    repeat (5) begin\n' +
+    '      #20ns;\n' +
+    '      hb_obj.raise_objection(this);\n' +
+    '      hb_obj.drop_objection(this);\n' +
+    '    end\n' +
+    '    // 3. 200-300ns IDLE: silent again (hb is stopped)\n' +
+    '    &#96;uvm_info("DRV", "Entering IDLE (silent)", UVM_LOW)\n' +
+    '    #100ns;\n' +
+    '  endtask\n' +
+    'endclass'
+  );
+
+  document.getElementById('pr-env-code').innerHTML = highlightHB(
+    'class my_env extends uvm_env;\n' +
+    '  &#96;uvm_component_utils(my_env)\n' +
+    '  my_driver drv; uvm_heartbeat hb;\n' +
+    '  uvm_callbacks_objection hb_obj; uvm_event hb_ev;\n' +
+    '  function void start_of_simulation_phase(uvm_phase phase);\n' +
+    '    hb.set_mode(UVM_ALL_ACTIVE);\n' +
+    '    hb.set_heartbeat(hb_ev, \'{drv});\n' +
+    '    hb.stop(); // Pause at time 0 for RESET\n' +
+    '  endfunction\n' +
+    '  task run_phase(uvm_phase phase);\n' +
+    '    fork\n' +
+    '      forever begin #50ns; hb_ev.trigger(); end\n' +
+    '    join_none\n' +
+    '    #100ns;\n' +
+    '    hb.start(hb_ev); // Resume for ACTIVE traffic\n' +
+    '    #100ns;\n' +
+    '    hb.stop();       // Pause before IDLE gap\n' +
+    '  endtask\n' +
+    'endclass'
+  );
+
+  setPrPhase(0);
+}
+
+function setPrPhase(p) {
+  ['pr-btn-0', 'pr-btn-1', 'pr-btn-2'].forEach(function(id) { document.getElementById(id).className = 't-btn'; });
+  var wp = document.getElementById('pr-state-pill');
+  var dp = document.getElementById('pr-drv-pill');
+  var note = document.getElementById('pr-note');
+
+  if (p === 0) {
+    document.getElementById('pr-btn-0').className = 't-btn active-am';
+    wp.textContent = 'WATCHDOG: PAUSED'; wp.className = 'c-pill paused';
+    dp.textContent = 'drv: SILENT (OK)'; dp.className = 'c-pill ok';
+    note.className = 'tl-note amber';
+    note.textContent = '0–100ns (RESET): hb.stop() was called in start_of_simulation_phase(). Even though hb_ev fires at 50ns and drv is silent, no HBFAIL is raised.';
+  } else if (p === 1) {
+    document.getElementById('pr-btn-1').className = 't-btn active-em';
+    wp.textContent = 'WATCHDOG: ACTIVE'; wp.className = 'c-pill ok';
+    dp.textContent = 'drv: BEATING (20ns)'; dp.className = 'c-pill ok';
+    note.className = 'tl-note';
+    note.textContent = '100–200ns (ACTIVE): hb.start(hb_ev) resumes monitoring right after reset deasserts. drv beats every 20ns and passes every 50ns window check.';
+  } else {
+    document.getElementById('pr-btn-2').className = 't-btn active-am';
+    wp.textContent = 'WATCHDOG: PAUSED'; wp.className = 'c-pill paused';
+    dp.textContent = 'drv: SILENT (OK)'; dp.className = 'c-pill ok';
+    note.className = 'tl-note amber';
+    note.textContent = '200–300ns (IDLE): hb.stop() pauses monitoring before drv enters the quiet gap between bursts, avoiding false fatal errors.';
+  }
+}
+
+// TAB 4: Placement & Hang Guide
+function populatePlacementGuide() {
+  document.getElementById('pg-drv-code').innerHTML = highlightHB(
+    'seq_item_port.get_next_item(req);\n' +
+    'drive_bus(req); // e.g. AXI AWVALID/AWREADY\n' +
+    'seq_item_port.item_done();\n' +
+    'hb_obj.raise_objection(this);\n' +
+    'hb_obj.drop_objection(this);'
+  );
+  document.getElementById('pg-mon-code').innerHTML = highlightHB(
+    'collect_transfer(tr);\n' +
+    'ap.write(tr);\n' +
+    '// Beat right after valid transfer observed\n' +
+    'hb_obj.raise_objection(this);\n' +
+    'hb_obj.drop_objection(this);'
+  );
+  document.getElementById('pg-sb-code').innerHTML = highlightHB(
+    'exp_fifo.get(exp_tr);\n' +
+    'act_fifo.get(act_tr);\n' +
+    'compare_tx(exp_tr, act_tr);\n' +
+    'hb_obj.raise_objection(this);\n' +
+    'hb_obj.drop_objection(this);'
+  );
+}
+
+function switchMode(mode) {
+  ['kw', 'mc', 'pr', 'pg'].forEach(function(m) {
+    document.getElementById('tab-btn-' + m).classList.toggle('active', m === mode);
+  });
+  document.getElementById('view-kw').className = 'view' + (mode === 'kw' ? ' active-grid' : '');
+  document.getElementById('view-mc').className = 'view' + (mode === 'mc' ? ' active-flex' : '');
+  document.getElementById('view-pr').className = 'view' + (mode === 'pr' ? ' active-flex' : '');
+  document.getElementById('view-pg').className = 'view' + (mode === 'pg' ? ' active-flex' : '');
+}
+
+function copyText(text, btn) {
+  var ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try {
+    document.execCommand('copy');
+    var old = btn.textContent;
+    btn.textContent = 'Copied!';
+    setTimeout(function() { btn.textContent = old; }, 1100);
+  } catch (e) {
+    btn.textContent = 'Error';
+  }
+  document.body.removeChild(ta);
+}
+function copyEl(id, btn) {
+  var el = document.getElementById(id);
+  if (!el) return;
+  copyText(el.innerText, btn);
+}
+
+window.addEventListener('DOMContentLoaded', function() {
+  buildKwSidebar();
+  selectKw('uvm_heartbeat');
+  populateMultiComponent();
+  populatePauseResume();
+  populatePlacementGuide();
+});
+</script>
+</body>
+</html>
