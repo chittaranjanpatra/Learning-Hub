@@ -1,5 +1,13 @@
 [
   {
+    "title": "UVM_Barrier",
+    "category": "UVM",
+    "date": "2026-12-31",
+    "text": "UVM barrier is concept to synchronize a number of process based on a threshold value.\n\nSuppose we want to test a slave address access at same time.\nso every runphase of axi_master should trigger at same time \n\nThis we can achieve by using uvm_barrier so that it will every master to complete first and wait at a given point and then process their task further",
+    "image": "",
+    "link": "pages/uvm_barrier.html"
+  },
+  {
     "title": "UVM_Event",
     "category": "UVM",
     "date": "2026-12-31",
