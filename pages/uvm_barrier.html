@@ -1,0 +1,1471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>uvm_barrier Master Guide</title>
+<style>
+  :root {
+    --bg: #070b14;
+    --panel: #0f172a;
+    --panel-2: #131c31;
+    --border: #1e293b;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --cyan: #22d3ee;
+    --emerald: #10b981;
+    --amber: #f59e0b;
+    --rose: #fb7185;
+    --indigo: #818cf8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    overflow: hidden;
+  }
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    width: 100vw;
+    padding: 6px 10px;
+    gap: 6px;
+  }
+
+  /* Compact Header */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 5px 12px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+  }
+  .brand { display: flex; align-items: center; gap: 8px; }
+  h1 { font-size: 14px; font-weight: 700; letter-spacing: -0.1px; }
+
+  .badge {
+    background: rgba(34, 211, 238, 0.14);
+    color: var(--cyan);
+    border: 1px solid rgba(34, 211, 238, 0.42);
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+  }
+  .badge-emerald { background: rgba(16, 185, 129, 0.14); color: var(--emerald); border-color: rgba(16, 185, 129, 0.42); }
+  .badge-amber { background: rgba(245, 158, 11, 0.14); color: var(--amber); border-color: rgba(245, 158, 11, 0.42); }
+  .badge-rose { background: rgba(251, 113, 133, 0.14); color: var(--rose); border-color: rgba(251, 113, 133, 0.42); }
+  .badge-indigo { background: rgba(129, 140, 248, 0.14); color: var(--indigo); border-color: rgba(129, 140, 248, 0.42); }
+
+  .mode-tabs { display: flex; gap: 5px; flex-wrap: wrap; }
+  .mode-tab {
+    background: var(--panel-2);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    padding: 4px 10px;
+    border-radius: 7px;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+  .mode-tab:hover { color: var(--text); border-color: var(--cyan); }
+  .mode-tab.active {
+    background: rgba(34, 211, 238, 0.16);
+    color: var(--cyan);
+    border-color: var(--cyan);
+    box-shadow: 0 0 12px rgba(34, 211, 238, 0.22);
+  }
+
+  /* Main Layout */
+  main { flex: 1; min-height: 0; position: relative; }
+  .view { display: none; height: 100%; gap: 6px; }
+  .view.active-grid { display: grid; grid-template-columns: 248px 1fr; }
+  .view.active-flex { display: flex; flex-direction: column; gap: 6px; height: 100%; min-height: 0; }
+
+  /* Sidebar */
+  .sidebar {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 7px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+    gap: 7px;
+  }
+  .cat-group { display: flex; flex-direction: column; gap: 3px; }
+  .cat-title {
+    font-size: 9.8px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--muted);
+    padding: 2px 5px;
+  }
+  .nav-item {
+    width: 100%;
+    text-align: left;
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.14s ease;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .nav-item:hover { border-color: var(--cyan); background: rgba(34, 211, 238, 0.08); }
+  .nav-item.active {
+    border-color: var(--cyan);
+    background: rgba(34, 211, 238, 0.15);
+    color: var(--cyan);
+    box-shadow: inset 3px 0 0 var(--cyan), 0 0 10px rgba(34, 211, 238, 0.14);
+  }
+  .nav-wf-title {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 11.5px;
+    font-weight: 700;
+  }
+  .nav-wf-sub {
+    font-size: 9.6px;
+    color: var(--muted);
+    line-height: 1.25;
+  }
+  .nav-item.active .nav-wf-sub { color: #a5f3fc; }
+
+  /* Content Column */
+  .content {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+    min-width: 0;
+  }
+
+  /* Compact Info / Explanation Bar */
+  .info-bar {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 7px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .info-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .sig {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--cyan);
+  }
+  .summary { font-size: 11.8px; font-weight: 600; color: var(--text); }
+  .detail-box {
+    background: #090f1d;
+    border-left: 3px solid var(--cyan);
+    border-radius: 5px;
+    padding: 4px 8px;
+    font-size: 11.3px;
+    line-height: 1.4;
+    color: #cbd5e1;
+  }
+  .gotcha-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--amber);
+  }
+
+  /* Compact Transaction Bar */
+  .tx-compact-bar {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 4px 9px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+  .tx-compact-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11.5px;
+    color: #e0e7ff;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+
+  /* Timeline Stepper (Tabs 2 & 4) */
+  .timeline-card {
+    background: var(--panel);
+    border: 1px solid rgba(34, 211, 238, 0.28);
+    border-radius: 9px;
+    padding: 6px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  .tl-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .tl-btns { display: flex; gap: 5px; flex-wrap: wrap; }
+  .tl-btn {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 3px 9px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+  .tl-btn:hover { border-color: var(--cyan); }
+  .tl-btn.active {
+    background: rgba(245, 158, 11, 0.18);
+    border-color: var(--amber);
+    color: #fef3c7;
+    box-shadow: 0 0 10px rgba(245, 158, 11, 0.25);
+  }
+  .tl-btn.active.go {
+    background: rgba(16, 185, 129, 0.2);
+    border-color: var(--emerald);
+    color: #d1fae5;
+    box-shadow: 0 0 12px rgba(16, 185, 129, 0.28);
+  }
+  .tl-status { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .m-pill {
+    padding: 2px 7px;
+    border-radius: 5px;
+    font-family: ui-monospace, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    color: var(--muted);
+  }
+  .m-pill.blocked { background: rgba(245, 158, 11, 0.16); border-color: var(--amber); color: var(--amber); }
+  .m-pill.released { background: rgba(16, 185, 129, 0.18); border-color: var(--emerald); color: var(--emerald); }
+  .tl-desc {
+    background: #090f1d;
+    border-left: 3px solid var(--emerald);
+    border-radius: 5px;
+    padding: 4px 8px;
+    font-size: 11.2px;
+    line-height: 1.38;
+    color: #d1fae5;
+  }
+
+  /* Flow Banner & Walkthrough (Tab 3) */
+  .flow-banner {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 5px 9px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+  }
+  .step-pill {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 3px 7px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .step-num {
+    background: var(--cyan);
+    color: #070b14;
+    font-size: 10px;
+    font-weight: 800;
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .step-fn {
+    font-family: ui-monospace, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .step-arrow { color: var(--emerald); font-weight: 900; font-size: 12px; }
+  .walkthrough-box {
+    background: rgba(16, 185, 129, 0.08);
+    border: 1px solid rgba(16, 185, 129, 0.35);
+    border-radius: 8px;
+    padding: 6px 10px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .walkthrough-title {
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--emerald);
+  }
+  .walkthrough-text { font-size: 11.3px; line-height: 1.4; color: #d1fae5; }
+
+  /* Code Grids */
+  .code-grid-1 { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .code-grid-2 { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .code-grid-3 { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .code-grid-2x2 {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .code-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 7px 9px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    flex: 1;
+  }
+  .card-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 5px;
+    flex-shrink: 0;
+    gap: 6px;
+  }
+  .card-label {
+    font-size: 10.6px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--muted);
+  }
+  .toggle-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .copy-btn {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 2px 8px;
+    font-size: 10.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.12s ease;
+  }
+  .copy-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+  .copy-btn.t-active-em { border-color: var(--emerald); color: var(--emerald); background: rgba(16, 185, 129, 0.12); }
+  .copy-btn.t-active-cy { border-color: var(--cyan); color: var(--cyan); background: rgba(34, 211, 238, 0.12); }
+
+  /* Prominent Code Panes */
+  pre {
+    background: #060a14;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 10px 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px;
+    line-height: 1.55;
+    overflow: auto;
+    color: #e2e8f0;
+    flex: 1;
+    min-height: 0;
+    white-space: pre;
+  }
+  .sim-log {
+    background: #050911;
+    border: 1px solid rgba(16, 185, 129, 0.35);
+    border-radius: 7px;
+    padding: 10px 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12.2px;
+    line-height: 1.55;
+    color: #6ee7b7;
+    overflow: auto;
+    flex: 1;
+    min-height: 0;
+    white-space: pre;
+  }
+
+  /* Bottom Toggle Drawer */
+  .drawer {
+    background: var(--panel);
+    border: 1px solid rgba(129, 140, 248, 0.4);
+    border-radius: 9px;
+    padding: 7px 9px;
+    display: none;
+    flex-direction: column;
+    gap: 5px;
+    height: 195px;
+    flex-shrink: 0;
+  }
+  .drawer.open { display: flex; }
+
+  /* Syntax Highlighting & Glowing Barrier Pills */
+  .kw { color: #818cf8; font-weight: 600; }
+  .str { color: #34d399; }
+  .cm { color: #64748b; font-style: italic; }
+
+  .pill-type {
+    display: inline-block;
+    padding: 0 5px;
+    border-radius: 4px;
+    font-weight: 700;
+    color: var(--indigo);
+    background: rgba(129, 140, 248, 0.16);
+    border: 1px solid rgba(129, 140, 248, 0.45);
+    box-shadow: 0 0 8px rgba(129, 140, 248, 0.18);
+  }
+  .pill-var {
+    display: inline-block;
+    padding: 0 5px;
+    border-radius: 4px;
+    font-weight: 700;
+    color: var(--amber);
+    background: rgba(245, 158, 11, 0.16);
+    border: 1px solid rgba(245, 158, 11, 0.45);
+    box-shadow: 0 0 8px rgba(245, 158, 11, 0.18);
+  }
+  .pill-api {
+    display: inline-block;
+    padding: 0 5px;
+    border-radius: 4px;
+    font-weight: 700;
+    color: var(--cyan);
+    background: rgba(34, 211, 238, 0.16);
+    border: 1px solid rgba(34, 211, 238, 0.48);
+    box-shadow: 0 0 9px rgba(34, 211, 238, 0.22);
+  }
+  .pill-wait {
+    display: inline-block;
+    padding: 0 5px;
+    border-radius: 4px;
+    font-weight: 700;
+    color: var(--emerald);
+    background: rgba(16, 185, 129, 0.18);
+    border: 1px solid rgba(16, 185, 129, 0.5);
+    box-shadow: 0 0 10px rgba(16, 185, 129, 0.25);
+  }
+  .pill-ctrl {
+    display: inline-block;
+    padding: 0 5px;
+    border-radius: 4px;
+    font-weight: 700;
+    color: var(--rose);
+    background: rgba(251, 113, 133, 0.16);
+    border: 1px solid rgba(251, 113, 133, 0.48);
+    box-shadow: 0 0 9px rgba(251, 113, 133, 0.2);
+  }
+
+  .hl {
+    background: rgba(34, 211, 238, 0.12);
+    border-left: 3px solid var(--cyan);
+    display: inline-block;
+    width: 100%;
+    padding-left: 4px;
+    margin-left: -4px;
+  }
+  .hl-em {
+    background: rgba(16, 185, 129, 0.12);
+    border-left: 3px solid var(--emerald);
+    display: inline-block;
+    width: 100%;
+    padding-left: 4px;
+    margin-left: -4px;
+  }
+  .hl-rs {
+    background: rgba(251, 113, 133, 0.12);
+    border-left: 3px solid var(--rose);
+    display: inline-block;
+    width: 100%;
+    padding-left: 4px;
+    margin-left: -4px;
+  }
+
+  @media (max-width: 1024px) {
+    html, body { overflow: auto; }
+    .app { height: auto; min-height: 100vh; }
+    .view.active-grid { grid-template-columns: 1fr; }
+    .sidebar { max-height: 220px; }
+    .code-grid-2, .code-grid-3, .code-grid-2x2 { grid-template-columns: 1fr; grid-template-rows: auto; }
+    pre, .sim-log { max-height: 300px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <span class="badge">UVM</span>
+      <h1>uvm_barrier Master Guide</h1>
+    </div>
+    <div class="mode-tabs">
+      <button class="mode-tab active" id="tab-btn-kw" onclick="switchMode('kw')">1. Keywords Explorer</button>
+      <button class="mode-tab" id="tab-btn-axi" onclick="switchMode('axi')">2. AXI 3-Master Contention</button>
+      <button class="mode-tab" id="tab-btn-wf" onclick="switchMode('wf')">3. Ordered Workflows</button>
+      <button class="mode-tab" id="tab-btn-mc" onclick="switchMode('mc')">4. Multi-Class run_phase() Sync</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- TAB 1: KEYWORDS EXPLORER -->
+    <section id="view-kw" class="view active-grid">
+      <aside class="sidebar" id="kw-sidebar"></aside>
+      <div class="content">
+        <div class="info-bar">
+          <div class="info-top">
+            <span class="sig" id="kw-sig"></span>
+            <span class="badge" id="kw-cat"></span>
+          </div>
+          <div class="summary" id="kw-summary"></div>
+          <div class="detail-box" id="kw-detail"></div>
+          <div class="gotcha-row">
+            <span class="badge badge-amber" id="kw-badge-type">TIP</span>
+            <span id="kw-gotcha"></span>
+          </div>
+        </div>
+
+        <div class="code-grid-2">
+          <div class="code-card">
+            <div class="card-hdr">
+              <span class="card-label" id="kw-left-label">Component / Setup</span>
+              <button class="copy-btn" onclick="copyEl('kw-left-code', this)">Copy</button>
+            </div>
+            <pre id="kw-left-code"></pre>
+          </div>
+          <div class="code-card">
+            <div class="card-hdr">
+              <span class="card-label" id="kw-right-label">Usage / Consumer</span>
+              <button class="copy-btn" onclick="copyEl('kw-right-code', this)">Copy</button>
+            </div>
+            <pre id="kw-right-code"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: AXI 3-MASTER CONTENTION -->
+    <section id="view-axi" class="view">
+      <div class="timeline-card">
+        <div class="tl-top">
+          <div class="tl-btns">
+            <button class="tl-btn active" id="tl-10" onclick="setAxiStep(10)">10ns &bull; m0 arrives</button>
+            <button class="tl-btn" id="tl-25" onclick="setAxiStep(25)">25ns &bull; m1 arrives</button>
+            <button class="tl-btn" id="tl-40" onclick="setAxiStep(40)">40ns &bull; m2 arrives &rarr; GATE OPENS</button>
+          </div>
+          <div class="tl-status">
+            <span class="badge badge-amber" id="axi-waiter-badge">Waiters: 0-&gt;1 / 3</span>
+            <span class="m-pill blocked" id="pill-m0">m0: BLOCKED</span>
+            <span class="m-pill" id="pill-m1">m1: SETUP</span>
+            <span class="m-pill" id="pill-m2">m2: SETUP</span>
+          </div>
+        </div>
+        <div class="tl-desc" id="axi-tl-desc"></div>
+      </div>
+
+      <div class="tx-compact-bar">
+        <span class="badge badge-indigo">SHARED axi_tx</span>
+        <span class="tx-compact-code">class axi_tx extends uvm_sequence_item; bit [31:0] addr; bit [31:0] data; // Target: 32'h8000_0000</span>
+        <div class="toggle-row">
+          <button class="copy-btn" id="axi-drawer-btn" onclick="toggleAxiDrawer()">Show contention_test + tb_top &amp; Expected Log @ 40ns</button>
+          <button class="copy-btn" onclick="copyText(AXI_TX_PLAIN, this)">Copy axi_tx</button>
+        </div>
+      </div>
+
+      <div class="code-grid-2">
+        <div class="code-card">
+          <div class="card-hdr">
+            <span class="card-label">axi_master (m0, m1, m2)</span>
+            <button class="copy-btn" onclick="copyEl('axi-master-code', this)">Copy</button>
+          </div>
+          <pre id="axi-master-code"></pre>
+        </div>
+        <div class="code-card">
+          <div class="card-hdr">
+            <span class="card-label">soc_env (start_bar, set_threshold(3))</span>
+            <button class="copy-btn" onclick="copyEl('axi-env-code', this)">Copy</button>
+          </div>
+          <pre id="axi-env-code"></pre>
+        </div>
+      </div>
+
+      <div class="drawer" id="axi-drawer">
+        <div class="card-hdr" style="margin-bottom:0;">
+          <div class="toggle-row">
+            <button class="copy-btn t-active-cy" id="axi-sub-test-btn" onclick="setAxiDrawerTab('test')">contention_test + tb_top</button>
+            <button class="copy-btn" id="axi-sub-log-btn" onclick="setAxiDrawerTab('log')">Expected Log @ 40ns</button>
+          </div>
+          <div class="toggle-row">
+            <button class="copy-btn" onclick="copyAxiDrawer(this)">Copy</button>
+            <button class="copy-btn" onclick="toggleAxiDrawer()">Close</button>
+          </div>
+        </div>
+        <pre id="axi-test-code"></pre>
+        <div class="sim-log" id="axi-log-box" style="display:none;"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: ORDERED WORKFLOWS -->
+    <section id="view-wf" class="view">
+      <aside class="sidebar" id="wf-sidebar"></aside>
+      <div class="content">
+        <div class="flow-banner" id="wf-flow"></div>
+        <div class="walkthrough-box">
+          <div class="walkthrough-title">What You Are Observing</div>
+          <div class="walkthrough-text" id="wf-walkthrough"></div>
+        </div>
+        <div class="code-grid-2">
+          <div class="code-card">
+            <div class="card-hdr">
+              <span class="card-label" id="wf-left-label">Worker / Master Code</span>
+              <button class="copy-btn" onclick="copyEl('wf-left-code', this)">Copy</button>
+            </div>
+            <pre id="wf-left-code"></pre>
+          </div>
+          <div class="code-card">
+            <div class="card-hdr">
+              <span class="card-label" id="wf-right-label">Coordinator / Recovery Code</span>
+              <button class="copy-btn" onclick="copyEl('wf-right-code', this)">Copy</button>
+            </div>
+            <pre id="wf-right-code"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: MULTI-CLASS run_phase() SYNC -->
+    <section id="view-mc" class="view">
+      <div class="timeline-card">
+        <div class="tl-top">
+          <div class="tl-btns">
+            <button class="tl-btn active" id="mc-tl-15" onclick="setMcStep(15)">15ns &bull; driver_comp blocks</button>
+            <button class="tl-btn" id="mc-tl-30" onclick="setMcStep(30)">30ns &bull; monitor_comp blocks</button>
+            <button class="tl-btn" id="mc-tl-45" onclick="setMcStep(45)">45ns &bull; scoreboard_comp &rarr; ALL GO</button>
+          </div>
+          <div class="tl-status">
+            <span class="badge badge-amber" id="mc-waiter-badge">Waiters: 1 / 3</span>
+            <span class="m-pill blocked" id="mc-pill-drv">driver: BLOCKED</span>
+            <span class="m-pill" id="mc-pill-mon">monitor: SETUP</span>
+            <span class="m-pill" id="mc-pill-sb">scoreboard: INIT</span>
+          </div>
+        </div>
+        <div class="tl-desc" id="mc-tl-desc"></div>
+      </div>
+
+      <div class="tx-compact-bar">
+        <span class="badge badge-emerald">4-PANE 2x2 VIEW</span>
+        <span class="tx-compact-code">sync_env (::set) &rarr; driver_comp (15ns) &bull; monitor_comp (30ns) &bull; scoreboard_comp (45ns)</span>
+        <button class="copy-btn" id="mc-drawer-btn" onclick="toggleMcDrawer()">Show Expected Log @ 45ns</button>
+      </div>
+
+      <div class="code-grid-2x2">
+        <div class="code-card" style="border-color: rgba(34, 211, 238, 0.45);">
+          <div class="card-hdr">
+            <span class="card-label" style="color: var(--cyan);">sync_env (CREATES &amp; SETS sync_bar)</span>
+            <button class="copy-btn" onclick="copyEl('mc-env-code', this)">Copy</button>
+          </div>
+          <pre id="mc-env-code"></pre>
+        </div>
+        <div class="code-card">
+          <div class="card-hdr">
+            <span class="card-label">driver_comp (15ns link train &bull; ::get)</span>
+            <button class="copy-btn" onclick="copyEl('mc-drv-code', this)">Copy</button>
+          </div>
+          <pre id="mc-drv-code"></pre>
+        </div>
+        <div class="code-card">
+          <div class="card-hdr">
+            <span class="card-label">monitor_comp (30ns sample setup &bull; ::get)</span>
+            <button class="copy-btn" onclick="copyEl('mc-mon-code', this)">Copy</button>
+          </div>
+          <pre id="mc-mon-code"></pre>
+        </div>
+        <div class="code-card">
+          <div class="card-hdr">
+            <span class="card-label">scoreboard_comp (45ns ref init &bull; ::get)</span>
+            <button class="copy-btn" onclick="copyEl('mc-sb-code', this)">Copy</button>
+          </div>
+          <pre id="mc-sb-code"></pre>
+        </div>
+      </div>
+
+      <div class="drawer" id="mc-drawer" style="height: 155px;">
+        <div class="card-hdr" style="margin-bottom:0;">
+          <span class="card-label" style="color: var(--emerald);">Expected Simulation Log @ 45ns</span>
+          <div class="toggle-row">
+            <button class="copy-btn" onclick="copyEl('mc-log-box', this)">Copy</button>
+            <button class="copy-btn" onclick="toggleMcDrawer()">Close</button>
+          </div>
+        </div>
+        <div class="sim-log" id="mc-log-box"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+var AXI_TX_PLAIN =
+  'class axi_tx extends uvm_sequence_item;\n' +
+  '  `uvm_object_utils(axi_tx)\n' +
+  '  bit [31:0] addr;\n' +
+  '  bit [31:0] data;\n' +
+  '  function new(string name = "axi_tx");\n' +
+  '    super.new(name);\n' +
+  '  endfunction\n' +
+  'endclass';
+
+function highlightBarrier(raw) {
+  var h = raw
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+
+  // Single-pass tokenizer so HTML tags and class="..." attributes are NEVER matched or corrupted
+  var tokenRe = /(\/\/[^\n]*|"[^"]*"|\b(?:uvm_barrier_pool::get_global_pool|uvm_barrier_pool::get_global|wait_for|set_threshold|get_threshold|get_num_waiters|set_auto_reset|reset|cancel|uvm_barrier_pool|uvm_barrier|start_bar|sync_bar|bar|class|extends|endclass|function|endfunction|task|endtask|void|int|bit|string|time|new|super|this|if|else|begin|end|do|while|fork|join_any|disable|module|endmodule|initial)\b)/g;
+
+  return h.replace(tokenRe, function(m) {
+    if (m.indexOf('//') === 0) return '<span class="cm">' + m + '</span>';
+    if (m.charAt(0) === '"') return '<span class="str">' + m + '</span>';
+    if (m === 'uvm_barrier_pool::get_global_pool' || m === 'uvm_barrier_pool::get_global' ||
+        m === 'set_threshold' || m === 'get_threshold' || m === 'get_num_waiters' || m === 'set_auto_reset') {
+      return '<span class="pill-api">' + m + '</span>';
+    }
+    if (m === 'wait_for') return '<span class="pill-wait">' + m + '</span>';
+    if (m === 'reset' || m === 'cancel') return '<span class="pill-ctrl">' + m + '</span>';
+    if (m === 'uvm_barrier_pool' || m === 'uvm_barrier') return '<span class="pill-type">' + m + '</span>';
+    if (m === 'start_bar' || m === 'sync_bar' || m === 'bar') return '<span class="pill-var">' + m + '</span>';
+    return '<span class="kw">' + m + '</span>';
+  });
+}
+
+var KEYWORDS = [
+  {
+    id: 'wait_for', cat: 'Core Sync', label: 'wait_for()',
+    sig: 'virtual task wait_for()', badgeCls: 'badge-emerald',
+    summary: 'Blocks the caller until waiting count reaches threshold, then wakes all processes together.',
+    detail: 'Each process entering wait_for() increments the internal waiter counter and checks whether it has hit threshold. The first N-1 callers suspend at the barrier; when the Nth process arrives, UVM releases every blocked process on the exact same simulation timestamp. If auto_reset is enabled (default 1), the counter resets to 0 immediately after release.',
+    tipType: 'TIP',
+    gotcha: 'The slowest arriving process automatically becomes the trigger that releases everyone.',
+    leftLabel: 'soc_env (sets threshold)',
+    rightLabel: 'axi_master (calls wait_for)',
+    left:
+      'class soc_env extends uvm_env;\n' +
+      '  uvm_barrier start_bar;\n' +
+      '  function void build_phase(uvm_phase phase);\n' +
+      '    start_bar = new("start_bar");\n' +
+      '    start_bar.set_threshold(3);\n' +
+      '    uvm_config_db#(uvm_barrier)::set(this, "m*", "start_bar", start_bar);\n' +
+      '  endfunction\n' +
+      'endclass',
+    right:
+      'class axi_master extends uvm_component;\n' +
+      '  uvm_barrier bar;\n' +
+      '  task run_phase(uvm_phase phase);\n' +
+      '    #(setup_delay); // 10ns, 25ns, 40ns\n' +
+      '    bar.wait_for(); // Releases all at 40ns!\n' +
+      '    `uvm_info(get_name(), "GO! Driving bus", UVM_LOW)\n' +
+      '  endtask\n' +
+      'endclass'
+  },
+  {
+    id: 'set_threshold', cat: 'Core Sync', label: 'set_threshold(N)',
+    sig: 'virtual function void set_threshold(int threshold)', badgeCls: 'badge',
+    summary: 'Sets how many processes must call wait_for() before the gate opens.',
+    detail: 'Internally, uvm_barrier stores a target integer threshold (default 0). Calling set_threshold(N) updates that target and immediately wakes all blocked waiters if num_waiters >= N. Always set this value in build_phase() to match the exact number of participating agents before run_phase() begins.',
+    tipType: 'GOTCHA',
+    gotcha: 'If threshold=3 and only 2 processes ever call wait_for(), both will hang indefinitely.',
+    leftLabel: 'soc_env::build_phase()',
+    rightLabel: 'Worker Component',
+    left:
+      'class soc_env extends uvm_env;\n' +
+      '  uvm_barrier start_bar;\n' +
+      '  function void build_phase(uvm_phase phase);\n' +
+      '    super.build_phase(phase);\n' +
+      '    start_bar = new("start_bar");\n' +
+      '    start_bar.set_threshold(3);\n' +
+      '  endfunction\n' +
+      'endclass',
+    right:
+      'task run_phase(uvm_phase phase);\n' +
+      '  `uvm_info(get_name(), "Waiting for 3/3...", UVM_LOW)\n' +
+      '  bar.wait_for();\n' +
+      'endtask'
+  },
+  {
+    id: 'get_threshold', cat: 'Core Sync', label: 'get_threshold()',
+    sig: 'virtual function int get_threshold()', badgeCls: 'badge',
+    summary: 'Non-blocking query returning the current threshold configured on this barrier.',
+    detail: 'get_threshold() reads the internal target integer without blocking execution or modifying any waiter state. Pairing it with get_num_waiters() produces clear diagnostic logs such as "Arrived: 2 / 3". It is also useful in dynamic testbenches where the number of active agents changes per test.',
+    tipType: 'TIP',
+    gotcha: 'A default threshold of 0 causes wait_for() to return immediately without blocking.',
+    leftLabel: 'soc_env::build_phase()',
+    rightLabel: 'Worker Progress Log',
+    left:
+      'start_bar = new("start_bar");\n' +
+      'start_bar.set_threshold(3);',
+    right:
+      'task run_phase(uvm_phase phase);\n' +
+      '  `uvm_info(get_name(),\n' +
+      '    $sformatf("Progress %0d / %0d",\n' +
+      '      bar.get_num_waiters(), bar.get_threshold()), UVM_LOW)\n' +
+      '  bar.wait_for();\n' +
+      'endtask'
+  },
+  {
+    id: 'set_auto_reset', cat: 'Control & Reset', label: 'set_auto_reset(val)',
+    sig: 'virtual function void set_auto_reset(bit value = 1)', badgeCls: 'badge-indigo',
+    summary: 'Controls whether the barrier automatically resets after releasing all waiters.',
+    detail: 'By default, auto_reset is 1 so the barrier clears num_waiters back to 0 the instant all N processes wake up, letting you reuse the exact same barrier for Phase 2 immediately. Passing set_auto_reset(0) latches the barrier open until you explicitly invoke reset(). Use auto_reset(1) for multi-phase checkpoints and auto_reset(0) for one-shot startup gates.',
+    tipType: 'TIP',
+    gotcha: 'Default is already 1; call it explicitly for clarity or to disable auto-reset with 0.',
+    leftLabel: 'env Setup (Auto-Reset ON)',
+    rightLabel: 'Two-Phase Worker',
+    left:
+      'sync_bar = new("sync_bar");\n' +
+      'sync_bar.set_threshold(3);\n' +
+      'sync_bar.set_auto_reset(1);',
+    right:
+      'task run_phase(uvm_phase phase);\n' +
+      '  do_phase_1();\n' +
+      '  sync_bar.wait_for(); // Gate 1\n' +
+      '  do_phase_2();\n' +
+      '  sync_bar.wait_for(); // Gate 2 (reused!)\n' +
+      'endtask'
+  },
+  {
+    id: 'reset', cat: 'Control & Reset', label: 'reset(wakeup)',
+    sig: 'virtual function void reset(bit wakeup = 1)', badgeCls: 'badge-rose',
+    summary: 'Resets waiter count to 0 and optionally wakes all currently blocked processes.',
+    detail: 'Calling reset(1) immediately unblocks every process parked inside wait_for() and clears num_waiters to 0, making it the go-to recovery call inside a watchdog timeout. Calling reset(0) clears the internal count silently without waking currently blocked tasks. Always check an abort flag after wait_for() if reset(1) may be used to break a deadlock.',
+    tipType: 'GOTCHA',
+    gotcha: 'With wakeup=1, blocked waiters resume right after wait_for() as if the gate opened.',
+    leftLabel: 'Watchdog Timeout Task',
+    rightLabel: 'Worker Component',
+    left:
+      'task watchdog();\n' +
+      '  #200ns;\n' +
+      '  if (bar.get_num_waiters() > 0) begin\n' +
+      '    `uvm_error("WD", "Barrier timeout!")\n' +
+      '    bar.reset(1); // Force-release waiters\n' +
+      '  end\n' +
+      'endtask',
+    right:
+      'task run_phase(uvm_phase phase);\n' +
+      '  bar.wait_for();\n' +
+      '  if (abort_flag) return;\n' +
+      '  drive_traffic();\n' +
+      'endtask'
+  },
+  {
+    id: 'cancel', cat: 'Control & Reset', label: 'cancel()',
+    sig: 'virtual function void cancel()', badgeCls: 'badge-rose',
+    summary: 'Decrements the internal waiter counter by 1 after an aborted wait_for().',
+    detail: 'When a process wraps wait_for() inside fork...join_any with a timeout and executes disable fork, the killed wait_for() task never decrements num_waiters. Calling cancel() right after disable fork restores the accurate waiter count so future diagnostics and thresholds stay valid. Remember that cancel() does not wake remaining blocked tasks.',
+    tipType: 'GOTCHA',
+    gotcha: 'Only call cancel() when a waiting task was actually killed before waking.',
+    leftLabel: 'Worker Timeout + cancel()',
+    rightLabel: 'Coordinator Check',
+    left:
+      'task run_phase(uvm_phase phase);\n' +
+      '  fork\n' +
+      '    bar.wait_for();\n' +
+      '    #100ns;\n' +
+      '  join_any\n' +
+      '  disable fork;\n' +
+      '  bar.cancel(); // Fix stale count\n' +
+      'endtask',
+    right:
+      'task check_status();\n' +
+      '  `uvm_info("CHK", $sformatf("Waiters=%0d",\n' +
+      '    bar.get_num_waiters()), UVM_LOW)\n' +
+      'endtask'
+  },
+  {
+    id: 'get_num_waiters', cat: 'Control & Reset', label: 'get_num_waiters()',
+    sig: 'virtual function int get_num_waiters()', badgeCls: 'badge',
+    summary: 'Returns how many processes are currently blocked inside wait_for().',
+    detail: 'Every wait_for() call increments num_waiters before blocking and clears/decrements it on release or cancel(). Calling get_num_waiters() returns a non-blocking snapshot of how many agents have arrived so far. It is heavily used in debug logs and watchdog checks to spot a hung agent before a simulation times out.',
+    tipType: 'TIP',
+    gotcha: 'Drops back to 0 immediately after release when auto_reset=1.',
+    leftLabel: 'Arriving Agent',
+    rightLabel: 'Debug Monitor',
+    left:
+      'task run_phase(uvm_phase phase);\n' +
+      '  #(setup_delay);\n' +
+      '  `uvm_info(get_name(), $sformatf("waiters=%0d",\n' +
+      '    bar.get_num_waiters()), UVM_LOW)\n' +
+      '  bar.wait_for();\n' +
+      'endtask',
+    right:
+      'task check_hang();\n' +
+      '  #150ns;\n' +
+      '  if (bar.get_num_waiters() > 0)\n' +
+      '    `uvm_error("BAR", "Still waiting!")\n' +
+      'endtask'
+  },
+  {
+    id: 'get_global', cat: 'Sharing & Pool', label: 'uvm_barrier_pool::get_global',
+    sig: 'static function uvm_barrier get_global(string key)', badgeCls: 'badge-indigo',
+    summary: 'Static lookup-or-create shortcut returning a global uvm_barrier handle by string key.',
+    detail: 'uvm_barrier_pool holds a single static associative array keyed by string name. The first caller creates a new uvm_barrier and stores its handle; every subsequent caller passing the exact same string receives that identical handle with zero connect_phase() wiring. Be mindful of case-sensitive typos and key collisions in multi-instance environments.',
+    tipType: 'GOTCHA',
+    gotcha: 'Prefer uvm_config_db#(uvm_barrier) inside reusable multi-instance VIPs.',
+    leftLabel: 'Environment Setup',
+    rightLabel: 'Agent Lookup',
+    left:
+      'uvm_barrier sync_bar;\n' +
+      'function void build_phase(uvm_phase phase);\n' +
+      '  sync_bar = uvm_barrier_pool::get_global("START_BAR");\n' +
+      '  sync_bar.set_threshold(3);\n' +
+      'endfunction',
+    right:
+      'uvm_barrier bar;\n' +
+      'function void build_phase(uvm_phase phase);\n' +
+      '  bar = uvm_barrier_pool::get_global("START_BAR");\n' +
+      'endfunction'
+  },
+  {
+    id: 'get_global_pool', cat: 'Sharing & Pool', label: 'uvm_barrier_pool::get_global_pool',
+    sig: 'static function uvm_barrier_pool get_global_pool()', badgeCls: 'badge-indigo',
+    summary: 'Returns the singleton uvm_barrier_pool dictionary for inspection or deletion.',
+    detail: 'get_global_pool() gives you direct access to the global pool object so you can call exists(key), num(), delete(key), add(key, bar), or iterate with first(key)/next(key). Dumping the pool in end_of_elaboration_phase() quickly reveals accidental string typos (like "START_BAR" vs "start_bar") before simulation runs.',
+    tipType: 'TIP',
+    gotcha: 'Use gpool.exists("KEY") when checking presence without accidentally creating an entry.',
+    leftLabel: 'Dump All Barriers',
+    rightLabel: 'Safe Exists Check',
+    left:
+      'function void end_of_elaboration_phase(uvm_phase phase);\n' +
+      '  uvm_barrier_pool gpool = uvm_barrier_pool::get_global_pool();\n' +
+      '  string key;\n' +
+      '  if (gpool.first(key)) do\n' +
+      '    `uvm_info("POOL", key, UVM_LOW)\n' +
+      '  while (gpool.next(key));\n' +
+      'endfunction',
+    right:
+      'uvm_barrier_pool gpool = uvm_barrier_pool::get_global_pool();\n' +
+      'if (gpool.exists("START_BAR"))\n' +
+      '  bar = gpool.get("START_BAR");'
+  },
+  {
+    id: 'config_db', cat: 'Sharing & Pool', label: 'uvm_config_db#(uvm_barrier)',
+    sig: 'uvm_config_db#(uvm_barrier)::set/get(cntxt, inst, field, val)', badgeCls: 'badge-indigo',
+    summary: 'Scoped best-practice sharing of a uvm_barrier handle within an environment.',
+    detail: 'The enclosing env constructs start_bar = new("start_bar"), configures set_threshold(N), and shares the handle exclusively to its children via uvm_config_db#(uvm_barrier)::set(). Multiple env instances in a larger SoC remain completely isolated with zero global string collisions. Always verify get() returns 1 and raise `uvm_fatal if missing.',
+    tipType: 'TIP',
+    gotcha: 'Recommended default over uvm_barrier_pool::get_global() for scalable VIPs.',
+    leftLabel: 'soc_env::build_phase()',
+    rightLabel: 'axi_master::build_phase()',
+    left:
+      'start_bar = new("start_bar");\n' +
+      'start_bar.set_threshold(3);\n' +
+      'uvm_config_db#(uvm_barrier)::set(this, "m*", "start_bar", start_bar);',
+    right:
+      'if (!uvm_config_db#(uvm_barrier)::get(this, "", "start_bar", bar))\n' +
+      '  `uvm_fatal("BAR", "Could not get start_bar")'
+  }
+];
+
+var WORKFLOWS = [
+  {
+    id: 'wf1', title: 'a) Starting Gate', sub: 'set_threshold -> wait_for -> release',
+    steps: ['set_threshold(3)', 'wait_for() (m0, m1)', 'wait_for() (m2)', 'Simultaneous Release'],
+    walkthrough: 'All three masters finish initialization at different times (10ns, 25ns, 40ns). Because set_threshold(3) is set in soc_env, m0 and m1 block at bar.wait_for(). When m2 finally calls wait_for() at 40ns, the count hits 3/3 and all three masters release on the exact same timestamp to hit 0x8000_0000 simultaneously.',
+    leftLabel: 'axi_master (Workers)',
+    rightLabel: 'soc_env (Gate Setup)',
+    left:
+      'task run_phase(uvm_phase phase);\n' +
+      '  #(setup_delay); // 10ns, 25ns, 40ns\n' +
+      '  bar.wait_for(); // Blocks until 3/3!\n' +
+      '  `uvm_info(get_name(), "GO! WRITE 0x8000_0000", UVM_LOW)\n' +
+      'endtask',
+    right:
+      'function void build_phase(uvm_phase phase);\n' +
+      '  start_bar = new("start_bar");\n' +
+      '  start_bar.set_threshold(3);\n' +
+      '  uvm_config_db#(uvm_barrier)::set(this, "m*", "start_bar", start_bar);\n' +
+      'endfunction'
+  },
+  {
+    id: 'wf2', title: 'b) Multi-Phase Checkpoint', sub: 'set_threshold -> set_auto_reset(1) -> wait_for x2',
+    steps: ['set_threshold(3)', 'set_auto_reset(1)', 'wait_for() Phase 1', 'wait_for() Phase 2'],
+    walkthrough: 'With set_auto_reset(1) enabled (default), one uvm_barrier handle synchronizes multiple sequential phases back-to-back. When all 3 processes pass Phase 1 and release together, num_waiters automatically resets to 0. The very same sync_bar then blocks everyone again at the end of Phase 2.',
+    leftLabel: 'worker_comp (Phase 1 & 2)',
+    rightLabel: 'env (Auto-Reset Enabled)',
+    left:
+      'task run_phase(uvm_phase phase);\n' +
+      '  do_phase_1();\n' +
+      '  sync_bar.wait_for(); // Phase 1 gate\n' +
+      '  do_phase_2();\n' +
+      '  sync_bar.wait_for(); // Phase 2 gate (reused!)\n' +
+      'endtask',
+    right:
+      'function void build_phase(uvm_phase phase);\n' +
+      '  sync_bar = new("sync_bar");\n' +
+      '  sync_bar.set_threshold(3);\n' +
+      '  sync_bar.set_auto_reset(1); // Auto-resets to 0\n' +
+      '  uvm_config_db#(uvm_barrier)::set(this, "*", "sync_bar", sync_bar);\n' +
+      'endfunction'
+  },
+  {
+    id: 'wf3', title: 'c) Safe Abort / Hang Recovery', sub: 'get_num_waiters -> reset(1) or cancel',
+    steps: ['get_num_waiters()', 'Timeout detected', 'reset(1) or cancel()', 'Clean exit'],
+    walkthrough: 'If one agent errors out and never reaches the barrier, the remaining agents would hang forever. A watchdog calls get_num_waiters() to detect stuck waiters and calls reset(1) to force-release everyone cleanly. On individual tasks using fork...join_any timeouts, disable fork must be followed by cancel() to keep num_waiters accurate.',
+    leftLabel: 'watchdog (reset(1))',
+    rightLabel: 'worker (fork timeout + cancel)',
+    left:
+      'task watchdog();\n' +
+      '  #200ns;\n' +
+      '  if (bar.get_num_waiters() > 0) begin\n' +
+      '    `uvm_error("WD", "Barrier hang detected!")\n' +
+      '    bar.reset(1); // Unblocks all stuck tasks\n' +
+      '  end\n' +
+      'endtask',
+    right:
+      'task run_phase(uvm_phase phase);\n' +
+      '  fork\n' +
+      '    bar.wait_for();\n' +
+      '    #100ns;\n' +
+      '  join_any\n' +
+      '  disable fork;\n' +
+      '  bar.cancel(); // Keeps waiter count valid\n' +
+      'endtask'
+  }
+];
+
+function buildKwSidebar() {
+  var sb = document.getElementById('kw-sidebar');
+  var groups = {};
+  KEYWORDS.forEach(function(k) {
+    if (!groups[k.cat]) groups[k.cat] = [];
+    groups[k.cat].push(k);
+  });
+  var html = '';
+  Object.keys(groups).forEach(function(cat) {
+    html += '<div class="cat-group"><div class="cat-title">' + cat + '</div>';
+    groups[cat].forEach(function(k) {
+      html += '<button class="nav-item" id="kw-btn-' + k.id + '" onclick="selectKw(\'' + k.id + '\')">' + k.label + '</button>';
+    });
+    html += '</div>';
+  });
+  sb.innerHTML = html;
+}
+
+function selectKw(id) {
+  var k = KEYWORDS.find(function(x) { return x.id === id; });
+  if (!k) return;
+  document.querySelectorAll('#kw-sidebar .nav-item').forEach(function(el) { el.classList.remove('active'); });
+  document.getElementById('kw-btn-' + id).classList.add('active');
+
+  document.getElementById('kw-sig').textContent = k.sig;
+  var catEl = document.getElementById('kw-cat');
+  catEl.textContent = k.cat;
+  catEl.className = 'badge ' + k.badgeCls;
+  document.getElementById('kw-summary').textContent = k.summary;
+  document.getElementById('kw-detail').textContent = k.detail;
+  var bType = document.getElementById('kw-badge-type');
+  bType.textContent = k.tipType;
+  bType.className = 'badge ' + (k.tipType === 'GOTCHA' ? 'badge-rose' : 'badge-amber');
+  document.getElementById('kw-gotcha').textContent = k.gotcha;
+  document.getElementById('kw-left-label').textContent = k.leftLabel;
+  document.getElementById('kw-right-label').textContent = k.rightLabel;
+  document.getElementById('kw-left-code').innerHTML = highlightBarrier(k.left);
+  document.getElementById('kw-right-code').innerHTML = highlightBarrier(k.right);
+}
+
+function buildWfSidebar() {
+  var sb = document.getElementById('wf-sidebar');
+  var html = '<div class="cat-group"><div class="cat-title">Ordered Workflows</div>';
+  WORKFLOWS.forEach(function(w) {
+    html += '<button class="nav-item" id="wf-btn-' + w.id + '" onclick="selectWf(\'' + w.id + '\')">' +
+            '<span class="nav-wf-title">' + w.title + '</span>' +
+            '<span class="nav-wf-sub">' + w.sub + '</span></button>';
+  });
+  html += '</div>';
+  sb.innerHTML = html;
+}
+
+function selectWf(id) {
+  var w = WORKFLOWS.find(function(x) { return x.id === id; });
+  if (!w) return;
+  document.querySelectorAll('#wf-sidebar .nav-item').forEach(function(el) { el.classList.remove('active'); });
+  document.getElementById('wf-btn-' + id).classList.add('active');
+
+  var fHtml = '';
+  w.steps.forEach(function(s, i) {
+    if (i > 0) fHtml += '<span class="step-arrow">&rarr;</span>';
+    fHtml += '<div class="step-pill"><span class="step-num">' + (i + 1) + '</span>' +
+             '<span class="step-fn">' + s + '</span></div>';
+  });
+  document.getElementById('wf-flow').innerHTML = fHtml;
+  document.getElementById('wf-walkthrough').textContent = w.walkthrough;
+  document.getElementById('wf-left-label').textContent = w.leftLabel;
+  document.getElementById('wf-right-label').textContent = w.rightLabel;
+  document.getElementById('wf-left-code').innerHTML = highlightBarrier(w.left);
+  document.getElementById('wf-right-code').innerHTML = highlightBarrier(w.right);
+}
+
+function populateAxi() {
+  document.getElementById('axi-master-code').innerHTML = highlightBarrier(
+    'class axi_master extends uvm_component;\n' +
+    '  `uvm_component_utils(axi_master)\n' +
+    '  uvm_barrier bar;\n' +
+    '  time setup_delay;\n' +
+    '  int  master_id;\n\n' +
+    '  function void build_phase(uvm_phase phase);\n' +
+    '    super.build_phase(phase);\n' +
+    '    if (!uvm_config_db#(uvm_barrier)::get(this, "", "start_bar", bar))\n' +
+    '      `uvm_fatal("BAR", "Missing start_bar")\n' +
+    '  endfunction\n\n' +
+    '  task run_phase(uvm_phase phase);\n' +
+    '    axi_tx tx; phase.raise_objection(this);\n' +
+    '    #(setup_delay);\n' +
+    '    `uvm_info(get_name(), $sformatf("[%0t] Waiting (waiters=%0d)",\n' +
+    '              $time, bar.get_num_waiters()), UVM_LOW)\n' +
+    '    bar.wait_for(); // Blocks until 3/3 arrive!\n' +
+    '    tx = axi_tx::type_id::create("tx");\n' +
+    '    tx.addr = 32\'h8000_0000; tx.data = 32\'hDEAD_0000 + master_id;\n' +
+    '    `uvm_info(get_name(), $sformatf("[%0t] WRITE addr=0x%08h data=0x%08h",\n' +
+    '              $time, tx.addr, tx.data), UVM_LOW)\n' +
+    '    phase.drop_objection(this);\n' +
+    '  endtask\n' +
+    'endclass'
+  );
+
+  document.getElementById('axi-env-code').innerHTML = highlightBarrier(
+    'class soc_env extends uvm_env;\n' +
+    '  `uvm_component_utils(soc_env)\n' +
+    '  uvm_barrier start_bar;\n' +
+    '  axi_master  m0, m1, m2;\n\n' +
+    '  function void build_phase(uvm_phase phase);\n' +
+    '    super.build_phase(phase);\n' +
+    '    start_bar = new("start_bar");\n' +
+    '    start_bar.set_threshold(3);\n' +
+    '    uvm_config_db#(uvm_barrier)::set(this, "m*", "start_bar", start_bar);\n\n' +
+    '    m0 = axi_master::type_id::create("m0", this);\n' +
+    '    m1 = axi_master::type_id::create("m1", this);\n' +
+    '    m2 = axi_master::type_id::create("m2", this);\n' +
+    '    m0.master_id = 0; m0.setup_delay = 10ns;\n' +
+    '    m1.master_id = 1; m1.setup_delay = 25ns;\n' +
+    '    m2.master_id = 2; m2.setup_delay = 40ns;\n' +
+    '  endfunction\n' +
+    'endclass'
+  );
+
+  document.getElementById('axi-test-code').innerHTML = highlightBarrier(
+    'class contention_test extends uvm_test;\n' +
+    '  `uvm_component_utils(contention_test)\n' +
+    '  soc_env env;\n' +
+    '  function void build_phase(uvm_phase phase);\n' +
+    '    super.build_phase(phase);\n' +
+    '    env = soc_env::type_id::create("env", this);\n' +
+    '  endfunction\n' +
+    'endclass\n\n' +
+    'module tb_top;\n' +
+    '  initial run_test("contention_test");\n' +
+    'endmodule'
+  );
+
+  document.getElementById('axi-log-box').textContent =
+    'UVM_INFO @ 10ns: [m0] [10ns] Waiting (waiters=0)\n' +
+    'UVM_INFO @ 25ns: [m1] [25ns] Waiting (waiters=1)\n' +
+    'UVM_INFO @ 40ns: [m2] [40ns] Waiting (waiters=2)\n' +
+    'UVM_INFO @ 40ns: [m0] [40ns] WRITE addr=0x80000000 data=0xdead0000\n' +
+    'UVM_INFO @ 40ns: [m1] [40ns] WRITE addr=0x80000000 data=0xdead0001\n' +
+    'UVM_INFO @ 40ns: [m2] [40ns] WRITE addr=0x80000000 data=0xdead0002';
+}
+
+function setAxiStep(t) {
+  ['tl-10', 'tl-25', 'tl-40'].forEach(function(id) { document.getElementById(id).className = 'tl-btn'; });
+  var btn = document.getElementById('tl-' + t);
+  btn.classList.add('active');
+  if (t === 40) btn.classList.add('go');
+
+  var badge = document.getElementById('axi-waiter-badge');
+  var p0 = document.getElementById('pill-m0');
+  var p1 = document.getElementById('pill-m1');
+  var p2 = document.getElementById('pill-m2');
+  var desc = document.getElementById('axi-tl-desc');
+
+  if (t === 10) {
+    badge.textContent = 'Waiters: 0->1 / 3';
+    badge.className = 'badge badge-amber';
+    p0.textContent = 'm0: BLOCKED'; p0.className = 'm-pill blocked';
+    p1.textContent = 'm1: SETUP';   p1.className = 'm-pill';
+    p2.textContent = 'm2: SETUP';   p2.className = 'm-pill';
+    desc.textContent = 'At 10ns, m0 arrives first (waiters goes 0 -> 1) and blocks on bar.wait_for().';
+  } else if (t === 25) {
+    badge.textContent = 'Waiters: 1->2 / 3';
+    badge.className = 'badge badge-amber';
+    p0.textContent = 'm0: BLOCKED'; p0.className = 'm-pill blocked';
+    p1.textContent = 'm1: BLOCKED'; p1.className = 'm-pill blocked';
+    p2.textContent = 'm2: SETUP';   p2.className = 'm-pill';
+    desc.textContent = 'At 25ns, m1 arrives (waiters goes 1 -> 2) and blocks alongside m0 waiting for m2.';
+  } else {
+    badge.textContent = '3/3 REACHED -> GATE OPEN!';
+    badge.className = 'badge badge-emerald';
+    p0.textContent = 'm0: GO!'; p0.className = 'm-pill released';
+    p1.textContent = 'm1: GO!'; p1.className = 'm-pill released';
+    p2.textContent = 'm2: GO!'; p2.className = 'm-pill released';
+    desc.textContent = 'At 40ns, m2 arrives (3/3 reached!). Gate opens and m0, m1, m2 all fire WRITE addr=32\'h8000_0000 simultaneously!';
+  }
+}
+
+var axiDrawerTab = 'test';
+function toggleAxiDrawer() {
+  var d = document.getElementById('axi-drawer');
+  var open = d.classList.toggle('open');
+  document.getElementById('axi-drawer-btn').textContent = open
+    ? 'Hide contention_test + tb_top & Log'
+    : 'Show contention_test + tb_top & Expected Log @ 40ns';
+}
+function setAxiDrawerTab(tab) {
+  axiDrawerTab = tab;
+  document.getElementById('axi-test-code').style.display = tab === 'test' ? 'block' : 'none';
+  document.getElementById('axi-log-box').style.display = tab === 'log' ? 'block' : 'none';
+  document.getElementById('axi-sub-test-btn').className = 'copy-btn' + (tab === 'test' ? ' t-active-cy' : '');
+  document.getElementById('axi-sub-log-btn').className = 'copy-btn' + (tab === 'log' ? ' t-active-em' : '');
+}
+function copyAxiDrawer(btn) { copyEl(axiDrawerTab === 'test' ? 'axi-test-code' : 'axi-log-box', btn); }
+
+function populateMultiClass() {
+  document.getElementById('mc-drv-code').innerHTML = highlightBarrier(
+    'class driver_comp extends uvm_component;\n' +
+    '  `uvm_component_utils(driver_comp)\n' +
+    '  uvm_barrier sync_bar;\n' +
+    '  function void build_phase(uvm_phase phase);\n' +
+    '    void\'(uvm_config_db#(uvm_barrier)::get(\n' +
+    '      this, "", "sync_bar", sync_bar));\n' +
+    '  endfunction\n' +
+    '  task run_phase(uvm_phase phase);\n' +
+    '    phase.raise_objection(this);\n' +
+    '    #15ns; // Link training\n' +
+    '    `uvm_info("DRV", "Trained. Waiting...", UVM_LOW)\n' +
+    '    sync_bar.wait_for(); // Releases @ 45ns\n' +
+    '    `uvm_info("DRV", "Driving packets!", UVM_LOW)\n' +
+    '    phase.drop_objection(this);\n' +
+    '  endtask\n' +
+    'endclass'
+  );
+
+  document.getElementById('mc-mon-code').innerHTML = highlightBarrier(
+    'class monitor_comp extends uvm_component;\n' +
+    '  `uvm_component_utils(monitor_comp)\n' +
+    '  uvm_barrier sync_bar;\n' +
+    '  function void build_phase(uvm_phase phase);\n' +
+    '    void\'(uvm_config_db#(uvm_barrier)::get(\n' +
+    '      this, "", "sync_bar", sync_bar));\n' +
+    '  endfunction\n' +
+    '  task run_phase(uvm_phase phase);\n' +
+    '    phase.raise_objection(this);\n' +
+    '    #30ns; // Sampling setup\n' +
+    '    `uvm_info("MON", "Ready. Waiting...", UVM_LOW)\n' +
+    '    sync_bar.wait_for(); // Releases @ 45ns\n' +
+    '    `uvm_info("MON", "Sampling bus!", UVM_LOW)\n' +
+    '    phase.drop_objection(this);\n' +
+    '  endtask\n' +
+    'endclass'
+  );
+
+  document.getElementById('mc-sb-code').innerHTML = highlightBarrier(
+    'class scoreboard_comp extends uvm_component;\n' +
+    '  `uvm_component_utils(scoreboard_comp)\n' +
+    '  uvm_barrier sync_bar;\n' +
+    '  function void build_phase(uvm_phase phase);\n' +
+    '    void\'(uvm_config_db#(uvm_barrier)::get(\n' +
+    '      this, "", "sync_bar", sync_bar));\n' +
+    '  endfunction\n' +
+    '  task run_phase(uvm_phase phase);\n' +
+    '    phase.raise_objection(this);\n' +
+    '    #45ns; // Ref-model init\n' +
+    '    `uvm_info("SB", "Ref init done!", UVM_LOW)\n' +
+    '    sync_bar.wait_for(); // 3/3 -> ALL GO!\n' +
+    '    `uvm_info("SB", "Checking active!", UVM_LOW)\n' +
+    '    phase.drop_objection(this);\n' +
+    '  endtask\n' +
+    'endclass'
+  );
+
+  document.getElementById('mc-env-code').innerHTML = highlightBarrier(
+    'class sync_env extends uvm_env;\n' +
+    '  `uvm_component_utils(sync_env)\n' +
+    '  uvm_barrier     sync_bar;\n' +
+    '  driver_comp     drv;\n' +
+    '  monitor_comp    mon;\n' +
+    '  scoreboard_comp sb;\n' +
+    '  function void build_phase(uvm_phase phase);\n' +
+    '    super.build_phase(phase);\n' +
+    '    // 1. Create barrier & set threshold = 3\n' +
+    '    sync_bar = new("sync_bar");\n' +
+    '    sync_bar.set_threshold(3);\n' +
+    '    // 2. Publish handle to all 3 child classes\n' +
+    '    uvm_config_db#(uvm_barrier)::set(this, "*", "sync_bar", sync_bar);\n' +
+    '    // 3. Create the 3 distinct components\n' +
+    '    drv = driver_comp::type_id::create("drv", this);\n' +
+    '    mon = monitor_comp::type_id::create("mon", this);\n' +
+    '    sb  = scoreboard_comp::type_id::create("sb", this);\n' +
+    '  endfunction\n' +
+    'endclass'
+  );
+
+  // Visually highlight the 3 key setup lines inside sync_env without corrupting tags
+  var envEl = document.getElementById('mc-env-code');
+  envEl.innerHTML = envEl.innerHTML
+    .replace(
+      /(    <span class="pill-var">sync_bar<\/span> = <span class="kw">new<\/span>\(<span class="str">"sync_bar"<\/span>\);)/,
+      '<span class="hl">$1</span>'
+    )
+    .replace(
+      /(    <span class="pill-var">sync_bar<\/span>\.<span class="pill-api">set_threshold<\/span>\(3\);)/,
+      '<span class="hl-em">$1</span>'
+    )
+    .replace(
+      /(    uvm_config_db#\(<span class="pill-type">uvm_barrier<\/span>\)::set\(<span class="kw">this<\/span>, <span class="str">"\*"<\/span>, <span class="str">"sync_bar"<\/span>, <span class="pill-var">sync_bar<\/span>\);)/,
+      '<span class="hl">$1</span>'
+    );
+
+  document.getElementById('mc-log-box').textContent =
+    'UVM_INFO @ 15ns: [DRV] Trained. Waiting...\n' +
+    'UVM_INFO @ 30ns: [MON] Ready. Waiting...\n' +
+    'UVM_INFO @ 45ns: [SB]  Ref init done!\n' +
+    'UVM_INFO @ 45ns: [DRV] Driving packets!\n' +
+    'UVM_INFO @ 45ns: [MON] Sampling bus!\n' +
+    'UVM_INFO @ 45ns: [SB]  Checking active!';
+}
+
+function setMcStep(t) {
+  ['mc-tl-15', 'mc-tl-30', 'mc-tl-45'].forEach(function(id) { document.getElementById(id).className = 'tl-btn'; });
+  var btn = document.getElementById('mc-tl-' + t);
+  btn.classList.add('active');
+  if (t === 45) btn.classList.add('go');
+
+  var badge = document.getElementById('mc-waiter-badge');
+  var pd = document.getElementById('mc-pill-drv');
+  var pm = document.getElementById('mc-pill-mon');
+  var ps = document.getElementById('mc-pill-sb');
+  var desc = document.getElementById('mc-tl-desc');
+
+  if (t === 15) {
+    badge.textContent = 'Waiters: 1 / 3';
+    badge.className = 'badge badge-amber';
+    pd.textContent = 'driver: BLOCKED'; pd.className = 'm-pill blocked';
+    pm.textContent = 'monitor: SETUP';  pm.className = 'm-pill';
+    ps.textContent = 'scoreboard: INIT'; ps.className = 'm-pill';
+    desc.textContent = 'At 15ns, driver_comp finishes link training and blocks on sync_bar.wait_for().';
+  } else if (t === 30) {
+    badge.textContent = 'Waiters: 2 / 3';
+    badge.className = 'badge badge-amber';
+    pd.textContent = 'driver: BLOCKED'; pd.className = 'm-pill blocked';
+    pm.textContent = 'monitor: BLOCKED'; pm.className = 'm-pill blocked';
+    ps.textContent = 'scoreboard: INIT'; ps.className = 'm-pill';
+    desc.textContent = 'At 30ns, monitor_comp finishes sampling setup and blocks waiting for scoreboard_comp.';
+  } else {
+    badge.textContent = '3/3 REACHED -> ALL GO!';
+    badge.className = 'badge badge-emerald';
+    pd.textContent = 'driver: ACTIVE!'; pd.className = 'm-pill released';
+    pm.textContent = 'monitor: ACTIVE!'; pm.className = 'm-pill released';
+    ps.textContent = 'scoreboard: ACTIVE!'; ps.className = 'm-pill released';
+    desc.textContent = 'At 45ns, scoreboard_comp finishes ref-model init; all 3 distinct classes enter their active phase together at 45ns!';
+  }
+}
+
+var mcDrawerTab = 'env';
+function toggleMcDrawer() {
+  var d = document.getElementById('mc-drawer');
+  var open = d.classList.toggle('open');
+  document.getElementById('mc-drawer-btn').textContent = open
+    ? 'Hide Expected Log @ 45ns'
+    : 'Show Expected Log @ 45ns';
+}
+
+function switchMode(mode) {
+  ['kw', 'axi', 'wf', 'mc'].forEach(function(m) {
+    document.getElementById('tab-btn-' + m).classList.toggle('active', m === mode);
+  });
+  document.getElementById('view-kw').className = 'view' + (mode === 'kw' ? ' active-grid' : '');
+  document.getElementById('view-axi').className = 'view' + (mode === 'axi' ? ' active-flex' : '');
+  document.getElementById('view-wf').className = 'view' + (mode === 'wf' ? ' active-grid' : '');
+  document.getElementById('view-mc').className = 'view' + (mode === 'mc' ? ' active-flex' : '');
+}
+
+function copyText(text, btn) {
+  var ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try {
+    document.execCommand('copy');
+    var old = btn.textContent;
+    btn.textContent = 'Copied!';
+    setTimeout(function() { btn.textContent = old; }, 1100);
+  } catch (e) {
+    btn.textContent = 'Error';
+  }
+  document.body.removeChild(ta);
+}
+function copyEl(id, btn) {
+  var el = document.getElementById(id);
+  if (!el) return;
+  copyText(el.innerText, btn);
+}
+
+window.addEventListener('DOMContentLoaded', function() {
+  buildKwSidebar();
+  buildWfSidebar();
+  populateAxi();
+  populateMultiClass();
+  selectKw('wait_for');
+  selectWf('wf1');
+  setAxiStep(10);
+  setMcStep(15);
+});
+</script>
+</body>
+</html>
