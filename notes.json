@@ -5,7 +5,7 @@
     "date": "2026-12-31",
     "text": "This looks cool..\nAs the event can control the sync between two parallel runnning components and also It can send object type data so This is good concept where we really need this when we need to sync monitor scoreboard / driver and monitor \n\nWe can have a set up which will make sure the sync and samplin and driving can be in sync",
     "image": "",
-    "link": "pages/uvm_event_Keyword___Pair_Master_Guide.html"
+    "link": ""
   },
   {
     "title": "UVM_Callback",
