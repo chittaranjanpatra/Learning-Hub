@@ -1,0 +1,1945 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SystemVerilog Associative Array &amp; Reduction Master</title>
+<style>
+  :root {
+    --bg: #0b0f19;
+    --surface: #111827;
+    --surface-2: #161f33;
+    --border: #1f2937;
+    --border-bright: #334155;
+    --text: #e5e7eb;
+    --muted: #94a3b8;
+    --cyan: #38bdf8;
+    --purple: #a78bfa;
+    --emerald: #34d399;
+    --amber: #fbbf24;
+    --rose: #fb7185;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    height: 100%;
+    width: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    overflow: hidden;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    width: 100vw;
+    padding: 10px 14px;
+    gap: 10px;
+  }
+
+  /* Header */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 8px 14px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .brand-title {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.2px;
+    color: var(--text);
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.35px;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .badge-cyan {
+    background: rgba(56, 189, 248, 0.14);
+    color: var(--cyan);
+    border: 1px solid rgba(56, 189, 248, 0.4);
+  }
+
+  .badge-purple {
+    background: rgba(167, 139, 250, 0.14);
+    color: var(--purple);
+    border: 1px solid rgba(167, 139, 250, 0.4);
+  }
+
+  .badge-emerald {
+    background: rgba(52, 211, 153, 0.14);
+    color: var(--emerald);
+    border: 1px solid rgba(52, 211, 153, 0.4);
+  }
+
+  .badge-amber {
+    background: rgba(251, 191, 36, 0.14);
+    color: var(--amber);
+    border: 1px solid rgba(251, 191, 36, 0.4);
+  }
+
+  .tabs {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .tab-btn {
+    background: var(--surface-2);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .tab-btn:hover {
+    color: var(--text);
+    border-color: var(--cyan);
+  }
+
+  .tab-btn.active {
+    background: rgba(56, 189, 248, 0.16);
+    color: var(--cyan);
+    border-color: var(--cyan);
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.2);
+  }
+
+  /* Main Container */
+  main {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+  }
+
+  .stage {
+    display: none;
+    height: 100%;
+    min-height: 0;
+    gap: 10px;
+  }
+
+  .stage.active-grid {
+    display: grid;
+    grid-template-columns: 280px 1fr;
+  }
+
+  .stage.active-flex {
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    gap: 8px;
+  }
+
+  .search-input {
+    width: 100%;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border-bright);
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 12.5px;
+    outline: none;
+    flex-shrink: 0;
+    transition: border-color 0.15s ease;
+  }
+
+  .search-input:focus {
+    border-color: var(--cyan);
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.15);
+  }
+
+  .search-input::placeholder {
+    color: #64748b;
+  }
+
+  .nav-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-right: 2px;
+  }
+
+  .nav-group-label {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--muted);
+    padding: 6px 6px 2px;
+  }
+
+  .nav-item {
+    width: 100%;
+    text-align: left;
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.14s ease;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .nav-item:hover {
+    border-color: var(--purple);
+    background: rgba(167, 139, 250, 0.08);
+  }
+
+  .nav-item.active {
+    border-color: var(--cyan);
+    background: rgba(56, 189, 248, 0.14);
+    color: var(--cyan);
+    box-shadow: inset 3px 0 0 var(--cyan);
+  }
+
+  .empty-state {
+    color: var(--muted);
+    font-size: 12px;
+    text-align: center;
+    padding: 20px 8px;
+  }
+
+  /* Detail Panel */
+  .detail-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .info-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .info-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .item-sig {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--cyan);
+  }
+
+  .badge-group {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .item-def {
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--text);
+  }
+
+  .note-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .note-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--purple);
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-size: 12px;
+    line-height: 1.45;
+    color: #cbd5e1;
+  }
+
+  .note-box.amber {
+    border-left-color: var(--amber);
+    color: #fef3c7;
+  }
+
+  .note-label {
+    display: block;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--purple);
+    margin-bottom: 3px;
+  }
+
+  .note-box.amber .note-label {
+    color: var(--amber);
+  }
+
+  /* Code Panel */
+  .code-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 14px;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .code-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    flex-shrink: 0;
+  }
+
+  .code-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.55px;
+    color: var(--muted);
+  }
+
+  pre {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    background: #070b13;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--text);
+    white-space: pre;
+  }
+
+  /* Buttons */
+  .btn {
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border-bright);
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+
+  .btn:hover:not(:disabled) {
+    border-color: var(--cyan);
+    color: var(--cyan);
+  }
+
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .btn-cyan {
+    background: rgba(56, 189, 248, 0.16);
+    border-color: var(--cyan);
+    color: var(--cyan);
+  }
+
+  .btn-cyan:hover:not(:disabled) {
+    background: rgba(56, 189, 248, 0.28);
+  }
+
+  .btn-amber {
+    background: rgba(251, 191, 36, 0.14);
+    border-color: rgba(251, 191, 36, 0.55);
+    color: var(--amber);
+  }
+
+  .btn-amber:hover:not(:disabled) {
+    background: rgba(251, 191, 36, 0.24);
+  }
+
+  .btn-emerald {
+    background: rgba(52, 211, 153, 0.16);
+    border-color: var(--emerald);
+    color: var(--emerald);
+  }
+
+  .btn-emerald:hover:not(:disabled) {
+    background: rgba(52, 211, 153, 0.28);
+  }
+
+  /* Safe Syntax Highlight Tokens */
+  .tok-kw { color: var(--purple); font-weight: 600; }
+  .tok-api {
+    color: var(--cyan);
+    font-weight: 700;
+    background: rgba(56, 189, 248, 0.12);
+    border-radius: 4px;
+    padding: 0 3px;
+  }
+  .tok-str { color: var(--emerald); }
+  .tok-cm { color: #64748b; font-style: italic; }
+  .tok-num { color: var(--amber); }
+  .tok-mac { color: var(--rose); font-weight: 600; }
+
+  /* Stage 3: Active Recall Game */
+  .stats-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 16px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+
+  .stats-metrics {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    flex-wrap: wrap;
+  }
+
+  .metric {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+
+  .metric-lbl {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--muted);
+  }
+
+  .metric-val {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--cyan);
+  }
+
+  .metric-val.emerald { color: var(--emerald); }
+  .metric-val.amber { color: var(--amber); }
+
+  .game-card {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 22px 26px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 14px;
+  }
+
+  .game-active {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    max-width: 900px;
+    width: 100%;
+    margin: auto;
+  }
+
+  .game-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .game-prompt {
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.48;
+    color: var(--text);
+  }
+
+  .game-context {
+    background: #070b13;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--text);
+    white-space: pre;
+    overflow-x: auto;
+  }
+
+  .hint-banner {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: rgba(251, 191, 36, 0.12);
+    border: 1px solid rgba(251, 191, 36, 0.45);
+    border-radius: 8px;
+    padding: 9px 14px;
+    font-size: 13px;
+    color: #fef3c7;
+  }
+
+  .hint-banner.visible {
+    display: flex;
+  }
+
+  .hint-countdown {
+    font-family: ui-monospace, Menlo, monospace;
+    font-weight: 800;
+    color: var(--amber);
+    background: rgba(251, 191, 36, 0.18);
+    border-radius: 5px;
+    padding: 2px 8px;
+    white-space: nowrap;
+  }
+
+  .answer-bar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .answer-input {
+    flex: 1;
+    min-width: 240px;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border-bright);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.15s ease;
+  }
+
+  .answer-input:focus {
+    border-color: var(--cyan);
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.18);
+  }
+
+  .feedback-banner {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 13px;
+    line-height: 1.45;
+    flex-wrap: wrap;
+  }
+
+  .feedback-banner.correct {
+    display: flex;
+    background: rgba(52, 211, 153, 0.14);
+    border: 1px solid var(--emerald);
+    color: #a7f3d0;
+  }
+
+  .feedback-banner.wrong {
+    display: flex;
+    background: rgba(251, 113, 133, 0.14);
+    border: 1px solid var(--rose);
+    color: #fecdd3;
+  }
+
+  .expected-pill {
+    font-family: ui-monospace, Menlo, monospace;
+    font-weight: 700;
+    color: #fecdd3;
+    background: rgba(7, 11, 19, 0.7);
+    border: 1px solid rgba(251, 113, 133, 0.45);
+    border-radius: 6px;
+    padding: 3px 9px;
+  }
+
+  .game-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    border-top: 1px solid var(--border);
+    padding-top: 12px;
+    flex-wrap: wrap;
+  }
+
+  .progress-bar {
+    flex: 1;
+    min-width: 140px;
+    height: 8px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--cyan), var(--purple));
+    transition: width 0.25s ease;
+  }
+
+  /* Completion Screen */
+  .complete-screen {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 14px;
+    margin: auto;
+    padding: 20px;
+  }
+
+  .complete-screen.visible {
+    display: flex;
+  }
+
+  .final-score {
+    font-family: ui-monospace, Menlo, monospace;
+    font-size: 48px;
+    font-weight: 800;
+    color: var(--emerald);
+  }
+
+  .final-acc {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--cyan);
+  }
+
+  /* Scrollbars */
+  ::-webkit-scrollbar { width: 7px; height: 7px; }
+  ::-webkit-scrollbar-track { background: #070b13; border-radius: 4px; }
+  ::-webkit-scrollbar-thumb { background: #263349; border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: #3b4f6e; }
+
+  @media (max-width: 900px) {
+    html, body { overflow: auto; }
+    .app { height: auto; min-height: 100vh; }
+    .stage.active-grid { grid-template-columns: 1fr; }
+    .sidebar { max-height: 220px; }
+    .note-grid { grid-template-columns: 1fr; }
+    pre { max-height: 300px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <span class="badge badge-cyan">SV / UVM</span>
+      <span class="brand-title">SystemVerilog Associative Array Master</span>
+    </div>
+    <nav class="tabs">
+      <button class="tab-btn active" id="tab-btn-1" onclick="switchTab(1)">Stage 1: Keywords Explorer (20)</button>
+      <button class="tab-btn" id="tab-btn-2" onclick="switchTab(2)">Stage 2: Reduction Methods (6)</button>
+      <button class="tab-btn" id="tab-btn-3" onclick="switchTab(3)">Stage 3: Active Recall Game (26)</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- STAGE 1: KEYWORDS EXPLORER (20) -->
+    <section id="stage-1" class="stage active-grid">
+      <aside class="sidebar">
+        <input
+          type="text"
+          id="kw-search"
+          class="search-input"
+          placeholder="Search 20 keywords..."
+          oninput="renderKwList(this.value)"
+        />
+        <div class="nav-list" id="kw-list"></div>
+      </aside>
+
+      <div class="detail-panel">
+        <div class="info-card">
+          <div class="info-header">
+            <span class="item-sig" id="kw-sig"></span>
+            <div class="badge-group">
+              <span class="badge badge-purple" id="kw-cat"></span>
+              <span class="badge badge-emerald" id="kw-ret"></span>
+            </div>
+          </div>
+          <div class="item-def" id="kw-def"></div>
+          <div class="note-grid">
+            <div class="note-box">
+              <span class="note-label">Usage &amp; DV Pattern</span>
+              <span id="kw-usage"></span>
+            </div>
+            <div class="note-box amber">
+              <span class="note-label">Complexity &amp; Gotcha</span>
+              <span id="kw-gotcha"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="code-card">
+          <div class="code-header">
+            <span class="code-label">SystemVerilog Example</span>
+            <button class="btn" onclick="copyCode('kw-code', this)">Copy Code</button>
+          </div>
+          <pre id="kw-code"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- STAGE 2: REDUCTION METHODS (6) -->
+    <section id="stage-2" class="stage">
+      <aside class="sidebar">
+        <input
+          type="text"
+          id="red-search"
+          class="search-input"
+          placeholder="Search 6 reduction methods..."
+          oninput="renderRedList(this.value)"
+        />
+        <div class="nav-list" id="red-list"></div>
+      </aside>
+
+      <div class="detail-panel">
+        <div class="info-card">
+          <div class="info-header">
+            <span class="item-sig" id="red-sig"></span>
+            <div class="badge-group">
+              <span class="badge badge-purple" id="red-cat"></span>
+              <span class="badge badge-emerald" id="red-ret"></span>
+            </div>
+          </div>
+          <div class="item-def" id="red-def"></div>
+          <div class="note-grid">
+            <div class="note-box">
+              <span class="note-label">Usage &amp; DV Pattern</span>
+              <span id="red-usage"></span>
+            </div>
+            <div class="note-box amber">
+              <span class="note-label">Bit-Width Overflow &amp; Gotcha</span>
+              <span id="red-gotcha"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="code-card">
+          <div class="code-header">
+            <span class="code-label">SystemVerilog Associative Array Example</span>
+            <button class="btn" onclick="copyCode('red-code', this)">Copy Code</button>
+          </div>
+          <pre id="red-code"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- STAGE 3: ACTIVE RECALL GAME (26) -->
+    <section id="stage-3" class="stage">
+      <div class="stats-bar">
+        <div class="stats-metrics">
+          <div class="metric">
+            <span class="metric-lbl">Progress</span>
+            <span class="metric-val" id="g-progress">1 / 26</span>
+          </div>
+          <div class="metric">
+            <span class="metric-lbl">Score</span>
+            <span class="metric-val emerald" id="g-score">0</span>
+          </div>
+          <div class="metric">
+            <span class="metric-lbl">Streak</span>
+            <span class="metric-val amber" id="g-streak">0</span>
+          </div>
+        </div>
+        <button class="btn" onclick="startRound()">Restart Round</button>
+      </div>
+
+      <div class="game-card">
+        <div class="game-active" id="g-active">
+          <div class="game-top">
+            <span class="badge badge-purple" id="g-cat">Category</span>
+            <button class="btn btn-amber" id="g-hint-btn" onclick="showHint()">Show Hint (10s)</button>
+          </div>
+
+          <div class="game-prompt" id="g-prompt"></div>
+          <div class="game-context" id="g-context"></div>
+
+          <div class="hint-banner" id="g-hint-banner">
+            <span id="g-hint-text"></span>
+            <span class="hint-countdown" id="g-hint-timer">10s</span>
+          </div>
+
+          <div class="answer-bar">
+            <input
+              type="text"
+              id="g-input"
+              class="answer-input"
+              placeholder="Type exact keyword or expression..."
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button class="btn btn-cyan" id="g-check-btn" onclick="checkAnswer()">Check Answer</button>
+          </div>
+
+          <div class="feedback-banner" id="g-feedback">
+            <span id="g-feedback-msg"></span>
+            <span class="expected-pill" id="g-expected" style="display:none;"></span>
+          </div>
+        </div>
+
+        <div class="complete-screen" id="g-complete">
+          <span class="badge badge-emerald">Round Complete</span>
+          <div class="final-score" id="g-final-score">26 / 26</div>
+          <div class="final-acc" id="g-final-acc">Accuracy: 100%</div>
+          <div style="font-size:13.5px; color:var(--muted); max-width:440px; line-height:1.5;" id="g-final-msg"></div>
+          <button class="btn btn-emerald" onclick="startRound()">Play Again (Reshuffle)</button>
+        </div>
+
+        <div class="game-footer">
+          <div class="progress-bar">
+            <div class="progress-fill" id="g-bar"></div>
+          </div>
+          <button class="btn btn-cyan" id="g-next-btn" onclick="nextQuestion()">Next Question &rarr;</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+// Safe single-pass syntax highlighter (escapes HTML first, then tokenizes in one pass)
+function highlightSV(raw) {
+  var safe = raw
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+
+  var re = /(\/\/[^\n]*|"[^"]*"|`[a-zA-Z_][a-zA-Z0-9_]*|\b\d+'[hHbBdD][0-9a-fA-F_xXzZ]+|\b(?:find_first_index|find_last_index|find_index|find_first|find_last|unique_index|unique|find|exists|delete|first|last|next|prev|size|num|min|max|product|sum|and|or|xor)\b|\b(?:class|endclass|function|endfunction|task|endtask|initial|module|endmodule|begin|end|if|else|do|while|foreach|for|return|void|int|bit|logic|string|with|item)\b)/g;
+
+  return safe.replace(re, function (tok) {
+    if (tok.indexOf("//") === 0) return '<span class="tok-cm">' + tok + "</span>";
+    if (tok.charAt(0) === '"') return '<span class="tok-str">' + tok + "</span>";
+    if (tok.charAt(0) === "`") return '<span class="tok-mac">' + tok + "</span>";
+    if (/^\d+'/.test(tok)) return '<span class="tok-num">' + tok + "</span>";
+    if (/^(find_first_index|find_last_index|find_index|find_first|find_last|unique_index|unique|find|exists|delete|first|last|next|prev|size|num|min|max|product|sum|and|or|xor)$/.test(tok)) {
+      return '<span class="tok-api">' + tok + "</span>";
+    }
+    return '<span class="tok-kw">' + tok + "</span>";
+  });
+}
+
+// Stage 1: 20 SystemVerilog Associative Array & Locator Keywords
+var KEYWORDS = [
+  {
+    id: "num",
+    label: "num()",
+    cat: "Size & Count",
+    ret: "Returns: int",
+    sig: "function int num();",
+    def: "Returns the exact number of allocated entries currently stored in the associative array.",
+    usage: "Commonly used in UVM scoreboards during check_phase() to verify all expected transactions have been drained.",
+    gotcha: "O(1) time. Returns 0 when empty. Behaves identically to size() on associative arrays.",
+    code:
+      "bit [31:0] exp_mem [bit [31:0]];\n\n" +
+      "initial begin\n" +
+      "  exp_mem[32'h1000] = 32'hAAAA_1111;\n" +
+      "  exp_mem[32'h2000] = 32'hBBBB_2222;\n" +
+      "  `uvm_info(\"SB\", $sformatf(\"Pending entries = %0d\", exp_mem.num()), UVM_LOW)\n" +
+      "  if (exp_mem.num() != 0)\n" +
+      "    `uvm_error(\"SB\", \"Unchecked entries remain in scoreboard!\")\n" +
+      "end"
+  },
+  {
+    id: "size",
+    label: "size()",
+    cat: "Size & Count",
+    ret: "Returns: int",
+    sig: "function int size();",
+    def: "Alias for num() — returns the total number of entries currently stored in the associative array.",
+    usage: "Provides a consistent API alongside dynamic arrays and queues inside reusable verification helpers.",
+    gotcha: "O(1) time. Returns the exact same integer value as num() on associative arrays.",
+    code:
+      "string tag_map [int];\n\n" +
+      "initial begin\n" +
+      "  tag_map[10] = \"RD_REQ\";\n" +
+      "  tag_map[25] = \"WR_REQ\";\n" +
+      "  // Same result as tag_map.num()\n" +
+      "  `uvm_info(\"MON\", $sformatf(\"Active tags = %0d\", tag_map.size()), UVM_LOW)\n" +
+      "end"
+  },
+  {
+    id: "exists",
+    label: "exists(index)",
+    cat: "Lookup & Modification",
+    ret: "Returns: int (1 or 0)",
+    sig: "function int exists(input index_type index);",
+    def: "Safely checks whether a specific KEY (index) is allocated in the array without creating it or raising a warning.",
+    usage: "Always call exists(addr) before reading mem[addr] to distinguish a missing key from a valid entry whose data is 0.",
+    gotcha: "Average O(1) lookup. Checks only the KEY/INDEX, never the stored value. Use find_index() to search by value.",
+    code:
+      "bit [31:0] mem [bit [31:0]];\n\n" +
+      "initial begin\n" +
+      "  mem[32'h1000] = 32'h0000_0000; // Valid entry with value 0\n\n" +
+      "  if (mem.exists(32'h1000))\n" +
+      "    `uvm_info(\"SB\", $sformatf(\"Found 0x1000 -> 0x%0h\", mem[32'h1000]), UVM_LOW)\n\n" +
+      "  if (!mem.exists(32'h9000))\n" +
+      "    `uvm_info(\"SB\", \"0x9000 is missing (safe lookup)\", UVM_LOW)\n" +
+      "end"
+  },
+  {
+    id: "delete_idx",
+    label: "delete(index)",
+    cat: "Lookup & Modification",
+    ret: "Returns: void",
+    sig: "function void delete(input index_type index);",
+    def: "Removes a single entry matching the specified key (index) and frees its memory.",
+    usage: "Used in scoreboards immediately after matching an expected transaction with its actual DUT response.",
+    gotcha: "O(1) average / O(log n) tree. Deleting a key that does not exist is harmless and does not error.",
+    code:
+      "bit [31:0] pending_tx [int];\n\n" +
+      "initial begin\n" +
+      "  pending_tx[5] = 32'hDEAD_BEEF;\n" +
+      "  if (pending_tx.exists(5)) begin\n" +
+      "    pending_tx.delete(5); // Remove only key 5\n" +
+      "  end\n" +
+      "  `uvm_info(\"SB\", $sformatf(\"Remaining = %0d\", pending_tx.num()), UVM_LOW)\n" +
+      "end"
+  },
+  {
+    id: "delete_all",
+    label: "delete()",
+    cat: "Lookup & Modification",
+    ret: "Returns: void",
+    sig: "function void delete();",
+    def: "Clears ALL entries from the associative array at once and resets its size to 0.",
+    usage: "Called during reset handlers (e.g., on rst_n assertion) to flush stale entries from a shadow memory model.",
+    gotcha: "Frees all allocated entries. Never confuse with delete(index), which deletes only one key.",
+    code:
+      "bit [31:0] shadow_mem [bit [31:0]];\n\n" +
+      "task on_reset();\n" +
+      "  shadow_mem.delete(); // Flush entire array\n" +
+      "  `uvm_info(\"SB\", $sformatf(\"After reset, size = %0d\", shadow_mem.num()), UVM_LOW)\n" +
+      "endtask"
+  },
+  {
+    id: "first",
+    label: "first(var)",
+    cat: "Traversal",
+    ret: "Returns: int (1 or 0)",
+    sig: "function int first(ref index_type index);",
+    def: "Assigns the smallest (first) key in the array to var. Returns 1 if non-empty, 0 if empty.",
+    usage: "Entry point for forward do...while traversal paired with next(var), or for grabbing the lowest active address.",
+    gotcha: "var is passed by ref and must match the array key type. Always check the return value before using var.",
+    code:
+      "bit [31:0] mem [bit [31:0]];\n" +
+      "bit [31:0] k;\n\n" +
+      "initial begin\n" +
+      "  mem[32'h3000] = 32'h33;\n" +
+      "  mem[32'h1000] = 32'h11;\n" +
+      "  if (mem.first(k))\n" +
+      "    `uvm_info(\"MEM\", $sformatf(\"First key = 0x%0h\", k), UVM_LOW) // 0x1000\n" +
+      "end"
+  },
+  {
+    id: "last",
+    label: "last(var)",
+    cat: "Traversal",
+    ret: "Returns: int (1 or 0)",
+    sig: "function int last(ref index_type index);",
+    def: "Assigns the largest (last) key in the array to var. Returns 1 if non-empty, 0 if empty.",
+    usage: "Entry point for reverse do...while traversal paired with prev(var), or inspecting the highest recorded address.",
+    gotcha: "Returns 0 and leaves var unchanged when the associative array is empty.",
+    code:
+      "bit [31:0] mem [bit [31:0]];\n" +
+      "bit [31:0] k;\n\n" +
+      "initial begin\n" +
+      "  mem[32'h1000] = 32'h11;\n" +
+      "  mem[32'h4000] = 32'h44;\n" +
+      "  if (mem.last(k))\n" +
+      "    `uvm_info(\"MEM\", $sformatf(\"Last key = 0x%0h\", k), UVM_LOW) // 0x4000\n" +
+      "end"
+  },
+  {
+    id: "next",
+    label: "next(var)",
+    cat: "Traversal",
+    ret: "Returns: int (1 or 0)",
+    sig: "function int next(ref index_type index);",
+    def: "Finds the smallest key strictly greater than var and assigns it to var. Returns 0 at the end.",
+    usage: "Paired with first(var) inside a do...while loop to walk the array in ascending key order.",
+    gotcha: "Do not delete the current key var before calling next(var) — copy the key to a temp variable first.",
+    code:
+      "bit [31:0] mem [bit [31:0]];\n" +
+      "bit [31:0] k;\n\n" +
+      "initial begin\n" +
+      "  mem[32'h1000] = 32'h11;\n" +
+      "  mem[32'h2000] = 32'h22;\n" +
+      "  if (mem.first(k)) begin\n" +
+      "    do\n" +
+      "      `uvm_info(\"MEM\", $sformatf(\"[0x%0h] = 0x%0h\", k, mem[k]), UVM_LOW)\n" +
+      "    while (mem.next(k));\n" +
+      "  end\n" +
+      "end"
+  },
+  {
+    id: "prev",
+    label: "prev(var)",
+    cat: "Traversal",
+    ret: "Returns: int (1 or 0)",
+    sig: "function int prev(ref index_type index);",
+    def: "Finds the largest key strictly smaller than var and assigns it to var. Returns 0 at the start.",
+    usage: "Paired with last(var) inside a do...while loop to walk the array in descending key order.",
+    gotcha: "Leaves var unchanged and returns 0 when var is already at or before the smallest key.",
+    code:
+      "bit [31:0] mem [bit [31:0]];\n" +
+      "bit [31:0] k;\n\n" +
+      "initial begin\n" +
+      "  mem[32'h1000] = 32'h11;\n" +
+      "  mem[32'h4000] = 32'h44;\n" +
+      "  if (mem.last(k)) begin\n" +
+      "    do\n" +
+      "      `uvm_info(\"MEM\", $sformatf(\"[0x%0h] = 0x%0h\", k, mem[k]), UVM_LOW)\n" +
+      "    while (mem.prev(k));\n" +
+      "  end\n" +
+      "end"
+  },
+  {
+    id: "wildcard",
+    label: "[*]",
+    cat: "Declaration",
+    ret: "Index Specifier",
+    sig: "data_type array_name [*];",
+    def: "Wildcard index specifier that allows an associative array to accept any integral expression of any bit width as its key.",
+    usage: "Quick scratchpad arrays in debug scripts where key widths vary (e.g., 8-bit, 32-bit, or 64-bit IDs).",
+    gotcha: "Cannot be traversed with foreach or first()/next() in strict IEEE 1800 rules and rejects string keys. Prefer explicit types like bit [31:0].",
+    code:
+      "int scratch [*];\n\n" +
+      "initial begin\n" +
+      "  scratch[8'h05]  = 100;\n" +
+      "  scratch[32'hAB] = 200;\n" +
+      "  `uvm_info(\"TB\", $sformatf(\"Count = %0d\", scratch.num()), UVM_LOW)\n" +
+      "end"
+  },
+  {
+    id: "find_index",
+    label: "find_index()",
+    cat: "Value Search (Locators)",
+    ret: "Returns: key_type q[$]",
+    sig: "function key_type[$] find_index() with (expr);",
+    def: "Searches by stored VALUE and returns a queue of ALL keys whose elements satisfy the with (expr) condition.",
+    usage: "The standard way to find which address(es) currently store a target data value in a scoreboard.",
+    gotcha: "O(n) linear scan across every entry. For frequent bidirectional lookups, maintain a reverse associative array.",
+    code:
+      "bit [31:0] mem [bit [31:0]];\n" +
+      "bit [31:0] keys[$];\n\n" +
+      "initial begin\n" +
+      "  mem[32'h1000] = 32'hDEAD_BEEF;\n" +
+      "  mem[32'h2000] = 32'hCAFE_BABE;\n" +
+      "  mem[32'h3000] = 32'hDEAD_BEEF;\n\n" +
+      "  keys = mem.find_index() with (item == 32'hDEAD_BEEF);\n" +
+      "  `uvm_info(\"SB\", $sformatf(\"Matches: %p\", keys), UVM_LOW)\n" +
+      "end"
+  },
+  {
+    id: "find_first_index",
+    label: "find_first_index()",
+    cat: "Value Search (Locators)",
+    ret: "Returns: key_type q[$]",
+    sig: "function key_type[$] find_first_index() with (expr);",
+    def: "Returns a queue containing ONLY the FIRST key whose stored value satisfies the with (expr) condition.",
+    usage: "Ideal when you only need to locate one matching entry and stop scanning early.",
+    gotcha: "Returns a queue (size 0 or 1), NOT a scalar key — always check if (first_k.size() > 0) before accessing first_k[0].",
+    code:
+      "bit [31:0] mem [bit [31:0]];\n" +
+      "bit [31:0] first_k[$];\n\n" +
+      "initial begin\n" +
+      "  mem[32'h1000] = 32'hDEAD_BEEF;\n" +
+      "  mem[32'h3000] = 32'hDEAD_BEEF;\n\n" +
+      "  first_k = mem.find_first_index() with (item == 32'hDEAD_BEEF);\n" +
+      "  if (first_k.size() > 0)\n" +
+      "    `uvm_info(\"SB\", $sformatf(\"First match at 0x%0h\", first_k[0]), UVM_LOW)\n" +
+      "end"
+  },
+  {
+    id: "find",
+    label: "find()",
+    cat: "Value Search (Locators)",
+    ret: "Returns: val_type q[$]",
+    sig: "function val_type[$] find() with (expr);",
+    def: "Returns a queue of all stored DATA VALUES (not keys) that satisfy the with (expr) condition.",
+    usage: "Useful for filtering all transactions or error counts above a threshold without writing a foreach loop.",
+    gotcha: "Returns values, not keys. Use find_index() if you need the corresponding keys/addresses.",
+    code:
+      "int err_cnt [string];\n" +
+      "int hits[$];\n\n" +
+      "initial begin\n" +
+      "  err_cnt[\"AXI\"]  = 0;\n" +
+      "  err_cnt[\"NVME\"] = 4;\n" +
+      "  err_cnt[\"APB\"]  = 2;\n\n" +
+      "  hits = err_cnt.find() with (item > 0);\n" +
+      "  `uvm_info(\"SB\", $sformatf(\"Non-zero counts: %p\", hits), UVM_LOW)\n" +
+      "end"
+  },
+  {
+    id: "find_last_index",
+    label: "find_last_index()",
+    cat: "Value Search (Locators)",
+    ret: "Returns: key_type q[$]",
+    sig: "function key_type[$] find_last_index() with (expr);",
+    def: "Returns a queue containing ONLY the LAST key (highest key order) whose stored value satisfies the with (expr) condition.",
+    usage: "Useful for finding the most recent/highest address holding a specific value or status pattern.",
+    gotcha: "Returns a queue of size 0 or 1, NOT a scalar key — check size() > 0 before indexing [0].",
+    code:
+      "bit [31:0] mem [bit [31:0]];\n" +
+      "bit [31:0] last_k[$];\n\n" +
+      "initial begin\n" +
+      "  mem[32'h1000] = 32'hDEAD_BEEF;\n" +
+      "  mem[32'h4000] = 32'hDEAD_BEEF;\n\n" +
+      "  last_k = mem.find_last_index() with (item == 32'hDEAD_BEEF);\n" +
+      "  if (last_k.size() > 0)\n" +
+      "    `uvm_info(\"SB\", $sformatf(\"Last match at 0x%0h\", last_k[0]), UVM_LOW) // 0x4000\n" +
+      "end"
+  },
+  {
+    id: "find_first",
+    label: "find_first()",
+    cat: "Value Search (Locators)",
+    ret: "Returns: val_type q[$]",
+    sig: "function val_type[$] find_first() with (expr);",
+    def: "Returns a queue containing ONLY the FIRST stored data value that satisfies the with (expr) condition.",
+    usage: "Stops scanning early when you only need to inspect the first matching value.",
+    gotcha: "Returns a queue (size 0 or 1). Use find_first_index() if you need its key/address.",
+    code:
+      "int err_cnt [string];\n" +
+      "int first_val[$];\n\n" +
+      "initial begin\n" +
+      "  err_cnt[\"AXI\"]  = 0;\n" +
+      "  err_cnt[\"NVME\"] = 4;\n" +
+      "  err_cnt[\"APB\"]  = 2;\n\n" +
+      "  first_val = err_cnt.find_first() with (item > 0);\n" +
+      "  if (first_val.size() > 0)\n" +
+      "    `uvm_info(\"SB\", $sformatf(\"First non-zero = %0d\", first_val[0]), UVM_LOW)\n" +
+      "end"
+  },
+  {
+    id: "find_last",
+    label: "find_last()",
+    cat: "Value Search (Locators)",
+    ret: "Returns: val_type q[$]",
+    sig: "function val_type[$] find_last() with (expr);",
+    def: "Returns a queue containing ONLY the LAST stored data value that satisfies the with (expr) condition.",
+    usage: "Quickly grabs the last matching value in key order without scanning the full result queue.",
+    gotcha: "Returns a queue (size 0 or 1), NOT a scalar value. Always check size() > 0 before reading [0].",
+    code:
+      "int err_cnt [string];\n" +
+      "int last_val[$];\n\n" +
+      "initial begin\n" +
+      "  err_cnt[\"AXI\"]  = 3;\n" +
+      "  err_cnt[\"NVME\"] = 7;\n" +
+      "  err_cnt[\"APB\"]  = 0;\n\n" +
+      "  last_val = err_cnt.find_last() with (item > 0);\n" +
+      "  if (last_val.size() > 0)\n" +
+      "    `uvm_info(\"SB\", $sformatf(\"Last non-zero = %0d\", last_val[0]), UVM_LOW)\n" +
+      "end"
+  },
+  {
+    id: "min",
+    label: "min()",
+    cat: "Value Search (Locators)",
+    ret: "Returns: val_type q[$]",
+    sig: "function val_type[$] min() [with (expr)];",
+    def: "Returns a queue containing the element(s) with the MINIMUM stored value in the associative array.",
+    usage: "Ideal for finding the lowest latency, minimum error count, or smallest active threshold across channels.",
+    gotcha: "Returns a queue (size 0 if empty, size 1 normally). Always guard with size() > 0 before indexing [0].",
+    code:
+      "int latency [string];\n" +
+      "int min_q[$];\n\n" +
+      "initial begin\n" +
+      "  latency[\"CH0\"] = 42;\n" +
+      "  latency[\"CH1\"] = 18;\n" +
+      "  latency[\"CH2\"] = 35;\n\n" +
+      "  min_q = latency.min();\n" +
+      "  if (min_q.size() > 0)\n" +
+      "    `uvm_info(\"PERF\", $sformatf(\"Min latency = %0d\", min_q[0]), UVM_LOW) // 18\n" +
+      "end"
+  },
+  {
+    id: "max",
+    label: "max()",
+    cat: "Value Search (Locators)",
+    ret: "Returns: val_type q[$]",
+    sig: "function val_type[$] max() [with (expr)];",
+    def: "Returns a queue containing the element(s) with the MAXIMUM stored value in the associative array.",
+    usage: "Great for checking worst-case latency or peak queue depth recorded across multiple agents.",
+    gotcha: "Returns a queue, not a scalar. O(n) linear scan across all allocated entries.",
+    code:
+      "int latency [string];\n" +
+      "int max_q[$];\n\n" +
+      "initial begin\n" +
+      "  latency[\"CH0\"] = 42;\n" +
+      "  latency[\"CH1\"] = 18;\n" +
+      "  latency[\"CH2\"] = 95;\n\n" +
+      "  max_q = latency.max();\n" +
+      "  if (max_q.size() > 0)\n" +
+      "    `uvm_info(\"PERF\", $sformatf(\"Max latency = %0d\", max_q[0]), UVM_LOW) // 95\n" +
+      "end"
+  },
+  {
+    id: "unique",
+    label: "unique()",
+    cat: "Value Search (Locators)",
+    ret: "Returns: val_type q[$]",
+    sig: "function val_type[$] unique() [with (expr)];",
+    def: "Returns a queue containing all DISTINCT (unique) stored values, removing any duplicates.",
+    usage: "Used in coverage/scoreboard checks to count how many distinct opcodes or status codes were observed.",
+    gotcha: "O(n) scan. Returns values, not keys; use unique_index() if you need the corresponding keys.",
+    code:
+      "bit [7:0] opcodes [int];\n" +
+      "bit [7:0] uniq_q[$];\n\n" +
+      "initial begin\n" +
+      "  opcodes = '{0:8'h01, 1:8'h02, 2:8'h01, 3:8'h04};\n" +
+      "  uniq_q = opcodes.unique();\n" +
+      "  `uvm_info(\"COV\", $sformatf(\"Unique opcodes = %p\", uniq_q), UVM_LOW)\n" +
+      "end"
+  },
+  {
+    id: "unique_index",
+    label: "unique_index()",
+    cat: "Value Search (Locators)",
+    ret: "Returns: key_type q[$]",
+    sig: "function key_type[$] unique_index() [with (expr)];",
+    def: "Returns a queue of keys/indices corresponding to the DISTINCT (unique) stored values in the array.",
+    usage: "Useful when you want one representative key/address per unique data value stored in a map.",
+    gotcha: "Returns keys, not values. O(n) linear scan across all entries.",
+    code:
+      "bit [7:0] opcodes [int];\n" +
+      "int uniq_keys[$];\n\n" +
+      "initial begin\n" +
+      "  opcodes = '{10:8'h01, 20:8'h02, 30:8'h01, 40:8'h04};\n" +
+      "  uniq_keys = opcodes.unique_index();\n" +
+      "  `uvm_info(\"SB\", $sformatf(\"Keys for unique values: %p\", uniq_keys), UVM_LOW)\n" +
+      "end"
+  }
+];
+
+// Stage 2: 6 SystemVerilog Reduction Methods on Associative Arrays
+var REDUCTIONS = [
+  {
+    id: "sum",
+    label: "sum()",
+    cat: "Arithmetic Reduction",
+    ret: "Returns: element_type",
+    sig: "function element_type sum() [with (expr)];",
+    def: "Adds up all stored values across every allocated entry in the associative array.",
+    usage: "Quickly totals error counters, byte counts, or transaction weights in a scoreboard without a foreach loop.",
+    gotcha: "Returns the SAME bit width as the array element type! A 1-bit or 4-bit array will silently overflow and truncate unless cast inside with (int'(item)).",
+    code:
+      "int err_cnt [string];\n\n" +
+      "initial begin\n" +
+      "  err_cnt[\"AXI\"]  = 3;\n" +
+      "  err_cnt[\"NVME\"] = 5;\n" +
+      "  err_cnt[\"APB\"]  = 2;\n\n" +
+      "  `uvm_info(\"SB\", $sformatf(\"Total errors = %0d\", err_cnt.sum()), UVM_LOW) // 10\n" +
+      "end"
+  },
+  {
+    id: "sum_cast",
+    label: "sum() with (int'(item))",
+    cat: "Arithmetic Reduction",
+    ret: "Returns: int (32-bit)",
+    sig: "function int sum() with (int'(item));",
+    def: "Casts each element to a 32-bit signed int before summing, preventing bit-width overflow on narrow arrays (bit, logic [3:0], etc.).",
+    usage: "Always use this pattern when counting active flags (sum() with (int'(item > 0))) or summing narrow bit/byte associative arrays.",
+    gotcha: "Without int'(item), summing four 1-bit 1'b1 values yields 4 (3'b100), which silently truncates to 0 in a 1-bit result!",
+    code:
+      "bit flags [int];\n\n" +
+      "initial begin\n" +
+      "  flags = '{0:1'b1, 1:1'b1, 2:1'b1, 3:1'b1};\n\n" +
+      "  // WRONG: 1-bit element -> overflows to 0!\n" +
+      "  `uvm_info(\"SB\", $sformatf(\"Bad sum  = %0d\", flags.sum()), UVM_LOW)\n\n" +
+      "  // RIGHT: cast each item to 32-bit int\n" +
+      "  `uvm_info(\"SB\", $sformatf(\"Good sum = %0d\", flags.sum() with (int'(item))), UVM_LOW) // 4\n" +
+      "end"
+  },
+  {
+    id: "product",
+    label: "product()",
+    cat: "Arithmetic Reduction",
+    ret: "Returns: element_type",
+    sig: "function element_type product() [with (expr)];",
+    def: "Multiplies all stored values across every allocated entry in the associative array.",
+    usage: "Useful for computing total combinations, scaling factors, or multi-dimensional transaction counts.",
+    gotcha: "Same bit-width overflow risk as sum(). Also, if ANY single entry is 0, the entire product becomes 0.",
+    code:
+      "int dims [string];\n\n" +
+      "initial begin\n" +
+      "  dims[\"CH\"]   = 4;\n" +
+      "  dims[\"BANK\"] = 8;\n" +
+      "  dims[\"ROW\"]  = 2;\n\n" +
+      "  `uvm_info(\"CFG\", $sformatf(\"Total = %0d\", dims.product()), UVM_LOW) // 64\n" +
+      "end"
+  },
+  {
+    id: "and",
+    label: "and()",
+    cat: "Bitwise Reduction",
+    ret: "Returns: element_type",
+    sig: "function element_type and() [with (expr)];",
+    def: "Computes the bitwise AND across all stored values. A bit is 1 in the result ONLY if that bit is 1 in EVERY entry.",
+    usage: "Ideal for checking which ready/enable/mask bits are simultaneously asserted across all channels.",
+    gotcha: "If any entry is 0, the result is 0. On an empty array, returns all 0s in IEEE 1800.",
+    code:
+      "bit [3:0] lane_ready [int];\n\n" +
+      "initial begin\n" +
+      "  lane_ready[0] = 4'b1111;\n" +
+      "  lane_ready[1] = 4'b1011;\n" +
+      "  lane_ready[2] = 4'b1101;\n\n" +
+      "  `uvm_info(\"MON\", $sformatf(\"Common ready = %4b\", lane_ready.and()), UVM_LOW) // 4'b1001\n" +
+      "end"
+  },
+  {
+    id: "or",
+    label: "or()",
+    cat: "Bitwise Reduction",
+    ret: "Returns: element_type",
+    sig: "function element_type or() [with (expr)];",
+    def: "Computes the bitwise OR across all stored values. A bit is 1 in the result if ANY entry has that bit set to 1.",
+    usage: "Great for merging per-DMA or per-agent interrupt status masks into a single combined mask.",
+    gotcha: "Cannot tell you which specific key asserted the bit — use find_index() with ((item & mask) != 0) if you need the source key.",
+    code:
+      "bit [7:0] irq_mask [string];\n\n" +
+      "initial begin\n" +
+      "  irq_mask[\"DMA0\"] = 8'b0000_0001;\n" +
+      "  irq_mask[\"DMA1\"] = 8'b0001_0000;\n" +
+      "  irq_mask[\"DMA2\"] = 8'b0000_0100;\n\n" +
+      "  `uvm_info(\"IRQ\", $sformatf(\"Merged = %8b\", irq_mask.or()), UVM_LOW) // 0001_0101\n" +
+      "end"
+  },
+  {
+    id: "xor",
+    label: "xor()",
+    cat: "Bitwise Reduction",
+    ret: "Returns: element_type",
+    sig: "function element_type xor() [with (expr)];",
+    def: "Computes the bitwise XOR across all stored values. Matching pairs of 1s cancel out to 0.",
+    usage: "Commonly used for lightweight parity/checksum calculation across sparse payload maps.",
+    gotcha: "Order-independent (commutative/associative), so associative-array key order does not affect the XOR result.",
+    code:
+      "bit [7:0] payload [int];\n\n" +
+      "initial begin\n" +
+      "  payload[0] = 8'hAA;\n" +
+      "  payload[1] = 8'h55;\n" +
+      "  payload[2] = 8'hAA; // Cancels payload[0]\n\n" +
+      "  `uvm_info(\"CHK\", $sformatf(\"Parity = 0x%0h\", payload.xor()), UVM_LOW) // 0x55\n" +
+      "end"
+  }
+];
+
+// Stage 3: All 26 Questions (20 associative array & locator keywords + 6 reduction methods)
+var QUESTIONS = [
+  {
+    cat: "Size & Count",
+    prompt: "Which method returns the total number of entries in a scoreboard associative array (commonly checked at end-of-test)?",
+    context: "if (exp_mem._____ == 0)\n  `uvm_info(\"SB\", \"All transactions drained!\", UVM_LOW)",
+    hint: "3-letter method starting with 'n', takes no arguments.",
+    accepted: ["num()", "num", "exp_mem.num()"],
+    display: "num()"
+  },
+  {
+    cat: "Size & Count",
+    prompt: "Which alias for num() uses the same method name as queues and dynamic arrays to get the element count?",
+    context: "int count = tag_map._____;",
+    hint: "4-letter method starting with 's'.",
+    accepted: ["size()", "size", "tag_map.size()"],
+    display: "size()"
+  },
+  {
+    cat: "Lookup & Modification",
+    prompt: "Before reading mem[addr], which method safely checks whether KEY addr is allocated without warnings or creating an entry?",
+    context: "if (mem._____) begin\n  rdata = mem[addr];\nend",
+    hint: "Starts with 'e' and takes the key/index argument.",
+    accepted: ["exists(addr)", "exists()", "exists", "exists(index)", "exists(key)", "mem.exists(addr)"],
+    display: "exists(addr)"
+  },
+  {
+    cat: "Lookup & Modification",
+    prompt: "A transaction with key tag_id has been verified. Which method call removes ONLY that single entry?",
+    context: "pending_tx._____; // Remove only key tag_id",
+    hint: "Pass the key variable inside delete(...).",
+    accepted: ["delete(tag_id)", "delete(index)", "delete(key)", "pending_tx.delete(tag_id)"],
+    display: "delete(tag_id)"
+  },
+  {
+    cat: "Lookup & Modification",
+    prompt: "Hardware reset just asserted. Which zero-argument method call flushes ALL entries from shadow_mem at once?",
+    context: "shadow_mem._____; // Clear entire array",
+    hint: "Same name as single-entry removal, with empty parentheses.",
+    accepted: ["delete()", "shadow_mem.delete()"],
+    display: "delete()"
+  },
+  {
+    cat: "Traversal",
+    prompt: "Which method assigns the SMALLEST key in mem to variable k and returns 1 if non-empty?",
+    context: "bit [31:0] k;\nif (mem._____) begin\n  // k holds lowest address\nend",
+    hint: "Starts with 'f' and takes ref variable k.",
+    accepted: ["first(k)", "first()", "first", "first(var)", "mem.first(k)"],
+    display: "first(k)"
+  },
+  {
+    cat: "Traversal",
+    prompt: "Which method assigns the LARGEST key in mem to variable k to start reverse traversal?",
+    context: "bit [31:0] k;\nif (mem._____) begin\n  // k holds highest address\nend",
+    hint: "Starts with 'l' and takes ref variable k.",
+    accepted: ["last(k)", "last()", "last", "last(var)", "mem.last(k)"],
+    display: "last(k)"
+  },
+  {
+    cat: "Traversal",
+    prompt: "Inside a do...while loop started by first(k), which method advances k to the next strictly larger key?",
+    context: "if (mem.first(k)) begin\n  do process(k);\n  while (mem._____);\nend",
+    hint: "Starts with 'n' and takes ref variable k.",
+    accepted: ["next(k)", "next()", "next", "next(var)", "mem.next(k)"],
+    display: "next(k)"
+  },
+  {
+    cat: "Traversal",
+    prompt: "Inside a do...while loop started by last(k), which method moves k backward to the previous smaller key?",
+    context: "if (mem.last(k)) begin\n  do process(k);\n  while (mem._____);\nend",
+    hint: "4-letter method starting with 'p' and taking ref variable k.",
+    accepted: ["prev(k)", "prev()", "prev", "prev(var)", "mem.prev(k)"],
+    display: "prev(k)"
+  },
+  {
+    cat: "Declaration",
+    prompt: "What 3-character wildcard index specifier allows an associative array to accept any integral expression of any bit width as its key?",
+    context: "int scratch _____;",
+    hint: "Square brackets containing an asterisk.",
+    accepted: ["[*]", "*"],
+    display: "[*]"
+  },
+  {
+    cat: "Value Search (Locators)",
+    prompt: "Which locator method searches by stored VALUE and returns a queue of ALL matching keys?",
+    context: "keys = mem._____ with (item == 32'hDEAD_BEEF);",
+    hint: "Two words joined by underscore: find_...()",
+    accepted: ["find_index()", "find_index", "mem.find_index()"],
+    display: "find_index()"
+  },
+  {
+    cat: "Value Search (Locators)",
+    prompt: "Which locator method stops early and returns a queue containing ONLY the FIRST matching key?",
+    context: "first_k = mem._____ with (item == 32'hDEAD_BEEF);",
+    hint: "Three words joined by underscores: find_..._index()",
+    accepted: ["find_first_index()", "find_first_index", "mem.find_first_index()"],
+    display: "find_first_index()"
+  },
+  {
+    cat: "Value Search (Locators)",
+    prompt: "Which locator method returns a queue of all stored DATA VALUES (not keys) matching a condition?",
+    context: "hits = err_cnt._____ with (item > 0);",
+    hint: "Single 4-letter locator method starting with 'f'.",
+    accepted: ["find()", "find", "err_cnt.find()"],
+    display: "find()"
+  },
+  {
+    cat: "Value Search (Locators)",
+    prompt: "Which locator method returns a queue containing ONLY the LAST key (highest key order) matching a value condition?",
+    context: "last_k = mem._____ with (item == 32'hDEAD_BEEF);",
+    hint: "Three words joined by underscores: find_..._index()",
+    accepted: ["find_last_index()", "find_last_index", "mem.find_last_index()"],
+    display: "find_last_index()"
+  },
+  {
+    cat: "Value Search (Locators)",
+    prompt: "Which locator method returns a queue containing ONLY the FIRST stored data value matching a condition?",
+    context: "first_val = err_cnt._____ with (item > 0);",
+    hint: "Two words joined by underscore: find_...()",
+    accepted: ["find_first()", "find_first", "err_cnt.find_first()"],
+    display: "find_first()"
+  },
+  {
+    cat: "Value Search (Locators)",
+    prompt: "Which locator method returns a queue containing ONLY the LAST stored data value matching a condition?",
+    context: "last_val = err_cnt._____ with (item > 0);",
+    hint: "Two words joined by underscore: find_...()",
+    accepted: ["find_last()", "find_last", "err_cnt.find_last()"],
+    display: "find_last()"
+  },
+  {
+    cat: "Value Search (Locators)",
+    prompt: "Which locator method returns a queue containing the MINIMUM stored value in an associative array?",
+    context: "min_q = latency._____;",
+    hint: "3-letter method starting with 'm'.",
+    accepted: ["min()", "min", "latency.min()"],
+    display: "min()"
+  },
+  {
+    cat: "Value Search (Locators)",
+    prompt: "Which locator method returns a queue containing the MAXIMUM stored value in an associative array?",
+    context: "max_q = latency._____;",
+    hint: "3-letter method starting with 'm'.",
+    accepted: ["max()", "max", "latency.max()"],
+    display: "max()"
+  },
+  {
+    cat: "Value Search (Locators)",
+    prompt: "Which locator method returns a queue of all DISTINCT stored values (duplicates removed)?",
+    context: "uniq_q = opcodes._____;",
+    hint: "6-letter method starting with 'u'.",
+    accepted: ["unique()", "unique", "opcodes.unique()"],
+    display: "unique()"
+  },
+  {
+    cat: "Value Search (Locators)",
+    prompt: "Which locator method returns a queue of KEYS corresponding to the distinct stored values?",
+    context: "uniq_keys = opcodes._____;",
+    hint: "Two words joined by underscore: unique_...()",
+    accepted: ["unique_index()", "unique_index", "opcodes.unique_index()"],
+    display: "unique_index()"
+  },
+  {
+    cat: "Reduction Methods",
+    prompt: "Which reduction method adds up all stored error counts in err_cnt without a foreach loop?",
+    context: "int total = err_cnt._____;",
+    hint: "3-letter arithmetic reduction method starting with 's'.",
+    accepted: ["sum()", "sum", "err_cnt.sum()"],
+    display: "sum()"
+  },
+  {
+    cat: "Reduction Methods",
+    prompt: "A 1-bit array bit flags[int] overflows with flags.sum(). Write the safe sum() expression using a 32-bit int cast.",
+    context: "int count = flags._____;",
+    hint: "sum() followed by with (int'(item))",
+    accepted: ["sum() with (int'(item))", "flags.sum() with (int'(item))", "with (int'(item))", "int'(item)"],
+    display: "sum() with (int'(item))"
+  },
+  {
+    cat: "Reduction Methods",
+    prompt: "Which reduction method multiplies all stored integer values across every allocated entry in dims?",
+    context: "int total_tx = dims._____;",
+    hint: "7-letter arithmetic reduction method starting with 'p'.",
+    accepted: ["product()", "product", "dims.product()"],
+    display: "product()"
+  },
+  {
+    cat: "Reduction Methods",
+    prompt: "Which bitwise reduction method finds the bits set to 1 across EVERY entry in lane_ready?",
+    context: "bit [3:0] common = lane_ready._____;",
+    hint: "3-letter bitwise reduction method starting with 'a'.",
+    accepted: ["and()", "and", "lane_ready.and()"],
+    display: "and()"
+  },
+  {
+    cat: "Reduction Methods",
+    prompt: "Which bitwise reduction method merges all per-DMA interrupt masks to check if ANY entry asserted a bit?",
+    context: "bit [7:0] merged = irq_mask._____;",
+    hint: "2-letter bitwise reduction method starting with 'o'.",
+    accepted: ["or()", "or", "irq_mask.or()"],
+    display: "or()"
+  },
+  {
+    cat: "Reduction Methods",
+    prompt: "Which bitwise reduction method computes parity across all stored bytes in payload (matching pairs cancel to 0)?",
+    context: "bit [7:0] parity = payload._____;",
+    hint: "3-letter bitwise reduction method starting with 'x'.",
+    accepted: ["xor()", "xor", "payload.xor()"],
+    display: "xor()"
+  }
+];
+
+// Tab Switching
+function switchTab(n) {
+  document.getElementById("tab-btn-1").classList.toggle("active", n === 1);
+  document.getElementById("tab-btn-2").classList.toggle("active", n === 2);
+  document.getElementById("tab-btn-3").classList.toggle("active", n === 3);
+
+  document.getElementById("stage-1").className = "stage" + (n === 1 ? " active-grid" : "");
+  document.getElementById("stage-2").className = "stage" + (n === 2 ? " active-grid" : "");
+  document.getElementById("stage-3").className = "stage" + (n === 3 ? " active-flex" : "");
+}
+
+// Stage 1 Rendering
+var activeKwId = "num";
+
+function renderKwList(query) {
+  var listEl = document.getElementById("kw-list");
+  var q = (query || "").trim().toLowerCase();
+  var items = KEYWORDS.filter(function (k) {
+    return !q ||
+      k.label.toLowerCase().indexOf(q) !== -1 ||
+      k.cat.toLowerCase().indexOf(q) !== -1 ||
+      k.def.toLowerCase().indexOf(q) !== -1;
+  });
+
+  if (items.length === 0) {
+    listEl.innerHTML = '<div class="empty-state">No matching keywords.</div>';
+    return;
+  }
+
+  var groups = {};
+  items.forEach(function (k) {
+    if (!groups[k.cat]) groups[k.cat] = [];
+    groups[k.cat].push(k);
+  });
+
+  var html = "";
+  Object.keys(groups).forEach(function (cat) {
+    html += '<div class="nav-group-label">' + cat + "</div>";
+    groups[cat].forEach(function (k) {
+      var cls = "nav-item" + (k.id === activeKwId ? " active" : "");
+      html += '<button class="' + cls + '" onclick="selectKw(\'' + k.id + '\')">' + k.label + "</button>";
+    });
+  });
+  listEl.innerHTML = html;
+}
+
+function selectKw(id) {
+  var k = KEYWORDS.find(function (x) { return x.id === id; });
+  if (!k) return;
+  activeKwId = id;
+  document.getElementById("kw-sig").textContent = k.sig;
+  document.getElementById("kw-cat").textContent = k.cat;
+  document.getElementById("kw-ret").textContent = k.ret;
+  document.getElementById("kw-def").textContent = k.def;
+  document.getElementById("kw-usage").textContent = k.usage;
+  document.getElementById("kw-gotcha").textContent = k.gotcha;
+  document.getElementById("kw-code").innerHTML = highlightSV(k.code);
+  renderKwList(document.getElementById("kw-search").value);
+}
+
+// Stage 2 Rendering
+var activeRedId = "sum";
+
+function renderRedList(query) {
+  var listEl = document.getElementById("red-list");
+  var q = (query || "").trim().toLowerCase();
+  var items = REDUCTIONS.filter(function (r) {
+    return !q ||
+      r.label.toLowerCase().indexOf(q) !== -1 ||
+      r.cat.toLowerCase().indexOf(q) !== -1 ||
+      r.def.toLowerCase().indexOf(q) !== -1;
+  });
+
+  if (items.length === 0) {
+    listEl.innerHTML = '<div class="empty-state">No matching reduction methods.</div>';
+    return;
+  }
+
+  var groups = {};
+  items.forEach(function (r) {
+    if (!groups[r.cat]) groups[r.cat] = [];
+    groups[r.cat].push(r);
+  });
+
+  var html = "";
+  Object.keys(groups).forEach(function (cat) {
+    html += '<div class="nav-group-label">' + cat + "</div>";
+    groups[cat].forEach(function (r) {
+      var cls = "nav-item" + (r.id === activeRedId ? " active" : "");
+      html += '<button class="' + cls + '" onclick="selectRed(\'' + r.id + '\')">' + r.label + "</button>";
+    });
+  });
+  listEl.innerHTML = html;
+}
+
+function selectRed(id) {
+  var r = REDUCTIONS.find(function (x) { return x.id === id; });
+  if (!r) return;
+  activeRedId = id;
+  document.getElementById("red-sig").textContent = r.sig;
+  document.getElementById("red-cat").textContent = r.cat;
+  document.getElementById("red-ret").textContent = r.ret;
+  document.getElementById("red-def").textContent = r.def;
+  document.getElementById("red-usage").textContent = r.usage;
+  document.getElementById("red-gotcha").textContent = r.gotcha;
+  document.getElementById("red-code").innerHTML = highlightSV(r.code);
+  renderRedList(document.getElementById("red-search").value);
+}
+
+// Copy Code Helper (iFrame-safe)
+function copyCode(preId, btn) {
+  var el = document.getElementById(preId);
+  if (!el) return;
+  var ta = document.createElement("textarea");
+  ta.value = el.innerText;
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  try {
+    document.execCommand("copy");
+    var orig = btn.textContent;
+    btn.textContent = "Copied!";
+    setTimeout(function () { btn.textContent = orig; }, 1100);
+  } catch (err) {
+    btn.textContent = "Error";
+  }
+  document.body.removeChild(ta);
+}
+
+// Stage 3: Active Recall Game
+var deck = [];
+var qIdx = 0;
+var score = 0;
+var streak = 0;
+var answered = false;
+var hintTimer = null;
+
+function shuffle(arr) {
+  var a = arr.slice();
+  for (var i = a.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var t = a[i];
+    a[i] = a[j];
+    a[j] = t;
+  }
+  return a;
+}
+
+function clearHint() {
+  if (hintTimer !== null) {
+    clearInterval(hintTimer);
+    hintTimer = null;
+  }
+  document.getElementById("g-hint-banner").classList.remove("visible");
+  var btn = document.getElementById("g-hint-btn");
+  btn.disabled = false;
+  btn.textContent = "Show Hint (10s)";
+}
+
+function showHint() {
+  if (qIdx >= deck.length) return;
+  clearHint();
+  var q = deck[qIdx];
+  var left = 10;
+  document.getElementById("g-hint-text").textContent = "Hint: " + q.hint;
+  document.getElementById("g-hint-timer").textContent = left + "s";
+  document.getElementById("g-hint-banner").classList.add("visible");
+  document.getElementById("g-hint-btn").disabled = true;
+
+  hintTimer = setInterval(function () {
+    left -= 1;
+    if (left <= 0) {
+      clearHint();
+    } else {
+      document.getElementById("g-hint-timer").textContent = left + "s";
+    }
+  }, 1000);
+}
+
+function normalizeAnswer(str) {
+  return str
+    .trim()
+    .toLowerCase()
+    .replace(/;+$/, "")
+    .replace(/\s+/g, "");
+}
+
+function stripEmptyParens(str) {
+  return str.replace(/\(\)$/, "");
+}
+
+function updateStats() {
+  var total = deck.length;
+  var shown = Math.min(qIdx + 1, total);
+  document.getElementById("g-progress").textContent = shown + " / " + total;
+  document.getElementById("g-score").textContent = score;
+  document.getElementById("g-streak").textContent = streak;
+  var pct = Math.round(((qIdx + (answered ? 1 : 0)) / total) * 100);
+  document.getElementById("g-bar").style.width = pct + "%";
+}
+
+function startRound() {
+  clearHint();
+  deck = shuffle(QUESTIONS);
+  qIdx = 0;
+  score = 0;
+  streak = 0;
+  answered = false;
+  document.getElementById("g-complete").classList.remove("visible");
+  document.getElementById("g-active").style.display = "flex";
+  document.getElementById("g-next-btn").disabled = false;
+  loadQuestion();
+}
+
+function loadQuestion() {
+  clearHint();
+  answered = false;
+  var q = deck[qIdx];
+  document.getElementById("g-cat").textContent = q.cat;
+  document.getElementById("g-prompt").textContent = q.prompt;
+  document.getElementById("g-context").innerHTML = highlightSV(q.context);
+
+  var inp = document.getElementById("g-input");
+  inp.value = "";
+  inp.disabled = false;
+  inp.focus();
+
+  document.getElementById("g-check-btn").disabled = false;
+  var fb = document.getElementById("g-feedback");
+  fb.className = "feedback-banner";
+  document.getElementById("g-feedback-msg").textContent = "";
+  var exp = document.getElementById("g-expected");
+  exp.style.display = "none";
+  exp.textContent = "";
+
+  updateStats();
+}
+
+function checkAnswer() {
+  if (qIdx >= deck.length || answered) return;
+  var q = deck[qIdx];
+  var raw = document.getElementById("g-input").value;
+  var userNorm = normalizeAnswer(raw);
+  var userNoParens = stripEmptyParens(userNorm);
+
+  var fb = document.getElementById("g-feedback");
+  var msg = document.getElementById("g-feedback-msg");
+  var exp = document.getElementById("g-expected");
+
+  // Always reset previously shown expected answer when retrying
+  exp.style.display = "none";
+  exp.textContent = "";
+
+  if (!userNorm) {
+    fb.className = "feedback-banner wrong";
+    msg.textContent = "Please type a keyword or expression before checking.";
+    return;
+  }
+
+  var ok = q.accepted.some(function (a) {
+    var accNorm = normalizeAnswer(a);
+    return userNorm === accNorm || userNoParens === stripEmptyParens(accNorm);
+  });
+
+  if (ok) {
+    clearHint();
+    answered = true;
+    score += 1;
+    streak += 1;
+    fb.className = "feedback-banner correct";
+    msg.textContent = "Correct! Expected: " + q.display;
+    document.getElementById("g-input").disabled = true;
+    document.getElementById("g-check-btn").disabled = true;
+    updateStats();
+  } else {
+    streak = 0;
+    fb.className = "feedback-banner wrong";
+    msg.textContent = "Incorrect — try again or move on.";
+    exp.textContent = "Expected: " + q.display;
+    exp.style.display = "inline-block";
+    updateStats();
+  }
+}
+
+function nextQuestion() {
+  clearHint();
+  if (qIdx + 1 >= deck.length) {
+    document.getElementById("g-active").style.display = "none";
+    document.getElementById("g-complete").classList.add("visible");
+    document.getElementById("g-next-btn").disabled = true;
+    var acc = Math.round((score / deck.length) * 100);
+    document.getElementById("g-final-score").textContent = score + " / " + deck.length;
+    document.getElementById("g-final-acc").textContent = "Accuracy: " + acc + "%";
+    document.getElementById("g-final-msg").textContent =
+      acc === 100
+        ? "Perfect score! You mastered all 20 associative array & locator keywords and 6 reduction methods."
+        : "Great practice! Reshuffle to play another round and aim for 100% accuracy.";
+    document.getElementById("g-bar").style.width = "100%";
+    return;
+  }
+  qIdx += 1;
+  loadQuestion();
+}
+
+window.addEventListener("DOMContentLoaded", function () {
+  selectKw("num");
+  selectRed("sum");
+  startRound();
+  document.getElementById("g-input").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") {
+      if (answered) {
+        nextQuestion();
+      } else {
+        checkAnswer();
+      }
+    }
+  });
+});
+</script>
+</body>
+</html>
