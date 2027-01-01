@@ -1,5 +1,13 @@
 [
   {
+    "title": "Associative Array",
+    "category": "SV",
+    "date": "2027-01-01",
+    "text": "We differentiate the usage of Associative array and make a list of all keywords used in associative arra",
+    "image": "",
+    "link": "pages/SystemVerilog_Associative_Array_Master.html"
+  },
+  {
     "title": "UVM_Hearbeat",
     "category": "UVM",
     "date": "2026-12-31",
